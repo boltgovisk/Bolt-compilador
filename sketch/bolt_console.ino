@@ -1,0 +1,5914 @@
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include <EEPROM.h>
+#include <math.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include <Update.h>
+#include <IRremote.hpp>
+
+
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define OLED_RESET -1
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+
+#define EEPROM_SIZE 3584
+#define EEPROM_ADDR_MAGIC 0
+#define EEPROM_ADDR_SYS 3500
+#define EEPROM_MAGIC_VAL 0x42
+
+#define NOTE_C4  262
+#define NOTE_D4  294
+#define NOTE_E4  330
+#define NOTE_F4  349
+#define NOTE_G4  392
+#define NOTE_A4  440
+#define NOTE_B4  493
+#define NOTE_C5  523
+#define NOTE_D5  587
+#define NOTE_E5  659
+#define NOTE_F5  698
+#define NOTE_G5  784
+#define NOTE_Gs  831
+#define NOTE_A5  880
+#define NOTE_B5  988
+#define NOTE_C6  1047
+#define NOTE_F3  175
+#define NOTE_G3  196
+#define NOTE_A3  220
+#define NOTE_B3  247
+#define NOTE_As4 466
+#define NOTE_Fs4 370
+#define NOTE_Cs5 554
+#define NOTE_Ds5 622
+#define NOTE_Fs5 740
+
+int pinoJoystickX = 35;
+int pinoJoystickY = 34;
+int PINO_BOTAO_SAIR = 14;     // Botao B
+int pinoBotaoStart = 26;      // Botao A / Start
+int pinoIR = 27;              // Receptor IR (Controle da TV - P2)
+int pinoBuzzer = 25;
+int pinoBotaoJoystick = 32;   // Botao 8
+
+bool inverterEixoX = false;
+bool inverterEixoY = false;
+bool p2Cima = false, p2Baixo = false, p2Esq = false, p2Dir = false, p2BotaoA = false, p2BotaoB = false, p2Botao8 = false;
+bool p2Botao1 = false, p2Botao2 = false, p2Botao3 = false, p2Botao4 = false;
+uint32_t irCima = 0, irBaixo = 0, irEsq = 0, irDir = 0, irBotaoA = 0, irBotaoB = 0, irBotao8 = 0;
+uint32_t irBotao1 = 0, irBotao2 = 0, irBotao3 = 0, irBotao4 = 0;
+uint32_t irUltimoCodigo = 0;
+unsigned long irUltimoTempoDir = 0;
+unsigned long irUltimoTempoAcao = 0;
+bool irAtivoDir = false;
+bool irAtivoAcao = false;
+bool somLigado = true;
+unsigned long ultimaAtividade = 0;
+const unsigned long TEMPO_SLEEP = 60000;
+bool telaDesligadaPorInatividade = false;
+
+int categoriaSelecionada = 0;
+int submenuSelecionado = 0;
+bool emSubmenu = false;
+
+int limiteMapasAtivo = 3;
+int desafiosConcluidos = 0;
+int boltCoins = 0;
+
+bool skinArrobaDesbloqueada = false;
+bool skinJogoDaVelhaDesbloqueada = false;
+bool skinEstrelaDesbloqueada = false;
+bool skinBloco3x3Desbloqueada = false;
+bool skinSetaDesbloqueada = false;
+bool skinXDesbloqueada = false;
+int skinSelecionada = 0;
+
+bool itemInimigoEditorDesbloqueado = false;
+bool jukeboxDesbloqueada = false;
+bool somRetroExtraDesbloqueado = false;
+bool codigoSecretoUsado = false;
+bool controlePrincipalP2 = false;
+unsigned long tempoBoot = 0;
+bool sairParaMenu = true;
+
+int customSong[16] = {NOTE_C4, NOTE_E4, NOTE_G4, NOTE_C5, 0, NOTE_G4, NOTE_E4, 0, NOTE_A4, NOTE_C5, NOTE_B4, NOTE_A4, NOTE_G4, 0, 0, 0};
+int customSongLen = 14;
+
+// --- BIBLIOTECA DE 35 MUSICAS CHIPTUNE (PROGMEM) + BGM ESTILO MARIO ---
+struct MusicaChiptune {
+  const char* nome;
+  uint8_t tempoMs;
+  uint16_t notas[24];
+};
+
+const MusicaChiptune jukeboxSongs[35] PROGMEM = {
+  {"1. Reino 8-Bit",     130, {NOTE_E5,NOTE_E5,0,NOTE_E5,0,NOTE_C5,NOTE_E5,0,NOTE_G5,0,0,0,NOTE_G4,0,0,0,NOTE_C5,0,NOTE_G4,0,NOTE_E4,0,NOTE_A4,NOTE_B4}},
+  {"2. Fase Subterr.",   125, {NOTE_C4,NOTE_C5,NOTE_A3,NOTE_A4,NOTE_As4,NOTE_A4,0,0,NOTE_C4,NOTE_C5,NOTE_A3,NOTE_A4,NOTE_As4,NOTE_A4,0,0,NOTE_F3,NOTE_F4,NOTE_D4,NOTE_D5,NOTE_Ds5,NOTE_D5,0,0}},
+  {"3. Estrela Turbo",   105, {NOTE_C5,NOTE_C5,NOTE_C5,0,NOTE_D5,NOTE_C5,0,NOTE_C5,NOTE_B4,NOTE_B4,NOTE_B4,0,NOTE_C5,NOTE_B4,0,NOTE_B4,NOTE_A4,NOTE_A4,NOTE_A4,0,NOTE_B4,NOTE_A4,NOTE_G4,0}},
+  {"4. Castelo Sombrio", 135, {NOTE_D4,NOTE_F4,NOTE_G4,NOTE_D4,NOTE_F4,NOTE_A4,NOTE_Gs,NOTE_G4,NOTE_D4,NOTE_F4,NOTE_G4,NOTE_F4,NOTE_D4,NOTE_C4,NOTE_D4,0,NOTE_A4,NOTE_G4,NOTE_F4,NOTE_E4,NOTE_D4,NOTE_C4,NOTE_D4,0}},
+  {"5. Nuvens Felizes",  135, {NOTE_G4,NOTE_C5,NOTE_E5,NOTE_G5,NOTE_E5,NOTE_C5,NOTE_D5,0,NOTE_A4,NOTE_D5,NOTE_F5,NOTE_A5,NOTE_F5,NOTE_D5,NOTE_E5,0,NOTE_C5,NOTE_D5,NOTE_E5,NOTE_G5,NOTE_F5,NOTE_E5,NOTE_D5,NOTE_C5}},
+  {"6. Corrida Retro",   110, {NOTE_E4,NOTE_G4,NOTE_B4,NOTE_E5,NOTE_D5,NOTE_B4,NOTE_G4,NOTE_A4,NOTE_E4,NOTE_G4,NOTE_B4,NOTE_E5,NOTE_Fs5,NOTE_E5,NOTE_D5,NOTE_B4,NOTE_C5,NOTE_E5,NOTE_G5,NOTE_E5,NOTE_D5,NOTE_B4,NOTE_A4,NOTE_G4}},
+  {"7. Galaxia Neon",    120, {NOTE_A4,NOTE_C5,NOTE_E5,NOTE_A5,NOTE_G5,NOTE_E5,NOTE_C5,NOTE_D5,NOTE_E5,0,NOTE_C5,NOTE_A4,NOTE_G4,NOTE_A4,NOTE_C5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_E4,NOTE_A4,0}},
+  {"8. Floresta Pixel",  140, {NOTE_C5,NOTE_D5,NOTE_E5,NOTE_C5,NOTE_E5,NOTE_F5,NOTE_G5,0,NOTE_G5,NOTE_A5,NOTE_G5,NOTE_F5,NOTE_E5,NOTE_C5,NOTE_D5,0,NOTE_C5,NOTE_G4,NOTE_C5,NOTE_E5,NOTE_D5,NOTE_B4,NOTE_C5,0}},
+  {"9. Deserto Quente",  130, {NOTE_E4,NOTE_F4,NOTE_Gs,NOTE_A4,NOTE_Gs,NOTE_F4,NOTE_E4,0,NOTE_E4,NOTE_F4,NOTE_Gs,NOTE_B4,NOTE_A4,NOTE_Gs,NOTE_F4,NOTE_E4,NOTE_A4,NOTE_Gs,NOTE_F4,NOTE_E4,NOTE_D4,NOTE_E4,NOTE_F4,NOTE_E4}},
+  {"10. Montanha Gelo",  145, {NOTE_E5,NOTE_B4,NOTE_C5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4,0,NOTE_A4,NOTE_C5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_C5,0,NOTE_D5,NOTE_E5,NOTE_C5,NOTE_A4,NOTE_A4,0,NOTE_G4,NOTE_A4}},
+  {"11. Ninja Sombra",   115, {NOTE_A4,NOTE_B4,NOTE_C5,NOTE_E5,NOTE_F5,NOTE_E5,NOTE_C5,NOTE_B4,NOTE_A4,0,NOTE_E4,NOTE_A4,NOTE_B4,NOTE_C5,NOTE_E5,0,NOTE_F5,NOTE_E5,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_A4,0}},
+  {"12. Batalha Boss",   105, {NOTE_E4,NOTE_E4,NOTE_G4,NOTE_E4,NOTE_A4,NOTE_G4,NOTE_Fs4,NOTE_E4,NOTE_D4,NOTE_D4,NOTE_F4,NOTE_D4,NOTE_G4,NOTE_F4,NOTE_E4,NOTE_D4,NOTE_C4,NOTE_E4,NOTE_G4,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_Fs4,NOTE_E4}},
+  {"13. Vila Tranquila", 155, {NOTE_C4,NOTE_E4,NOTE_G4,NOTE_C5,NOTE_B4,NOTE_G4,NOTE_A4,0,NOTE_F4,NOTE_A4,NOTE_C5,NOTE_A4,NOTE_G4,NOTE_E4,NOTE_D4,0,NOTE_C4,NOTE_E4,NOTE_G4,NOTE_E4,NOTE_D4,NOTE_F4,NOTE_E4,NOTE_C4}},
+  {"14. Fundo do Mar",   150, {NOTE_D4,NOTE_F4,NOTE_A4,NOTE_D5,NOTE_C5,NOTE_A4,NOTE_G4,0,NOTE_F4,NOTE_A4,NOTE_C5,NOTE_F5,NOTE_E5,NOTE_C5,NOTE_A4,0,NOTE_G4,NOTE_B4,NOTE_D5,NOTE_C5,NOTE_A4,NOTE_G4,NOTE_F4,NOTE_D4}},
+  {"15. Mina de Ouro",   125, {NOTE_G4,NOTE_A4,NOTE_B4,NOTE_D5,NOTE_B4,NOTE_A4,NOTE_G4,0,NOTE_E4,NOTE_G4,NOTE_A4,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_E4,0,NOTE_D4,NOTE_G4,NOTE_B4,NOTE_D5,NOTE_C5,NOTE_A4,NOTE_G4,0}},
+  {"16. Torre Magica",   135, {NOTE_C5,NOTE_G4,NOTE_E5,NOTE_C5,NOTE_F5,NOTE_C5,NOTE_D5,NOTE_B4,NOTE_C5,NOTE_G4,NOTE_E5,NOTE_G5,NOTE_F5,NOTE_D5,NOTE_E5,0,NOTE_A4,NOTE_C5,NOTE_E5,NOTE_A5,NOTE_G5,NOTE_E5,NOTE_D5,NOTE_C5}},
+  {"17. Nave Estelar",   115, {NOTE_C5,NOTE_E5,NOTE_G5,NOTE_C6,NOTE_G5,NOTE_E5,NOTE_C5,0,NOTE_D5,NOTE_F5,NOTE_A5,NOTE_G5,NOTE_F5,NOTE_D5,NOTE_B4,0,NOTE_C5,NOTE_G4,NOTE_E5,NOTE_C5,NOTE_G5,NOTE_E5,NOTE_C6,0}},
+  {"18. Vulcao Ativo",   110, {NOTE_D4,NOTE_D4,NOTE_F4,NOTE_G4,NOTE_Gs,NOTE_G4,NOTE_F4,NOTE_D4,NOTE_C4,NOTE_C4,NOTE_Ds5,NOTE_D5,NOTE_C5,NOTE_A4,NOTE_G4,NOTE_F4,NOTE_D4,NOTE_F4,NOTE_A4,NOTE_D5,NOTE_C5,NOTE_A4,NOTE_F4,NOTE_D4}},
+  {"19. Ilha Pirata",    125, {NOTE_D4,NOTE_F4,NOTE_G4,NOTE_G4,NOTE_G4,NOTE_A4,NOTE_As4,NOTE_As4,NOTE_As4,NOTE_C5,NOTE_A4,NOTE_A4,NOTE_G4,NOTE_F4,NOTE_F4,NOTE_G4,NOTE_D4,NOTE_F4,NOTE_G4,NOTE_G4,NOTE_G4,NOTE_As4,NOTE_C5,NOTE_D5}},
+  {"20. Cidade Cyber",   115, {NOTE_E4,NOTE_B4,NOTE_E5,NOTE_G5,NOTE_Fs5,NOTE_E5,NOTE_B4,NOTE_G4,NOTE_C5,NOTE_G4,NOTE_C5,NOTE_E5,NOTE_D5,NOTE_B4,NOTE_G4,NOTE_Fs4,NOTE_E4,NOTE_G4,NOTE_B4,NOTE_E5,NOTE_G5,NOTE_Fs5,NOTE_D5,NOTE_E5}},
+  {"21. Caverna Eco",    150, {NOTE_A3,NOTE_E4,NOTE_A4,0,NOTE_C5,NOTE_B4,NOTE_A4,0,NOTE_F3,NOTE_C4,NOTE_F4,0,NOTE_A4,NOTE_G4,NOTE_F4,0,NOTE_G3,NOTE_D4,NOTE_G4,0,NOTE_B4,NOTE_A4,NOTE_G4,0}},
+  {"22. Pulo Maluco",    110, {NOTE_C5,NOTE_E5,NOTE_C5,NOTE_G5,NOTE_E5,NOTE_C5,NOTE_A4,NOTE_C5,NOTE_D5,NOTE_F5,NOTE_D5,NOTE_A5,NOTE_G5,NOTE_F5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_G4,NOTE_E5,NOTE_G5,NOTE_C6,NOTE_G5,NOTE_E5,NOTE_C5}},
+  {"23. Labirinto X",    130, {NOTE_B4,NOTE_D5,NOTE_Fs5,NOTE_D5,NOTE_B4,NOTE_A4,NOTE_G4,0,NOTE_A4,NOTE_C5,NOTE_E5,NOTE_C5,NOTE_A4,NOTE_G4,NOTE_Fs4,0,NOTE_G4,NOTE_B4,NOTE_D5,NOTE_Fs5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4}},
+  {"24. Arena Luta",     108, {NOTE_A4,NOTE_A4,NOTE_C5,NOTE_A4,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_G4,NOTE_B4,NOTE_G4,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_F4,NOTE_A4,NOTE_C5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4}},
+  {"25. Fuga Rapida",    105, {NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_C5,NOTE_E5,0,NOTE_G5,NOTE_F5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_E5,NOTE_G5,0,NOTE_A5,NOTE_G5,NOTE_F5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4}},
+  {"26. Vitoria Epica",  130, {NOTE_C5,NOTE_E5,NOTE_G5,NOTE_C6,0,NOTE_G5,NOTE_C6,0,NOTE_A5,NOTE_G5,NOTE_F5,NOTE_E5,NOTE_D5,NOTE_E5,NOTE_F5,NOTE_G5,NOTE_C5,NOTE_E5,NOTE_G5,NOTE_C6,NOTE_B5,NOTE_C6,0,0}},
+  {"27. Puzzle Calmo",   160, {NOTE_E4,NOTE_G4,NOTE_C5,NOTE_G4,NOTE_F4,NOTE_A4,NOTE_C5,NOTE_A4,NOTE_D4,NOTE_G4,NOTE_B4,NOTE_G4,NOTE_C4,NOTE_E4,NOTE_G4,0,NOTE_E4,NOTE_G4,NOTE_C5,NOTE_E5,NOTE_D5,NOTE_B4,NOTE_C5,0}},
+  {"28. Trem a Vapor",   115, {NOTE_G4,NOTE_G4,NOTE_B4,NOTE_D5,NOTE_G4,NOTE_G4,NOTE_C5,NOTE_E5,NOTE_G4,NOTE_G4,NOTE_B4,NOTE_D5,NOTE_A4,NOTE_B4,NOTE_C5,NOTE_D5,NOTE_G5,NOTE_E5,NOTE_D5,NOTE_B4,NOTE_C5,NOTE_A4,NOTE_G4,0}},
+  {"29. Circo 8-Bit",    120, {NOTE_C5,NOTE_B4,NOTE_C5,NOTE_G4,NOTE_A4,NOTE_B4,NOTE_C5,0,NOTE_D5,NOTE_Cs5,NOTE_D5,NOTE_A4,NOTE_B4,NOTE_C5,NOTE_D5,0,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_C5,0}},
+  {"30. Chuva Pixel",    155, {NOTE_A4,NOTE_E5,NOTE_C5,NOTE_A4,NOTE_G4,NOTE_D5,NOTE_B4,NOTE_G4,NOTE_F4,NOTE_C5,NOTE_A4,NOTE_F4,NOTE_E4,NOTE_B4,NOTE_G4,NOTE_E4,NOTE_A4,NOTE_C5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4,0}},
+  {"31. Robo Danca",     115, {NOTE_C4,NOTE_C5,NOTE_G4,NOTE_C5,NOTE_A4,NOTE_C5,NOTE_G4,0,NOTE_F4,NOTE_F5,NOTE_C5,NOTE_F5,NOTE_D5,NOTE_F5,NOTE_C5,0,NOTE_G4,NOTE_G5,NOTE_D5,NOTE_B4,NOTE_C5,NOTE_G4,NOTE_C5,0}},
+  {"32. Dragao Fogo",    112, {NOTE_E4,NOTE_G4,NOTE_A4,NOTE_B4,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_E4,NOTE_B4,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_Fs4,NOTE_A4,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_Fs4,NOTE_E4}},
+  {"33. Noite Estrel.",  160, {NOTE_C5,NOTE_G4,NOTE_E4,NOTE_G4,NOTE_A4,NOTE_F4,NOTE_D4,NOTE_F4,NOTE_G4,NOTE_E4,NOTE_C4,NOTE_E4,NOTE_F4,NOTE_D4,NOTE_B3,NOTE_D4,NOTE_C4,NOTE_E4,NOTE_G4,NOTE_C5,NOTE_E5,NOTE_G5,NOTE_C6,0}},
+  {"34. Turbo Kart",     105, {NOTE_G4,NOTE_C5,NOTE_E5,NOTE_G5,NOTE_A5,NOTE_G5,NOTE_E5,NOTE_C5,NOTE_F4,NOTE_A4,NOTE_C5,NOTE_F5,NOTE_G5,NOTE_F5,NOTE_D5,NOTE_B4,NOTE_C5,NOTE_D5,NOTE_E5,NOTE_G5,NOTE_C6,NOTE_G5,NOTE_E5,NOTE_C5}},
+  {"35. Hino do Bolt",   120, {NOTE_C5,NOTE_D5,NOTE_E5,NOTE_G5,NOTE_E5,NOTE_C5,NOTE_G5,0,NOTE_A5,NOTE_G5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_E5,NOTE_G5,0,NOTE_C6,NOTE_B5,NOTE_A5,NOTE_G5,NOTE_E5,NOTE_D5,NOTE_C5,0}}
+};
+
+int bgmTrack = 0;
+int bgmIdx = 0;
+int bgmLoopsNaFaixa = 0;
+unsigned long bgmProxNota = 0;
+unsigned long sfxAte = 0;
+
+void pararMusicaFundo() {
+  noTone(pinoBuzzer);
+}
+
+void escolherNovaMusicaFundo(bool modoLogica) {
+  static const uint8_t poolAcao[8]   = {0, 2, 5, 6, 11, 16, 21, 33};
+  static const uint8_t poolLogica[8] = {4, 7, 9, 12, 13, 15, 26, 32};
+  bgmTrack = modoLogica ? poolLogica[random(0, 8)] : poolAcao[random(0, 8)];
+  bgmIdx = 0;
+  bgmLoopsNaFaixa = 0;
+}
+
+void atualizarMusicaFundo(bool modoLogica = false) {
+  if (!somLigado) return;
+  unsigned long agora = millis();
+  if (agora < sfxAte) return;
+  if (agora >= bgmProxNota) {
+    uint16_t nota = pgm_read_word(&jukeboxSongs[bgmTrack].notas[bgmIdx]);
+    uint8_t dur = pgm_read_byte(&jukeboxSongs[bgmTrack].tempoMs);
+    if (nota > 0) tone(pinoBuzzer, nota, max(30, (int)dur - 22));
+    else noTone(pinoBuzzer);
+    bgmIdx++;
+    if (bgmIdx >= 24) {
+      bgmIdx = 0;
+      bgmLoopsNaFaixa++;
+      if (bgmLoopsNaFaixa >= 2) {
+        escolherNovaMusicaFundo(modoLogica);
+      }
+    }
+    bgmProxNota = agora + dur;
+  }
+}
+
+void tocarMusicaSecreta() {
+  const int notasSec[8] = {NOTE_G5, NOTE_Fs5, NOTE_Ds5, NOTE_A4, NOTE_Gs, NOTE_E5, NOTE_Gs, NOTE_C6};
+  for (int i = 0; i < 8; i++) {
+    if (somLigado) {
+      tone(pinoBuzzer, notasSec[i], 110);
+      delay(125);
+    }
+  }
+  noTone(pinoBuzzer);
+}
+
+struct TutorialJogo {
+  const char* nome;
+  const char* explicacao;
+};
+
+TutorialJogo tutoriaisAcao[] = {
+  {"Snake", "REGRA: Coma as comidas para crescer.\nCONTROLES:\n- Joystick: Mover\n- Botao B: Sair"},
+  {"Pong", "REGRA: Rebata a bola ou jogue 2P!\nMODOS: Solo ou 2 Players"},
+  {"Flappy Bird", "REGRA: Desvie dos canos.\nCONTROLES:\n- A / Cima / 8: Pular"},
+  {"Breakout", "REGRA: Quebre todos os blocos.\nCONTROLES:\n- Esq/Dir: Mover raquete"},
+  {"Invasao Espacial", "REGRA: Destrua os aliens!\nCONTROLES:\n- Esq/Dir: Mover"},
+  {"Semaforo", "REGRA: Teste seu reflexo.\nCONTROLES:\n- Botao A: Reagir no JA!"},
+  {"Dino Run", "REGRA: Pule os cactos.\nCONTROLES:\n- A / Cima: Pular"},
+  {"Tetris", "REGRA: Encaixe os blocos.\nCONTROLES:\n- Esq/Dir: Mover\n- Baixo: Descer"},
+  {"GeoDash", "REGRA: Pule os espinhos!\nCONTROLES:\n- A / Cima: Pular"},
+  {"Pac-Man", "REGRA: Coma os pontos e fuja!\nCONTROLES:\n- Joystick: Mover"},
+  {"Space Dodge", "REGRA: Desvie dos meteoros.\nCONTROLES:\n- Esq/Dir: Mover"},
+  {"Coin Rush", "REGRA: Pegue moedas em 20s.\nCONTROLES:\n- Joystick: Mover"},
+  {"Corrida Turbo", "REGRA: Desvie dos carros!\nCONTROLES:\n- Esq/Dir: Faixa"},
+  {"Boss Fight", "REGRA: Derrote o Chefao!\nCONTROLES:\n- Esq/Dir: Mover"},
+  {"Street Fighter", "REGRA: Nocauteie o rival!\nCONTROLES:\n- A: Golpe | 8: Especial"},
+  {"Pescaria", "REGRA: Pesque no mar e venda!\nCONTROLES:\n- A: Fisgar | B: Vender"},
+  {"Shooter FPS", "REGRA: Mire em 1a pessoa nos alvos!\nCONTROLES:\n- Joy: Mirar | A: Atirar | 8: Recarregar"},
+  {"BedWars 3D", "REGRA: BedWars em 3D! Proteja sua cama!\nCONTROLES:\n- Joy: Camera/Mover\n- A: Bloco (ou Loja na mira)\n- 8: Bater/Quebrar Cama\n- B: Pular | Seg. B: Sair"},
+  {"Asteroides", "REGRA: Destrua os asteroides no espaco!\nCONTROLES:\n- Joy: Mover/Girar | A/8: Atirar"},
+  {"Frogger", "REGRA: Atravesse a rua e o rio!\nCONTROLES:\n- Joystick: Pular"},
+  {"Battle Royale", "REGRA: Seja o ultimo vivo! Fuja da tempestade!\nCONTROLES:\n- Joy: Mover | A/8: Atirar"},
+  {"Submarino", "REGRA: Pegue tesouros e destrua minas!\nCONTROLES:\n- Joy: Nadar | A/8: Torpedo"},
+  {"Minicraft 3D", "REGRA: Mundo 3D com texturas!\nCONTROLES:\n- Joy: Camera | A: Andar\n- 8: Pular | B: Colocar\n- Seg. B (0.4s): Quebrar\n- Seg. B (1.3s): Sair"},
+  {"DOOM 3D", "REGRA: FPS Wireframe com 2 fases!\nCONTROLES:\n- Joy: Mover/Girar | A: Atirar\n- 8: Recarregar | B: Sair"},
+  {"Helicoptero", "REGRA: Voe pela caverna sem bater!\nCONTROLES:\n- A/Cima/8: Subir"},
+  {"Defesa Torre", "REGRA: Proteja sua base das ondas!\nCONTROLES:\n- Joy: Mirar | A/8: Atirar"},
+  {"Esquiva Laser", "REGRA: Desvie dos lasers na arena!\nCONTROLES:\n- Joystick: Mover"},
+  {"Ninja Jump", "REGRA: Pule entre paredes e desvie!\nCONTROLES:\n- A/8/Esq/Dir: Trocar parede"},
+  {"Tank Arena", "REGRA: Destrua os tanques inimigos!\nCONTROLES:\n- Joy: Mover | A/8: Atirar"},
+  {"Zumbis Interior", "REGRA: Sobreviva as 5 Temporadas em 3D!\nCONTROLE TV (IR):\n- Setas: Mover/Virar\n- A: Interagir | 8: Atacar\n- 1: Silencio | 2: Lanterna\n- 3: Trocar Item | 4: Pipoca\n- B: Caderno / Sair"}
+};
+
+TutorialJogo tutoriaisRaciocinio[] = {
+  {"Jogo da Senha", "REGRA: Descubra 4 digitos."},
+  {"Corta Fios", "REGRA: Corte o fio certo."},
+  {"Campo Minado", "REGRA: Revele casas sem explodir."},
+  {"Jogo da Velha", "REGRA: Alinhe 3 simbolos!"},
+  {"Matematica", "REGRA: Resolva as contas rapido."},
+  {"Desenhar", "REGRA: Pixel art livre."},
+  {"2048", "REGRA: Junte blocos iguais!"},
+  {"Memoria", "REGRA: Repita a sequencia."},
+  {"Reflexo Duplo", "REGRA: Aperte Start no AGORA!"},
+  {"Blackjack 21", "REGRA: Chegue perto de 21!"},
+  {"Xadrez", "REGRA: De xeque-mate no Rei!"},
+  {"Fuga Prisao", "REGRA: Fuja dos guardas!"},
+  {"Labirinto", "REGRA: Ache a chave e va para a saida!"},
+  {"Batalha Naval", "REGRA: Afunde todos os navios inimigos!"},
+  {"Torre Hanoi", "REGRA: Mova os 3 discos para o pino 3!"},
+  {"Lights Out", "REGRA: Apague todas as luzes 4x4!"},
+  {"Sudoku Mini", "REGRA: Complete o Sudoku 4x4 (1 a 4)!"},
+  {"Forca", "REGRA: Descubra a palavra secreta!"},
+  {"Adivinha Num", "REGRA: Acerte o numero de 1 a 100!"},
+  {"Jukebox", "REGRA: Ouca musicas e crie trilhas!"}
+};
+
+// Prototipos
+void tocarSom(int pino, int freq, int duracao);
+void acordarTelaSeDormindo();
+int lerDirecaoJoystickBruto();
+bool botaoAPressionado();
+bool botaoBPressionado();
+bool botao8Pressionado();
+int lerDirecaoJoystick();
+void esperarVoltarAoCentro();
+void processarControleP2();
+void salvarDadosSistemaEEPROM();
+void carregarDadosSistemaEEPROM();
+void formatarEEPROM();
+void salvarMapaNaEEPROM(int slot, int mapa[6][48]);
+void carregarMapaDaEEPROM(int slot, int mapa[6][48]);
+void deletarMapaDaEEPROM(int slot);
+bool slotEstaOcupado(int slot);
+void darCoins(int qtd, const char* titulo);
+void desenharPlayerEmJogo(int x, int y);
+void verificarInatividade();
+void mostrarTutorialComScroll(const char* titulo, const char* texto);
+void jogarEditorDeMusica();
+void menuJukebox();
+void abrirLojaItens();
+void confirmarResetEEPROM();
+void modoAtualizarWiFi();
+void configurarControleIR();
+uint32_t obterCodigoIRNormalizado();
+void esperarFrameMillis(unsigned long ms);
+void rodarMenuConfiguracoes();
+void rodarMenuNaTela();
+bool verificarPauseOuSair(bool permitirPausar = true, bool usarBaixo = false);
+int selecionarModoJogo(const char* tituloJogo, const char* opt1, const char* opt2);
+
+void jogarSnake();
+void jogarPong();
+void jogarFlappyBird();
+void jogarBreakout();
+void jogarInvasaoEspacial();
+void jogarSemaforo();
+void jogarDinoRun();
+void jogarTetris();
+void jogarGeometryDash();
+void jogarPacMan();
+void jogarSpaceDodge();
+void jogarCoinRush();
+void jogarCorridaTurbo();
+void jogarBossFight();
+void jogarStreetFighter();
+void jogarPescaria();
+void jogarShooter();
+void jogarBedWars3D();
+void jogarAsteroides();
+void jogarFrogger();
+void jogarBattleRoyale();
+void jogarSubmarino();
+void jogarMinicraft3D();
+void jogarDoom3D();
+void jogarHelicoptero();
+void jogarDefesaTorre();
+void jogarEsquivaLaser();
+void jogarNinjaJump();
+void jogarTankArena();
+void jogarZumbisInterior();
+
+void jogarJogoDaSenha();
+void jogarCortaFios();
+void jogarCampoMinado();
+void jogarJogoDaVelha();
+void jogarMatematica();
+void jogarDesenhar();
+void jogar2048();
+void jogarMemoria();
+void jogarReflexoDuplo();
+void jogarBlackjack();
+void jogarXadrez();
+void jogarFugaPrisao();
+void jogarLabirinto();
+void jogarBatalhaNaval();
+void jogarTorreHanoi();
+void jogarLightsOut();
+void jogarSudokuMini();
+void jogarForca();
+void jogarAdivinhaNum();
+void rodarEditorOuJogarMapa(int slotMapa);
+void gerenciarArmazenamento(int slot);
+
+// --- SISTEMA E AUDIO ---
+
+void tocarSom(int pino, int freq, int duracao) {
+  if (!somLigado || freq <= 0) return;
+  sfxAte = millis() + duracao + 30;
+  tone(pino, freq, duracao);
+  delay(duracao);
+  noTone(pino);
+}
+
+void acordarTelaSeDormindo() {
+  if (telaDesligadaPorInatividade) {
+    display.ssd1306_command(SSD1306_DISPLAYON);
+    telaDesligadaPorInatividade = false;
+  }
+  ultimaAtividade = millis();
+}
+
+int lerDirecaoJoystickBruto() {
+  if (controlePrincipalP2) {
+    processarControleP2();
+    if (p2Cima) return 0;
+    if (p2Baixo) return 2;
+    if (p2Esq) return 3;
+    if (p2Dir) return 1;
+  }
+  int x = analogRead(pinoJoystickX);
+  int y = analogRead(pinoJoystickY);
+  if (!inverterEixoY) {
+    if (y < 1000) y = 4000;
+    else if (y > 3000) y = 500;
+  }
+  if (inverterEixoX) {
+    if (x < 1000) x = 4000;
+    else if (x > 3000) x = 500;
+  }
+  if (y < 1000) return 0;
+  if (y > 3000) return 2;
+  if (x < 1000) return 3;
+  if (x > 3000) return 1;
+  return -1;
+}
+
+bool botaoAPressionado() {
+  if (controlePrincipalP2) {
+    processarControleP2();
+    if (p2BotaoA) return true;
+  }
+  return digitalRead(pinoBotaoStart) == LOW;
+}
+
+bool botaoBPressionado() {
+  if (controlePrincipalP2) {
+    processarControleP2();
+    if (p2BotaoB) return true;
+  }
+  return digitalRead(PINO_BOTAO_SAIR) == LOW;
+}
+
+bool botao8Pressionado() {
+  if (controlePrincipalP2) {
+    processarControleP2();
+    if (p2Botao8) return true;
+  }
+  return digitalRead(pinoBotaoJoystick) == LOW;
+}
+
+int lerDirecaoJoystick() {
+  int dir = lerDirecaoJoystickBruto();
+  if (dir != -1 || botao8Pressionado() || botaoAPressionado() || botaoBPressionado()) {
+    acordarTelaSeDormindo();
+  }
+  return dir;
+}
+
+void esperarVoltarAoCentro() {
+  while (lerDirecaoJoystickBruto() != -1) delay(10);
+}
+
+void esperarFrameMillis(unsigned long ms) {
+  unsigned long inicio = millis();
+  while (millis() - inicio < ms) {
+    processarControleP2();
+    atualizarMusicaFundo(true);
+    yield();
+  }
+}
+
+uint32_t obterCodigoIRNormalizado() {
+  if (IrReceiver.decodedIRData.protocol != UNKNOWN && IrReceiver.decodedIRData.command != 0) {
+    // Usa protocolo + endereco + comando (evita bug do toggle-bit ao esmagar botoes!)
+    return (((uint32_t)IrReceiver.decodedIRData.protocol & 0xFF) << 24) |
+           (((uint32_t)IrReceiver.decodedIRData.address & 0xFF) << 16) |
+           ((uint32_t)IrReceiver.decodedIRData.command & 0xFFFF);
+  }
+  return IrReceiver.decodedIRData.decodedRawData;
+}
+
+void processarCaractereControleP2(char c) {
+  bool mudou = true;
+  if (c == 'U') p2Cima = true; else if (c == 'u') p2Cima = false;
+  else if (c == 'D') p2Baixo = true; else if (c == 'd') p2Baixo = false;
+  else if (c == 'L') p2Esq = true; else if (c == 'l') p2Esq = false;
+  else if (c == 'R') p2Dir = true; else if (c == 'r') p2Dir = false;
+  else if (c == 'A') p2BotaoA = true; else if (c == 'a') p2BotaoA = false;
+  else if (c == 'B') p2BotaoB = true; else if (c == 'b') p2BotaoB = false;
+  else if (c == '8') p2Botao8 = true; else if (c == '9') p2Botao8 = false;
+  else mudou = false;
+
+  if (mudou) acordarTelaSeDormindo();
+}
+
+void processarControleP2() {
+  // 1. Controle via Serial USB
+  while (Serial.available() > 0) {
+    processarCaractereControleP2((char)Serial.read());
+  }
+
+  // 3. Controle Remoto da TV (Receptor IR) - suporta segurar e esmagar botoes
+  if (IrReceiver.decode()) {
+    bool ehRepeat = (IrReceiver.decodedIRData.flags & IRDATA_FLAGS_IS_REPEAT) != 0;
+    uint32_t cod = obterCodigoIRNormalizado();
+
+    if (ehRepeat) {
+      // Segurando o botao: mantem o ultimo botao ativo e renova o tempo
+      if (irUltimoCodigo != 0) {
+        cod = irUltimoCodigo;
+      }
+    } else if (cod != 0) {
+      irUltimoCodigo = cod;
+    }
+
+    if (cod != 0) {
+      bool reconheceu = false;
+      // Limpa os outros apenas se mudou de botao (permite segurar sem piscar)
+      bool ehCima  = (irCima != 0 && cod == irCima);
+      bool ehBaixo = (irBaixo != 0 && cod == irBaixo);
+      bool ehEsq   = (irEsq != 0 && cod == irEsq);
+      bool ehDir   = (irDir != 0 && cod == irDir);
+      bool ehA     = (irBotaoA != 0 && cod == irBotaoA);
+      bool ehB     = (irBotaoB != 0 && cod == irBotaoB);
+      bool eh8     = (irBotao8 != 0 && cod == irBotao8);
+      bool eh1     = (irBotao1 != 0 && cod == irBotao1);
+      bool eh2     = (irBotao2 != 0 && cod == irBotao2);
+      bool eh3     = (irBotao3 != 0 && cod == irBotao3);
+      bool eh4     = (irBotao4 != 0 && cod == irBotao4);
+
+      // Direcionais e acoes (A, B, 8, 1..4) com tempos independentes para permitir combos no IR
+      if (ehCima || ehBaixo || ehEsq || ehDir) {
+        p2Cima = ehCima;
+        p2Baixo = ehBaixo;
+        p2Esq = ehEsq;
+        p2Dir = ehDir;
+        irAtivoDir = true;
+        irUltimoTempoDir = millis();
+        reconheceu = true;
+      } else if (ehA || ehB || eh8 || eh1 || eh2 || eh3 || eh4) {
+        p2BotaoA = ehA;
+        p2BotaoB = ehB;
+        p2Botao8 = eh8;
+        p2Botao1 = eh1;
+        p2Botao2 = eh2;
+        p2Botao3 = eh3;
+        p2Botao4 = eh4;
+        irAtivoAcao = true;
+        irUltimoTempoAcao = millis();
+        reconheceu = true;
+      }
+
+      if (reconheceu) {
+        acordarTelaSeDormindo();
+      }
+    }
+    IrReceiver.resume();
+  }
+
+  // Solta os direcionais do P2 apos 320ms sem sinal
+  if (irAtivoDir && (millis() - irUltimoTempoDir > 320)) {
+    p2Cima = p2Baixo = p2Esq = p2Dir = false;
+    irAtivoDir = false;
+  }
+
+  // Solta os botoes de acao (A, B, 8) do P2 apos 260ms sem sinal
+  if (irAtivoAcao && (millis() - irUltimoTempoAcao > 260)) {
+    p2BotaoA = p2BotaoB = p2Botao8 = p2Botao1 = p2Botao2 = p2Botao3 = p2Botao4 = false;
+    irAtivoAcao = false;
+  }
+}
+
+struct DadosSistema {
+  int coins;
+  int limiteMapas;
+  int desafios;
+  int skinSel;
+  uint8_t flags1;
+  uint8_t flags2;
+  uint32_t irCima;
+  uint32_t irBaixo;
+  uint32_t irEsq;
+  uint32_t irDir;
+  uint32_t irBotaoA;
+  uint32_t irBotaoB;
+  uint32_t irBotao8;
+  uint32_t irBotao1;
+  uint32_t irBotao2;
+  uint32_t irBotao3;
+  uint32_t irBotao4;
+};
+
+void salvarDadosSistemaEEPROM() {
+  DadosSistema d;
+  d.coins = boltCoins;
+  d.limiteMapas = limiteMapasAtivo;
+  d.desafios = desafiosConcluidos;
+  d.skinSel = skinSelecionada;
+  d.flags1 = (skinArrobaDesbloqueada ? 1 : 0) |
+             (skinJogoDaVelhaDesbloqueada ? 2 : 0) |
+             (skinEstrelaDesbloqueada ? 4 : 0) |
+             (skinBloco3x3Desbloqueada ? 8 : 0) |
+             (skinSetaDesbloqueada ? 16 : 0) |
+             (skinXDesbloqueada ? 32 : 0) |
+             (itemInimigoEditorDesbloqueado ? 64 : 0) |
+             (jukeboxDesbloqueada ? 128 : 0);
+  d.flags2 = (somRetroExtraDesbloqueado ? 1 : 0) |
+             (inverterEixoX ? 2 : 0) |
+             (inverterEixoY ? 4 : 0) |
+             (somLigado ? 8 : 0) |
+             (codigoSecretoUsado ? 16 : 0) | (controlePrincipalP2 ? 32 : 0);
+  d.irCima = irCima;
+  d.irBaixo = irBaixo;
+  d.irEsq = irEsq;
+  d.irDir = irDir;
+  d.irBotaoA = irBotaoA;
+  d.irBotaoB = irBotaoB;
+  d.irBotao8 = irBotao8;
+  d.irBotao1 = irBotao1;
+  d.irBotao2 = irBotao2;
+  d.irBotao3 = irBotao3;
+  d.irBotao4 = irBotao4;
+  EEPROM.write(EEPROM_ADDR_MAGIC, EEPROM_MAGIC_VAL);
+  EEPROM.put(EEPROM_ADDR_SYS, d);
+  EEPROM.commit();
+}
+
+void carregarDadosSistemaEEPROM() {
+  if (EEPROM.read(EEPROM_ADDR_MAGIC) != EEPROM_MAGIC_VAL) {
+    salvarDadosSistemaEEPROM();
+    return;
+  }
+  DadosSistema d;
+  EEPROM.get(EEPROM_ADDR_SYS, d);
+  boltCoins = max(0, d.coins);
+  limiteMapasAtivo = constrain(d.limiteMapas, 3, 12);
+  desafiosConcluidos = max(0, d.desafios);
+  skinSelecionada = constrain(d.skinSel, 0, 6);
+  skinArrobaDesbloqueada = (d.flags1 & 1) != 0;
+  skinJogoDaVelhaDesbloqueada = (d.flags1 & 2) != 0;
+  skinEstrelaDesbloqueada = (d.flags1 & 4) != 0;
+  skinBloco3x3Desbloqueada = (d.flags1 & 8) != 0;
+  skinSetaDesbloqueada = (d.flags1 & 16) != 0;
+  skinXDesbloqueada = (d.flags1 & 32) != 0;
+  itemInimigoEditorDesbloqueado = (d.flags1 & 64) != 0;
+  jukeboxDesbloqueada = (d.flags1 & 128) != 0;
+  somRetroExtraDesbloqueado = (d.flags2 & 1) != 0;
+  inverterEixoX = (d.flags2 & 2) != 0;
+  inverterEixoY = (d.flags2 & 4) != 0;
+  somLigado = (d.flags2 & 8) != 0;
+  codigoSecretoUsado = (d.flags2 & 16) != 0;
+  controlePrincipalP2 = (d.flags2 & 32) != 0;
+  irCima = d.irCima;
+  irBaixo = d.irBaixo;
+  irEsq = d.irEsq;
+  irDir = d.irDir;
+  irBotaoA = d.irBotaoA;
+  irBotaoB = d.irBotaoB;
+  irBotao8 = d.irBotao8;
+  irBotao1 = d.irBotao1;
+  irBotao2 = d.irBotao2;
+  irBotao3 = d.irBotao3;
+  irBotao4 = d.irBotao4;
+}
+
+void formatarEEPROM() {
+  acordarTelaSeDormindo();
+  for (int i = 0; i < EEPROM_SIZE; i++) EEPROM.write(i, 0);
+  EEPROM.commit();
+  limiteMapasAtivo = 3; desafiosConcluidos = 0; boltCoins = 0;
+  skinArrobaDesbloqueada = false; skinJogoDaVelhaDesbloqueada = false;
+  skinEstrelaDesbloqueada = false; skinBloco3x3Desbloqueada = false;
+  skinSetaDesbloqueada = false; skinXDesbloqueada = false;
+  itemInimigoEditorDesbloqueado = false; jukeboxDesbloqueada = false;
+  somRetroExtraDesbloqueado = false; codigoSecretoUsado = false; skinSelecionada = 0; irCima = irBaixo = irEsq = irDir = irBotaoA = irBotaoB = irBotao8 = 0;
+  salvarDadosSistemaEEPROM();
+}
+
+void salvarMapaNaEEPROM(int slot, int mapa[6][48]) {
+  int enderecoStatus = 10 + (slot * 289);
+  int enderecoBase = enderecoStatus + 1;
+  EEPROM.write(enderecoStatus, 1);
+  for (int i = 0; i < 6; i++)
+    for (int j = 0; j < 48; j++)
+      EEPROM.write(enderecoBase + (i * 48) + j, mapa[i][j]);
+  EEPROM.commit();
+}
+
+void carregarMapaDaEEPROM(int slot, int mapa[6][48]) {
+  int enderecoBase = 10 + (slot * 289) + 1;
+  for (int i = 0; i < 6; i++)
+    for (int j = 0; j < 48; j++)
+      mapa[i][j] = EEPROM.read(enderecoBase + (i * 48) + j);
+}
+
+void deletarMapaDaEEPROM(int slot) {
+  int enderecoStatus = 10 + (slot * 289);
+  int enderecoBase = enderecoStatus + 1;
+  EEPROM.write(enderecoStatus, 0);
+  for (int i = 0; i < 6; i++)
+    for (int j = 0; j < 48; j++)
+      EEPROM.write(enderecoBase + (i * 48) + j, 0);
+  EEPROM.commit();
+}
+
+bool slotEstaOcupado(int slot) {
+  return (EEPROM.read(10 + (slot * 289)) == 1);
+}
+
+void darCoins(int qtd, const char* titulo) {
+  pararMusicaFundo();
+  sairParaMenu = false; // Por padrao, reinicia o jogo ao acabar!
+  if (qtd > 0) {
+    boltCoins += qtd;
+    salvarDadosSistemaEEPROM();
+  }
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
+  display.setCursor(10, 14); display.print(titulo);
+  display.setCursor(14, 30);
+  if (qtd > 0) {
+    display.print(F("+")); display.print(qtd); display.print(F(" BOLT COINS!"));
+  } else {
+    display.print(F("Sem coins desta vez"));
+  }
+  display.setCursor(8, 50); display.print(F("Reiniciando... [B]Menu"));
+  display.display();
+
+  unsigned long t0 = millis();
+  while (millis() - t0 < 1400) {
+    if (botaoBPressionado()) {
+      sairParaMenu = true;
+      tocarSom(pinoBuzzer, 360, 50);
+      while (botaoBPressionado()) delay(10);
+      return;
+    }
+    delay(15);
+  }
+}
+
+void desenharPlayerEmJogo(int x, int y) {
+  if (skinSelecionada == 1) { display.setCursor(x, y); display.print(F("@")); }
+  else if (skinSelecionada == 2) { display.setCursor(x, y); display.print(F("#")); }
+  else if (skinSelecionada == 3) { display.setCursor(x, y); display.print(F("*")); }
+  else if (skinSelecionada == 4) { display.fillRect(x, y, 3, 3, SSD1306_WHITE); }
+  else if (skinSelecionada == 5) { display.setCursor(x, y); display.print(F(">")); }
+  else if (skinSelecionada == 6) { display.setCursor(x, y); display.print(F("X")); }
+  else { display.setCursor(x, y); display.print(F("O")); }
+}
+
+void verificarInatividade() {
+  if (lerDirecaoJoystickBruto() != -1 || botao8Pressionado() ||
+      botaoAPressionado() || botaoBPressionado() ||
+      p2Cima || p2Baixo || p2Esq || p2Dir || p2BotaoA) {
+    acordarTelaSeDormindo();
+    return;
+  }
+  if (millis() - ultimaAtividade > TEMPO_SLEEP && !telaDesligadaPorInatividade) {
+    display.ssd1306_command(SSD1306_DISPLAYOFF);
+    telaDesligadaPorInatividade = true;
+  }
+}
+
+void mostrarTutorialComScroll(const char* titulo, const char* texto) {
+  int scrollLinha = 0, totalLinhas = 1, col = 0;
+  for (int i = 0; texto[i] != '\0'; i++) {
+    if (texto[i] == '\n' || col >= 20) { totalLinhas++; col = 0; if (texto[i] != '\n') col = 1; }
+    else col++;
+  }
+  int maxScroll = max(0, totalLinhas - 5);
+
+  while (true) {
+    int direcao = lerDirecaoJoystick();
+    if (direcao == 2 && scrollLinha < maxScroll) { scrollLinha++; tocarSom(pinoBuzzer, 500, 15); esperarVoltarAoCentro(); }
+    if (direcao == 0 && scrollLinha > 0) { scrollLinha--; tocarSom(pinoBuzzer, 550, 15); esperarVoltarAoCentro(); }
+    if (direcao == 3 || botaoAPressionado() || botao8Pressionado() || botaoBPressionado()) {
+      tocarSom(pinoBuzzer, 400, 35);
+      delay(180); esperarVoltarAoCentro(); return;
+    }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("INFO: ")); display.print(titulo);
+    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+
+    int linhaAtual = 0, cursorX = 0;
+    for (int i = 0; texto[i] != '\0'; i++) {
+      if (texto[i] == '\n') { linhaAtual++; cursorX = 0; continue; }
+      if (cursorX >= 120) { linhaAtual++; cursorX = 0; }
+      int linhaVisivel = linhaAtual - scrollLinha;
+      if (linhaVisivel >= 0 && linhaVisivel < 5) {
+        display.setCursor(cursorX, 13 + (linhaVisivel * 10));
+        display.write(texto[i]);
+      }
+      cursorX += 6;
+    }
+    display.display(); delay(15);
+  }
+}
+
+void jogarEditorDeMusica() {
+  int notaAtualIdx = 0;
+  while (true) {
+    if (botaoBPressionado()) { tocarSom(pinoBuzzer, 380, 40); delay(200); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 0) { customSong[notaAtualIdx] += 20; tocarSom(pinoBuzzer, customSong[notaAtualIdx], 80); esperarVoltarAoCentro(); }
+    if (dir == 2) { customSong[notaAtualIdx] = max(0, customSong[notaAtualIdx] - 20); tocarSom(pinoBuzzer, customSong[notaAtualIdx], 80); esperarVoltarAoCentro(); }
+    if (dir == 1) { notaAtualIdx = (notaAtualIdx + 1) % 16; tocarSom(pinoBuzzer, 600, 20); esperarVoltarAoCentro(); }
+    if (dir == 3) { notaAtualIdx = (notaAtualIdx - 1 + 16) % 16; tocarSom(pinoBuzzer, 520, 20); esperarVoltarAoCentro(); }
+    if (botaoAPressionado() || botao8Pressionado()) {
+      for (int i = 0; i < customSongLen; i++) if (customSong[i] > 0) tocarSom(pinoBuzzer, customSong[i], 120);
+      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+    }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("EDITOR DE MUSICA"));
+    display.setCursor(0, 22); display.print(F("Nota ")); display.print(notaAtualIdx + 1);
+    display.print(F("/16: ")); display.print(customSong[notaAtualIdx]); display.print(F("Hz"));
+    display.setCursor(0, 46); display.print(F("[A/8] Tocar | [B] Sair"));
+    display.display(); delay(20);
+  }
+}
+
+void menuJukebox() {
+  const int totalItens = 36; // 35 musicas + 1 Editor de Musica
+  const int visiveis = 4;
+  int faixaSel = 0;
+  int primeiroVisivel = 0;
+
+  while (true) {
+    int dir = lerDirecaoJoystick();
+    if (dir == 2) { faixaSel = (faixaSel + 1) % totalItens; tocarSom(pinoBuzzer, 580, 20); esperarVoltarAoCentro(); }
+    if (dir == 0) { faixaSel = (faixaSel - 1 + totalItens) % totalItens; tocarSom(pinoBuzzer, 640, 20); esperarVoltarAoCentro(); }
+    if (dir == 1) { faixaSel = min(totalItens - 1, faixaSel + 4); tocarSom(pinoBuzzer, 700, 20); esperarVoltarAoCentro(); }
+    if (dir == 3) { faixaSel = max(0, faixaSel - 4); tocarSom(pinoBuzzer, 500, 20); esperarVoltarAoCentro(); }
+    if (botaoBPressionado()) {
+      tocarSom(pinoBuzzer, 380, 40);
+      while (botaoBPressionado()) delay(10);
+      return;
+    }
+
+    if (faixaSel < primeiroVisivel) primeiroVisivel = faixaSel;
+    if (faixaSel >= primeiroVisivel + visiveis) primeiroVisivel = faixaSel - visiveis + 1;
+
+    if (botaoAPressionado() || botao8Pressionado()) {
+      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+      if (faixaSel == 35) {
+        jogarEditorDeMusica();
+      } else {
+        // Toca a musica selecionada da Jukebox (B para parar)
+        const char* nomeM = (const char*)pgm_read_ptr(&jukeboxSongs[faixaSel].nome);
+        uint8_t tempoM = pgm_read_byte(&jukeboxSongs[faixaSel].tempoMs);
+        display.clearDisplay();
+        display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+        display.setCursor(0, 2); display.print(F("TOCANDO JUKEBOX:"));
+        display.drawFastHLine(0, 12, 128, SSD1306_WHITE);
+        display.setCursor(4, 26); display.print(nomeM);
+        display.setCursor(16, 48); display.print(F("[B] Parar musica"));
+        display.display();
+
+        for (int rep = 0; rep < 2; rep++) {
+          bool parou = false;
+          for (int n = 0; n < 24; n++) {
+            if (botaoBPressionado()) { parou = true; break; }
+            uint16_t freq = pgm_read_word(&jukeboxSongs[faixaSel].notas[n]);
+            if (somLigado && freq > 0) tone(pinoBuzzer, freq, max(30, (int)tempoM - 20));
+            else noTone(pinoBuzzer);
+            unsigned long tNota = millis();
+            while (millis() - tNota < tempoM) {
+              if (botaoBPressionado()) { parou = true; break; }
+              delay(5);
+            }
+            if (parou) break;
+          }
+          if (parou) {
+            noTone(pinoBuzzer);
+            while (botaoBPressionado()) delay(10);
+            break;
+          }
+        }
+        noTone(pinoBuzzer);
+      }
+    }
+
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("JUKEBOX ")); display.print(faixaSel + 1); display.print(F("/36"));
+    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+
+    for (int k = 0; k < visiveis; k++) {
+      int idxM = primeiroVisivel + k;
+      if (idxM >= totalItens) break;
+      display.setCursor(2, 14 + k * 12);
+      display.print(faixaSel == idxM ? F(">") : F(" "));
+      if (idxM == 35) {
+        display.print(F("Editor de Musica"));
+      } else {
+        const char* nomeM = (const char*)pgm_read_ptr(&jukeboxSongs[idxM].nome);
+        display.print(nomeM);
+      }
+    }
+    display.display();
+    delay(20);
+  }
+}
+
+void abrirLojaItens() {
+  int itemSelecionado = 0;
+  int primeiroVisivel = 0;
+  const int totalItens = 11;
+  const int visiveis = 4;
+
+  while (true) {
+    processarControleP2();
+    int direcao = lerDirecaoJoystick();
+    if (direcao == 2) { itemSelecionado = (itemSelecionado + 1) % totalItens; tocarSom(pinoBuzzer, 560, 20); esperarVoltarAoCentro(); }
+    if (direcao == 0) { itemSelecionado = (itemSelecionado - 1 + totalItens) % totalItens; tocarSom(pinoBuzzer, 620, 20); esperarVoltarAoCentro(); }
+    if (botaoBPressionado()) { tocarSom(pinoBuzzer, 380, 40); delay(200); return; }
+
+    if (itemSelecionado < primeiroVisivel) primeiroVisivel = itemSelecionado;
+    if (itemSelecionado >= primeiroVisivel + visiveis) primeiroVisivel = itemSelecionado - visiveis + 1;
+
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0);
+    display.print(F("LOJA | Coins: ")); display.print(boltCoins);
+    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+
+    for (int k = 0; k < visiveis; k++) {
+      int i = primeiroVisivel + k;
+      if (i >= totalItens) break;
+      display.setCursor(2, 14 + k * 12);
+      display.print(itemSelecionado == i ? F(">") : F(" "));
+      if (i == 0) { display.print(F("Jukebox ")); display.print(jukeboxDesbloqueada ? F("[OK]") : F("35c")); }
+      else if (i == 1) { display.print(F("Skin @  ")); display.print(skinArrobaDesbloqueada ? (skinSelecionada == 1 ? F("[USO]") : F("[OK]")) : F("10c")); }
+      else if (i == 2) { display.print(F("Skin #  ")); display.print(skinJogoDaVelhaDesbloqueada ? (skinSelecionada == 2 ? F("[USO]") : F("[OK]")) : F("20c")); }
+      else if (i == 3) { display.print(F("Skin *  ")); display.print(skinEstrelaDesbloqueada ? (skinSelecionada == 3 ? F("[USO]") : F("[OK]")) : F("30c")); }
+      else if (i == 4) { display.print(F("Skin 3x3 ")); display.print(skinBloco3x3Desbloqueada ? (skinSelecionada == 4 ? F("[USO]") : F("[OK]")) : F("50c")); }
+      else if (i == 5) { display.print(F("Skin >  ")); display.print(skinSetaDesbloqueada ? (skinSelecionada == 5 ? F("[USO]") : F("[OK]")) : F("40c")); }
+      else if (i == 6) { display.print(F("Skin X  ")); display.print(skinXDesbloqueada ? (skinSelecionada == 6 ? F("[USO]") : F("[OK]")) : F("60c")); }
+      else if (i == 7) { display.print(F("InimigoEd ")); display.print(itemInimigoEditorDesbloqueado ? F("[OK]") : F("15c")); }
+      else if (i == 8) { display.print(F("Som Retro ")); display.print(somRetroExtraDesbloqueado ? F("[OK]") : F("90c")); }
+      else if (i == 9) { display.print(F("+3 Mapas  ")); display.print(limiteMapasAtivo >= 12 ? F("[MAX]") : F("120c")); }
+      else if (i == 10) { display.print(F("Voltar")); }
+    }
+    display.display();
+
+    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+      if (itemSelecionado == 0 && !jukeboxDesbloqueada && boltCoins >= 35) { boltCoins -= 35; jukeboxDesbloqueada = true; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 80); }
+      else if (itemSelecionado == 1) { if (!skinArrobaDesbloqueada && boltCoins >= 10) { boltCoins -= 10; skinArrobaDesbloqueada = true; skinSelecionada = 1; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinArrobaDesbloqueada) { skinSelecionada = (skinSelecionada == 1) ? 0 : 1; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
+      else if (itemSelecionado == 2) { if (!skinJogoDaVelhaDesbloqueada && boltCoins >= 20) { boltCoins -= 20; skinJogoDaVelhaDesbloqueada = true; skinSelecionada = 2; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinJogoDaVelhaDesbloqueada) { skinSelecionada = (skinSelecionada == 2) ? 0 : 2; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
+      else if (itemSelecionado == 3) { if (!skinEstrelaDesbloqueada && boltCoins >= 30) { boltCoins -= 30; skinEstrelaDesbloqueada = true; skinSelecionada = 3; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinEstrelaDesbloqueada) { skinSelecionada = (skinSelecionada == 3) ? 0 : 3; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
+      else if (itemSelecionado == 4) { if (!skinBloco3x3Desbloqueada && boltCoins >= 50) { boltCoins -= 50; skinBloco3x3Desbloqueada = true; skinSelecionada = 4; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinBloco3x3Desbloqueada) { skinSelecionada = (skinSelecionada == 4) ? 0 : 4; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
+      else if (itemSelecionado == 5) { if (!skinSetaDesbloqueada && boltCoins >= 40) { boltCoins -= 40; skinSetaDesbloqueada = true; skinSelecionada = 5; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinSetaDesbloqueada) { skinSelecionada = (skinSelecionada == 5) ? 0 : 5; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
+      else if (itemSelecionado == 6) { if (!skinXDesbloqueada && boltCoins >= 60) { boltCoins -= 60; skinXDesbloqueada = true; skinSelecionada = 6; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinXDesbloqueada) { skinSelecionada = (skinSelecionada == 6) ? 0 : 6; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
+      else if (itemSelecionado == 7 && !itemInimigoEditorDesbloqueado && boltCoins >= 15) { boltCoins -= 15; itemInimigoEditorDesbloqueado = true; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); }
+      else if (itemSelecionado == 8 && !somRetroExtraDesbloqueado && boltCoins >= 90) { boltCoins -= 90; somRetroExtraDesbloqueado = true; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); }
+      else if (itemSelecionado == 9 && limiteMapasAtivo < 12 && boltCoins >= 120) { boltCoins -= 120; limiteMapasAtivo = min(12, limiteMapasAtivo + 3); salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); }
+      else if (itemSelecionado == 10) { tocarSom(pinoBuzzer, 380, 40); return; }
+    }
+    delay(10);
+  }
+}
+
+void confirmarResetEEPROM() {
+  int confirmacao = 0;
+  while (true) {
+    int direcao = lerDirecaoJoystick();
+    if (direcao == 3 || direcao == 1 || p2Esq || p2Dir || botao8Pressionado()) {
+      confirmacao = 1 - confirmacao; tocarSom(pinoBuzzer, 550, 25); esperarVoltarAoCentro(); while (botao8Pressionado()) delay(10);
+    }
+    if (botaoBPressionado()) { tocarSom(pinoBuzzer, 380, 40); while (botaoBPressionado()) delay(10); return; }
+    if (botaoAPressionado() || p2BotaoA) {
+      while (botaoAPressionado()) delay(10);
+      if (confirmacao == 1) { tocarSom(pinoBuzzer, 220, 180); formatarEEPROM(); }
+      else tocarSom(pinoBuzzer, 500, 40);
+      return;
+    }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(8, 2); display.print(F("RESETAR EEPROM?"));
+    display.setCursor(6, 22); display.print(F("Apaga coins e mapas!"));
+    display.setCursor(16, 44); display.print(confirmacao == 0 ? F("> [NAO]") : F("  [NAO]"));
+    display.setCursor(74, 44); display.print(confirmacao == 1 ? F("> [SIM]") : F("  [SIM]"));
+    display.display(); delay(20);
+  }
+}
+
+// Teclado virtual na tela OLED para digitar senha do Wi-Fi
+bool digitarTextoOLED(const char* titulo, String &saida) {
+  const char* chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#_-.*! ";
+  const int numChars = strlen(chars);
+  // 2 opcoes extras no final: numChars = [DEL], numChars+1 = [OK]
+  const int totalOpts = numChars + 2;
+  const int cols = 10;
+  int sel = 0;
+
+  while (true) {
+    int dir = lerDirecaoJoystick();
+    if (dir == 1) { sel = (sel + 1) % totalOpts; tocarSom(pinoBuzzer, 560, 15); esperarVoltarAoCentro(); }
+    if (dir == 3) { sel = (sel - 1 + totalOpts) % totalOpts; tocarSom(pinoBuzzer, 500, 15); esperarVoltarAoCentro(); }
+    if (dir == 2) { sel = (sel + cols) % totalOpts; tocarSom(pinoBuzzer, 540, 15); esperarVoltarAoCentro(); }
+    if (dir == 0) { sel = (sel - cols + totalOpts) % totalOpts; tocarSom(pinoBuzzer, 600, 15); esperarVoltarAoCentro(); }
+
+    if (botaoBPressionado()) {
+      tocarSom(pinoBuzzer, 360, 40);
+      while (botaoBPressionado()) delay(10);
+      return false;
+    }
+
+    if (botao8Pressionado()) {
+      while (botao8Pressionado()) delay(10);
+      if (saida.length() > 0) {
+        saida.remove(saida.length() - 1);
+        tocarSom(pinoBuzzer, 400, 25);
+      }
+    }
+
+    if (botaoAPressionado() || p2BotaoA) {
+      while (botaoAPressionado() || p2BotaoA) delay(10);
+      if (sel == numChars) {
+        if (saida.length() > 0) saida.remove(saida.length() - 1);
+        tocarSom(pinoBuzzer, 400, 25);
+      } else if (sel == numChars + 1) {
+        tocarSom(pinoBuzzer, 920, 60);
+        return true;
+      } else if (saida.length() < 32) {
+        saida += chars[sel];
+        tocarSom(pinoBuzzer, 780, 20);
+      }
+    }
+
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(titulo);
+    display.setCursor(0, 10);
+    display.print(F(">"));
+    if (saida.length() > 19) display.print(saida.substring(saida.length() - 19));
+    else display.print(saida);
+    display.print(F("_"));
+    display.drawFastHLine(0, 19, 128, SSD1306_WHITE);
+
+    int rowSel = sel / cols;
+    int firstRow = max(0, rowSel - 1);
+    for (int r = 0; r < 3; r++) {
+      int curRow = firstRow + r;
+      for (int c = 0; c < cols; c++) {
+        int idx = curRow * cols + c;
+        if (idx >= totalOpts) break;
+        int x = 2 + c * 12;
+        int y = 23 + r * 11;
+        if (idx == sel) {
+          display.fillRect(x - 1, y - 1, (idx >= numChars ? 18 : 9), 9, SSD1306_WHITE);
+          display.setTextColor(SSD1306_BLACK);
+        } else {
+          display.setTextColor(SSD1306_WHITE);
+        }
+        display.setCursor(x, y);
+        if (idx == numChars) display.print(F("DL"));
+        else if (idx == numChars + 1) display.print(F("OK"));
+        else display.write(chars[idx]);
+      }
+    }
+    display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 56); display.print(F("A:Add 8:Apag B:Sair"));
+    display.display();
+    delay(20);
+  }
+}
+
+void modoAtualizarWiFi() {
+  pararMusicaFundo();
+
+  // Menu de escolha de rede Wi-Fi
+  int opWifi = 0;
+  const int totalOp = 4;
+  String ssidEscolhido = "";
+  String senhaEscolhida = "";
+  bool usarModoAP = false;
+
+  while (true) {
+    int dir = lerDirecaoJoystick();
+    if (dir == 2) { opWifi = (opWifi + 1) % totalOp; tocarSom(pinoBuzzer, 560, 20); esperarVoltarAoCentro(); }
+    if (dir == 0) { opWifi = (opWifi - 1 + totalOp) % totalOp; tocarSom(pinoBuzzer, 620, 20); esperarVoltarAoCentro(); }
+    if (botaoBPressionado()) {
+      tocarSom(pinoBuzzer, 380, 40);
+      while (botaoBPressionado()) delay(10);
+      return;
+    }
+
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("ESCOLHA O WI-FI"));
+    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    display.setCursor(2, 14); display.print(opWifi == 0 ? F("> dark (Jogos)") : F("  dark (Jogos)"));
+    display.setCursor(2, 26); display.print(opWifi == 1 ? F("> groot (Diario)") : F("  groot (Diario)"));
+    display.setCursor(2, 38); display.print(opWifi == 2 ? F("> Buscar redes...") : F("  Buscar redes..."));
+    display.setCursor(2, 50); display.print(opWifi == 3 ? F("> Modo AP (Direto)") : F("  Modo AP (Direto)"));
+    display.display();
+
+    if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
+      while (botaoAPressionado() || botao8Pressionado() || p2BotaoA) delay(10);
+      tocarSom(pinoBuzzer, 860, 45);
+      if (opWifi == 0) {
+        ssidEscolhido = "dark";
+        senhaEscolhida = "S05011995";
+        break;
+      } else if (opWifi == 1) {
+        ssidEscolhido = "groot";
+        senhaEscolhida = "S05011995";
+        break;
+      } else if (opWifi == 3) {
+        usarModoAP = true;
+        break;
+      } else {
+        // Buscar redes Wi-Fi por perto
+        display.clearDisplay();
+        display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+        display.setCursor(10, 26); display.print(F("BUSCANDO REDES..."));
+        display.display();
+
+        WiFi.mode(WIFI_STA);
+        WiFi.disconnect();
+        delay(100);
+        int n = WiFi.scanNetworks();
+        if (n <= 0) {
+          display.clearDisplay();
+          display.setCursor(8, 26); display.print(F("Nenhuma rede achada"));
+          display.display();
+          delay(1200);
+          WiFi.mode(WIFI_OFF);
+          continue;
+        }
+
+        int selRede = 0, primVis = 0;
+        bool escolheu = false;
+        while (true) {
+          int d2 = lerDirecaoJoystick();
+          if (d2 == 2) { selRede = (selRede + 1) % n; tocarSom(pinoBuzzer, 560, 15); esperarVoltarAoCentro(); }
+          if (d2 == 0) { selRede = (selRede - 1 + n) % n; tocarSom(pinoBuzzer, 620, 15); esperarVoltarAoCentro(); }
+          if (botaoBPressionado()) {
+            while (botaoBPressionado()) delay(10);
+            break;
+          }
+          if (selRede < primVis) primVis = selRede;
+          if (selRede >= primVis + 4) primVis = selRede - 3;
+
+          display.clearDisplay();
+          display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+          display.setCursor(0, 0); display.print(F("REDES (")); display.print(n); display.print(F(") [B]Volta"));
+          display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+          for (int k = 0; k < 4; k++) {
+            int rIdx = primVis + k;
+            if (rIdx >= n) break;
+            display.setCursor(2, 13 + k * 12);
+            display.print(selRede == rIdx ? F(">") : F(" "));
+            String nm = WiFi.SSID(rIdx);
+            if (nm.length() > 17) nm = nm.substring(0, 17);
+            display.print(nm);
+          }
+          display.display();
+
+          if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
+            while (botaoAPressionado() || botao8Pressionado() || p2BotaoA) delay(10);
+            ssidEscolhido = WiFi.SSID(selRede);
+            if (ssidEscolhido == "dark" || ssidEscolhido == "groot") {
+              senhaEscolhida = "S05011995";
+              escolheu = true;
+            } else {
+              senhaEscolhida = "";
+              if (digitarTextoOLED("SENHA DO WI-FI:", senhaEscolhida)) {
+                escolheu = true;
+              }
+            }
+            break;
+          }
+          delay(20);
+        }
+        WiFi.scanDelete();
+        if (escolheu) break;
+        WiFi.mode(WIFI_OFF);
+      }
+    }
+    delay(20);
+  }
+
+  IPAddress ip;
+  if (usarModoAP) {
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(10, 24); display.print(F("LIGANDO MODO AP..."));
+    display.display();
+    WiFi.mode(WIFI_AP);
+    WiFi.softAP("BoltConsole_OTA", "12345678");
+    ip = WiFi.softAPIP();
+  } else {
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(4, 16); display.print(F("CONECTANDO EM:"));
+    display.setCursor(4, 28); display.print(ssidEscolhido);
+    display.setCursor(4, 46); display.print(F("[B] Cancelar"));
+    display.display();
+
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(ssidEscolhido.c_str(), senhaEscolhida.c_str());
+    unsigned long tIni = millis();
+    bool conectou = false;
+    while (millis() - tIni < 12000) {
+      if (WiFi.status() == WL_CONNECTED) { conectou = true; break; }
+      if (botaoBPressionado()) {
+        while (botaoBPressionado()) delay(10);
+        break;
+      }
+      delay(100);
+    }
+    if (!conectou) {
+      WiFi.disconnect(true);
+      WiFi.mode(WIFI_OFF);
+      display.clearDisplay();
+      display.setCursor(8, 22); display.print(F("FALHA AO CONECTAR!"));
+      display.setCursor(8, 36); display.print(F("Verifique a senha."));
+      display.display();
+      tocarSom(pinoBuzzer, 200, 250);
+      delay(1400);
+      return;
+    }
+    ip = WiFi.localIP();
+    tocarSom(pinoBuzzer, 1000, 80);
+    tocarSom(pinoBuzzer, 1320, 100);
+  }
+
+  WebServer server(80);
+  bool atualizou = false;
+
+  const char* htmlPagina =
+    "<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+    "<title>Bolt Console OTA</title>"
+    "<style>body{font-family:sans-serif;background:#111;color:#fff;text-align:center;padding:30px}"
+    "form{background:#222;padding:20px;border-radius:10px;display:inline-block}"
+    "input[type=submit]{background:#0a84ff;color:#fff;border:none;padding:10px 20px;border-radius:6px;font-size:16px;margin-top:12px;cursor:pointer}</style>"
+    "</head><body><h2>Bolt Console - Atualizar Wi-Fi</h2>"
+    "<form method='POST' action='/update' enctype='multipart/form-data'>"
+    "<p>Selecione o arquivo <b>.bin</b> exportado do Arduino IDE:</p>"
+    "<input type='file' name='update' accept='.bin' required><br>"
+    "<input type='submit' value='Atualizar Console'></form></body></html>";
+
+  server.on("/", HTTP_GET, [&]() {
+    server.send(200, "text/html", htmlPagina);
+  });
+
+  server.on("/update", HTTP_POST, [&]() {
+    bool ok = !Update.hasError();
+    server.send(200, "text/plain", ok ? "OK! Reiniciando Bolt Console..." : "ERRO na atualizacao!");
+    if (ok) atualizou = true;
+  }, [&]() {
+    HTTPUpload& upload = server.upload();
+    if (upload.status == UPLOAD_FILE_START) {
+      display.clearDisplay();
+      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      display.setCursor(8, 22); display.print(F("RECEBENDO .BIN..."));
+      display.setCursor(8, 38); display.print(F("NAO DESLIGUE!"));
+      display.display();
+      Update.begin(UPDATE_SIZE_UNKNOWN);
+    } else if (upload.status == UPLOAD_FILE_WRITE) {
+      Update.write(upload.buf, upload.currentSize);
+    } else if (upload.status == UPLOAD_FILE_END) {
+      Update.end(true);
+    }
+  });
+
+  server.begin();
+
+  display.clearDisplay();
+  display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+  display.setCursor(0, 0);  display.print(F("WI-FI CONECTADO!"));
+  display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+  display.setCursor(0, 14); display.print(F("Rede: ")); display.print(usarModoAP ? "BoltConsole_OTA" : ssidEscolhido.c_str());
+  if (usarModoAP) {
+    display.setCursor(0, 25); display.print(F("Senha: 12345678"));
+  } else {
+    display.setCursor(0, 25); display.print(F("Abra no navegador:"));
+  }
+  display.setCursor(0, 37); display.print(F("http://")); display.print(ip);
+  display.setCursor(0, 54); display.print(F("[B] Desconectar/Sair"));
+  display.display();
+
+  while (true) {
+    server.handleClient();
+    if (atualizou) {
+      display.clearDisplay();
+      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      display.setCursor(14, 20); display.print(F("ATUALIZADO!"));
+      display.setCursor(10, 36); display.print(F("REINICIANDO..."));
+      display.display();
+      tocarSom(pinoBuzzer, 1000, 100);
+      tocarSom(pinoBuzzer, 1400, 150);
+      delay(600);
+      ESP.restart();
+    }
+    if (botaoBPressionado()) {
+      while (botaoBPressionado()) delay(10);
+      tocarSom(pinoBuzzer, 380, 50);
+      break;
+    }
+    delay(5);
+  }
+
+  server.stop();
+  if (usarModoAP) WiFi.softAPdisconnect(true);
+  else WiFi.disconnect(true);
+  WiFi.mode(WIFI_OFF);
+}
+
+void configurarControleIR() {
+  pararMusicaFundo();
+
+  // Esquece completamente o controle P2 antigo (RAM + EEPROM) logo ao entrar
+  irCima = irBaixo = irEsq = irDir = irBotaoA = irBotaoB = irBotao8 = 0;
+  irBotao1 = irBotao2 = irBotao3 = irBotao4 = 0;
+  irUltimoCodigo = 0;
+  irAtivoDir = false;
+  irAtivoAcao = false;
+  p2Cima = p2Baixo = p2Esq = p2Dir = p2BotaoA = p2BotaoB = p2Botao8 = false;
+  p2Botao1 = p2Botao2 = p2Botao3 = p2Botao4 = false;
+  salvarDadosSistemaEEPROM();
+
+  display.clearDisplay();
+  display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+  display.setCursor(10, 20); display.print(F("CONTROLE ANTIGO"));
+  display.setCursor(28, 34); display.print(F("APAGADO!"));
+  display.display();
+  tocarSom(pinoBuzzer, 520, 70);
+  delay(700);
+
+  const char* nomesPasso[11] = {"CIMA", "BAIXO", "ESQUERDA", "DIREITA", "BOTAO A", "BOTAO B", "BOTAO 8", "TECLA 1", "TECLA 2", "TECLA 3", "TECLA 4"};
+  uint32_t* destinos[11] = {&irCima, &irBaixo, &irEsq, &irDir, &irBotaoA, &irBotaoB, &irBotao8, &irBotao1, &irBotao2, &irBotao3, &irBotao4};
+
+  for (int i = 0; i < 11; i++) {
+    // Limpa qualquer sinal antigo no buffer
+    while (IrReceiver.decode()) { IrReceiver.resume(); delay(10); }
+
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("CONTROLE TV (P2)"));
+    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    display.setCursor(0, 16); display.print(F("Aperte no controle:"));
+    display.setTextSize(2);
+    display.setCursor(4, 30); display.print(nomesPasso[i]);
+    display.setTextSize(1);
+    display.setCursor(0, 54); display.print(F("[B] Cancelar"));
+    display.display();
+
+    while (true) {
+      if (digitalRead(PINO_BOTAO_SAIR) == LOW) {
+        tocarSom(pinoBuzzer, 360, 50);
+        while (digitalRead(PINO_BOTAO_SAIR) == LOW) delay(10);
+        if (i >= 7) { salvarDadosSistemaEEPROM(); }
+        return;
+      }
+      if (IrReceiver.decode()) {
+        uint32_t cod = obterCodigoIRNormalizado();
+        bool ehRepeat = (IrReceiver.decodedIRData.flags & IRDATA_FLAGS_IS_REPEAT) != 0;
+        IrReceiver.resume();
+        if (!ehRepeat && cod != 0) {
+          *destinos[i] = cod;
+          tocarSom(pinoBuzzer, 980, 60);
+          display.clearDisplay();
+          display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+          display.setCursor(20, 26); display.print(nomesPasso[i]); display.print(F(" OK!"));
+          display.display();
+          delay(450);
+          break;
+        }
+      }
+      delay(15);
+    }
+  }
+
+  salvarDadosSistemaEEPROM();
+  display.clearDisplay();
+  display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+  display.setCursor(10, 20); display.print(F("CONTROLE SALVO!"));
+  display.setCursor(8, 36); display.print(F("Pronto pro 2P!"));
+  display.display();
+  tocarSom(pinoBuzzer, 1100, 80);
+  tocarSom(pinoBuzzer, 1400, 120);
+  delay(1100);
+}
+
+void rodarMenuConfiguracoes() {
+  int opcaoConfig = 0, primeiroVisivel = 0;
+  const int totalOpcoes = 8, visiveis = 4;
+  while (true) {
+    int direcao = lerDirecaoJoystick();
+    if (direcao == 2) { opcaoConfig = (opcaoConfig + 1) % totalOpcoes; tocarSom(pinoBuzzer, 560, 20); esperarVoltarAoCentro(); }
+    if (direcao == 0) { opcaoConfig = (opcaoConfig - 1 + totalOpcoes) % totalOpcoes; tocarSom(pinoBuzzer, 620, 20); esperarVoltarAoCentro(); }
+    if (botaoBPressionado()) { tocarSom(pinoBuzzer, 380, 40); delay(200); return; }
+
+    if (opcaoConfig < primeiroVisivel) primeiroVisivel = opcaoConfig;
+    if (opcaoConfig >= primeiroVisivel + visiveis) primeiroVisivel = opcaoConfig - visiveis + 1;
+
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 1); display.print(F("AJUSTES DO SISTEMA"));
+    for (int k = 0; k < visiveis; k++) {
+      int i = primeiroVisivel + k;
+      if (i >= totalOpcoes) break;
+      display.setCursor(4, 16 + (k * 12));
+      display.print(opcaoConfig == i ? F("> ") : F("  "));
+      if (i == 0) { display.print(F("Som: ")); display.print(somLigado ? F("ON") : F("OFF")); }
+      else if (i == 1) { display.print(F("Inv. X: ")); display.print(inverterEixoX ? F("SIM") : F("NAO")); }
+      else if (i == 2) { display.print(F("Norm. Y: ")); display.print(inverterEixoY ? F("SIM") : F("NAO")); }
+      else if (i == 3) display.print(F("Atualizar Wi-Fi"));
+      else if (i == 4) display.print(F("Controle IR (P2)"));
+      else if (i == 5) { display.print(F("Principal: ")); display.print(controlePrincipalP2 ? F("P2 (TV)") : F("P1")); }
+      else if (i == 6) display.print(F("Resetar EEPROM"));
+      else if (i == 7) display.print(F("Voltar"));
+    }
+    display.display();
+
+    if (botaoAPressionado() || p2BotaoA) {
+      delay(150); while (botaoAPressionado()) delay(10);
+      if (opcaoConfig == 0) { somLigado = !somLigado; salvarDadosSistemaEEPROM(); if (somLigado) tocarSom(pinoBuzzer, 880, 60); }
+      else if (opcaoConfig == 1) { inverterEixoX = !inverterEixoX; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); }
+      else if (opcaoConfig == 2) { inverterEixoY = !inverterEixoY; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); }
+      else if (opcaoConfig == 3) { tocarSom(pinoBuzzer, 820, 40); modoAtualizarWiFi(); }
+      else if (opcaoConfig == 4) { tocarSom(pinoBuzzer, 820, 40); configurarControleIR(); }
+      else if (opcaoConfig == 5) { controlePrincipalP2 = !controlePrincipalP2; tocarSom(pinoBuzzer, 860, 40); salvarDadosSistemaEEPROM(); }
+      else if (opcaoConfig == 6) { tocarSom(pinoBuzzer, 640, 40); confirmarResetEEPROM(); }
+      else if (opcaoConfig == 7) { tocarSom(pinoBuzzer, 380, 40); return; }
+    }
+    delay(10);
+  }
+}
+
+void rodarMenuNaTela() {
+  pararMusicaFundo();
+  emSubmenu = false;
+  categoriaSelecionada = 0;
+  submenuSelecionado = 0;
+
+  // Sequencia secreta: Cima(0), Cima(0), Baixo(2), Baixo(2), Esq(3), Dir(1), Botao 8
+  const int seqSecreta[7] = {0, 0, 2, 2, 3, 1, 8};
+  int seqPos = 0;
+
+  while (true) {
+    verificarInatividade();
+    processarControleP2();
+
+    int direcao = lerDirecaoJoystick();
+    if (!emSubmenu) {
+      // Atalho rapido nos primeiros 5s apos ligar: apertar B desativa o som
+      if (millis() - tempoBoot <= 5000 && botaoBPressionado()) {
+        while (botaoBPressionado()) delay(10);
+        somLigado = false;
+        noTone(pinoBuzzer);
+        salvarDadosSistemaEEPROM();
+        display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+        display.setCursor(16, 26); display.print(F("SOM DESATIVADO!"));
+        display.display();
+        delay(650);
+        continue;
+      }
+
+      // Verifica entrada da sequencia secreta
+      if (direcao != -1) {
+        if (direcao == seqSecreta[seqPos]) seqPos++;
+        else seqPos = (direcao == seqSecreta[0]) ? 1 : 0;
+      }
+      if (seqPos == 6 && botao8Pressionado()) {
+        while (botao8Pressionado()) delay(10);
+        seqPos = 0;
+        tocarMusicaSecreta();
+        display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+        if (!codigoSecretoUsado) {
+          codigoSecretoUsado = true;
+          boltCoins += 15;
+          salvarDadosSistemaEEPROM();
+          display.setCursor(10, 18); display.print(F("CODIGO SECRETO!"));
+          display.setCursor(14, 36); display.print(F("+15 BOLT COINS!"));
+        } else {
+          display.setCursor(10, 26); display.print(F("MUSICA SECRETA!"));
+        }
+        display.display();
+        delay(1400);
+        continue;
+      }
+
+      if (direcao == 1) { categoriaSelecionada = (categoriaSelecionada + 1) % 6; tocarSom(pinoBuzzer, 660, 25); esperarVoltarAoCentro(); }
+      if (direcao == 3) { categoriaSelecionada = (categoriaSelecionada - 1 + 6) % 6; tocarSom(pinoBuzzer, 540, 25); esperarVoltarAoCentro(); }
+      if (direcao == 0 || direcao == 2) { esperarVoltarAoCentro(); }
+
+      if (!telaDesligadaPorInatividade) {
+        display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+        display.setCursor(0, 4); display.print(F("MENU | Coins: ")); display.print(boltCoins);
+        display.drawFastHLine(0, 15, 128, SSD1306_WHITE);
+        display.setTextSize(2); display.setCursor(0, 28);
+        const char* cats[6] = {"> ACAO", "> LOGICA", "> MAPAS", "> ARMAZ.", "> LOJA", "> AJUSTES"};
+        display.print(cats[categoriaSelecionada]);
+        if (millis() - tempoBoot <= 5000 && somLigado) {
+          display.setTextSize(1); display.setCursor(14, 54); display.print(F("[B] Mudo rapido"));
+        }
+        display.display();
+      }
+
+      if (botaoAPressionado() || p2BotaoA || (botao8Pressionado() && seqPos != 6)) {
+        acordarTelaSeDormindo();
+        tocarSom(pinoBuzzer, 880, 50);
+        while (botaoAPressionado() || botao8Pressionado()) delay(10);
+        if (categoriaSelecionada == 4) abrirLojaItens();
+        else if (categoriaSelecionada == 5) rodarMenuConfiguracoes();
+        else { emSubmenu = true; submenuSelecionado = 0; }
+      }
+    } else {
+      int limiteMax = 29;
+      if (categoriaSelecionada == 1) limiteMax = jukeboxDesbloqueada ? 19 : 18;
+      else if (categoriaSelecionada == 2) limiteMax = limiteMapasAtivo - 1;
+      else if (categoriaSelecionada == 3) limiteMax = limiteMapasAtivo - 1;
+
+      if (direcao == 1) { submenuSelecionado = (submenuSelecionado + 1) % (limiteMax + 1); tocarSom(pinoBuzzer, 720, 20); esperarVoltarAoCentro(); }
+      if (direcao == 3) { submenuSelecionado = (submenuSelecionado - 1 + (limiteMax + 1)) % (limiteMax + 1); tocarSom(pinoBuzzer, 600, 20); esperarVoltarAoCentro(); }
+      if (botaoBPressionado()) { tocarSom(pinoBuzzer, 380, 45); delay(200); emSubmenu = false; continue; }
+
+      if (direcao == 2) {
+        tocarSom(pinoBuzzer, 820, 30);
+        esperarVoltarAoCentro();
+        if (categoriaSelecionada == 0) mostrarTutorialComScroll(tutoriaisAcao[submenuSelecionado].nome, tutoriaisAcao[submenuSelecionado].explicacao);
+        else if (categoriaSelecionada == 1) mostrarTutorialComScroll(tutoriaisRaciocinio[submenuSelecionado].nome, tutoriaisRaciocinio[submenuSelecionado].explicacao);
+        continue;
+      }
+
+      if (!telaDesligadaPorInatividade) {
+        display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+        display.setCursor(0, 2); display.print(F("SELECIONE"));
+        display.setCursor(0, 24); display.print(F(">> "));
+        if (categoriaSelecionada == 0) display.print(tutoriaisAcao[submenuSelecionado].nome);
+        else if (categoriaSelecionada == 1) display.print(tutoriaisRaciocinio[submenuSelecionado].nome);
+        else { display.print(F("Slot ")); display.print(submenuSelecionado + 1); }
+        display.setCursor(0, 52); display.print(F("[A/8] Entrar | [B] Voltar"));
+        display.display();
+      }
+
+      if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+        acordarTelaSeDormindo();
+        tocarSom(pinoBuzzer, 980, 50);
+        tocarSom(pinoBuzzer, 1240, 60);
+        while (botaoAPressionado() || botao8Pressionado()) delay(10);
+        return;
+      }
+    }
+    delay(10);
+  }
+}
+
+bool verificarPauseOuSair(bool permitirPausar, bool usarBaixo) {
+  (void)permitirPausar;
+  if (usarBaixo && lerDirecaoJoystickBruto() == 2) {
+    pararMusicaFundo();
+    delay(200);
+    while (!botaoBPressionado() && !botaoAPressionado()) esperarFrameMillis(20);
+    return botaoBPressionado();
+  }
+  return false;
+}
+
+int selecionarModoJogo(const char* tituloJogo, const char* opt1, const char* opt2) {
+  int opcao = 0;
+  while (true) {
+    processarControleP2();
+    if (botaoBPressionado()) { tocarSom(pinoBuzzer, 400, 50); delay(200); return -1; }
+    int direcao = lerDirecaoJoystick();
+    if (direcao == 0 || direcao == 2 || p2Cima || p2Baixo || botao8Pressionado()) {
+      opcao = 1 - opcao; tocarSom(pinoBuzzer, 500, 30); esperarVoltarAoCentro(); while (botao8Pressionado()) delay(10);
+    }
+    if (botaoAPressionado() || p2BotaoA) {
+      tocarSom(pinoBuzzer, 800, 80); while (botaoAPressionado()) delay(10); return opcao;
+    }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(10, 2); display.print(tituloJogo); display.drawFastHLine(0, 12, 128, SSD1306_WHITE);
+    display.setCursor(10, 24); display.print(F("SELECIONE O MODO:"));
+    display.setCursor(15, 38); display.print(opcao == 0 ? F("> ") : F("  ")); display.print(opt1);
+    display.setCursor(15, 50); display.print(opcao == 1 ? F("> ") : F("  ")); display.print(opt2);
+    display.display(); esperarFrameMillis(20);
+  }
+}
+
+// --- JOGOS DE ACAO ---
+
+void jogarSnake() {
+  int xSnake[50], ySnake[50], tamanho = 3;
+  xSnake[0] = 60; ySnake[0] = 30; xSnake[1] = 56; ySnake[1] = 30; xSnake[2] = 52; ySnake[2] = 30;
+  int dirX = 4, dirY = 0, comidX = random(10, 118), comidY = random(15, 55), pontos = 0;
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
+    int direcao = lerDirecaoJoystick();
+    if (direcao == 0 && dirY == 0) { dirX = 0; dirY = -4; }
+    if (direcao == 2 && dirY == 0) { dirX = 0; dirY = 4; }
+    if (direcao == 3 && dirX == 0) { dirX = -4; dirY = 0; }
+    if (direcao == 1 && dirX == 0) { dirX = 4; dirY = 0; }
+    for (int i = tamanho - 1; i > 0; i--) { xSnake[i] = xSnake[i - 1]; ySnake[i] = ySnake[i - 1]; }
+    xSnake[0] += dirX; ySnake[0] += dirY;
+    if (xSnake[0] < 0) xSnake[0] = 124; if (xSnake[0] > 124) xSnake[0] = 0;
+    if (ySnake[0] < 12) ySnake[0] = 60; if (ySnake[0] > 60) ySnake[0] = 12;
+    if (abs(xSnake[0] - comidX) < 5 && abs(ySnake[0] - comidY) < 5) { pontos++; if (tamanho < 50) tamanho++; comidX = random(10, 118); comidY = random(15, 55); tocarSom(pinoBuzzer, 1000, 50); }
+    for (int i = 1; i < tamanho; i++) if (xSnake[0] == xSnake[i] && ySnake[0] == ySnake[i]) { tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, pontos), "GAME OVER"); return; }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("Pts:")); display.print(pontos); display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    display.fillRect(comidX, comidY, 3, 3, SSD1306_WHITE);
+    for (int i = 0; i < tamanho; i++) desenharPlayerEmJogo(xSnake[i], ySnake[i]);
+    display.display(); delay(100);
+  }
+}
+
+void jogarPong() {
+  int modo = selecionarModoJogo("PONG", "1P vs CPU", "2P Controle TV");
+  if (modo == -1) return;
+  int p1Y = 26, p2Y = 26, bX = 64, bY = 34, vX = 3, vY = 2, pts1 = 0, pts2 = 0;
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 0 && p1Y > 12) p1Y -= 3;
+    if (dir == 2 && p1Y < 48) p1Y += 3;
+    if (modo == 1) {
+      if (p2Cima && p2Y > 12) p2Y -= 3;
+      if (p2Baixo && p2Y < 48) p2Y += 3;
+    } else {
+      if (bY < p2Y + 8 && p2Y > 12) p2Y -= 2;
+      else if (bY > p2Y + 8 && p2Y < 48) p2Y += 2;
+    }
+    bX += vX; bY += vY;
+    if (bY <= 12 || bY >= 61) { vY = -vY; tocarSom(pinoBuzzer, 500, 15); }
+    if (bX <= 8 && bY >= p1Y && bY <= p1Y + 16) { vX = abs(vX); tocarSom(pinoBuzzer, 800, 20); }
+    if (bX >= 118 && bY >= p2Y && bY <= p2Y + 16) { vX = -abs(vX); tocarSom(pinoBuzzer, 800, 20); }
+    if (bX < 0) { pts2++; bX = 64; bY = 34; vX = 3; tocarSom(pinoBuzzer, 220, 100); }
+    if (bX > 128) { pts1++; bX = 64; bY = 34; vX = -3; tocarSom(pinoBuzzer, 1100, 100); }
+    if (pts1 >= 5) { darCoins(15, "P1 VENCEU!"); return; }
+    if (pts2 >= 5) { darCoins(3, modo == 1 ? "P2 VENCEU!" : "CPU VENCEU!"); return; }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(44, 0); display.print(pts1); display.print(F(" x ")); display.print(pts2);
+    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    display.fillRect(4, p1Y, 3, 16, SSD1306_WHITE);
+    display.fillRect(121, p2Y, 3, 16, SSD1306_WHITE);
+    display.fillRect(bX, bY, 3, 3, SSD1306_WHITE);
+    display.display(); esperarFrameMillis(25);
+  }
+}
+
+void jogarFlappyBird() {
+  float yPassaro = 32, velocidade = 0; const float gravidade = 0.5, pulo = -4.5;
+  int xCano = 128, yCanoAltura = random(15, 35), larguraCano = 12, abertura = 25, pontos = 0;
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (verificarPauseOuSair(true, true) || botaoBPressionado()) { pararMusicaFundo(); return; }
+    if (lerDirecaoJoystick() == 0 || botaoAPressionado() || p2BotaoA || botao8Pressionado()) { velocidade = pulo; tocarSom(pinoBuzzer, 800, 30); }
+    velocidade += gravidade; yPassaro += velocidade; xCano -= 3;
+    if (xCano < -larguraCano) { xCano = 128; yCanoAltura = random(15, 35); pontos++; tocarSom(pinoBuzzer, 1200, 40); }
+    if (yPassaro > 62 || yPassaro < 10 || (xCano < 26 && xCano + larguraCano > 16 && (yPassaro < yCanoAltura || yPassaro > yCanoAltura + abertura))) {
+      tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, pontos * 2), "GAME OVER"); return;
+    }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("Pts:")); display.print(pontos); display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    desenharPlayerEmJogo(16, (int)yPassaro);
+    display.fillRect(xCano, 12, larguraCano, yCanoAltura - 12, SSD1306_WHITE);
+    display.fillRect(xCano, yCanoAltura + abertura, larguraCano, 64 - (yCanoAltura + abertura), SSD1306_WHITE);
+    display.display(); esperarFrameMillis(30);
+  }
+}
+
+void jogarBreakout() {
+  int xRaquete = 50, xBola = 64, yBola = 40, velX = 2, velY = -2, pontos = 0; bool blocos[4][10];
+  for (int i = 0; i < 4; i++) for (int j = 0; j < 10; j++) blocos[i][j] = true;
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
+    int direcao = lerDirecaoJoystick();
+    if (direcao == 3 && xRaquete > 0) xRaquete -= 4; if (direcao == 1 && xRaquete < 104) xRaquete += 4;
+    xBola += velX; yBola += velY;
+    if (xBola <= 0 || xBola >= 126) { velX = -velX; tocarSom(pinoBuzzer, 500, 20); }
+    if (yBola <= 12) { velY = -velY; tocarSom(pinoBuzzer, 500, 20); }
+    if (yBola >= 56 && yBola <= 60 && xBola >= xRaquete && xBola <= xRaquete + 24) { velY = -velY; tocarSom(pinoBuzzer, 800, 30); }
+    if (yBola > 64) { tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, pontos), "GAME OVER"); return; }
+    int bx = xBola / 13, by = (yBola - 15) / 5;
+    if (by >= 0 && by < 4 && bx >= 0 && bx < 10 && blocos[by][bx]) {
+      blocos[by][bx] = false; velY = -velY; pontos++; tocarSom(pinoBuzzer, 1000, 40);
+      if (pontos >= 40) { darCoins(40, "ZEROU BREAKOUT!"); return; }
+    }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("BREAKOUT Pts:")); display.print(pontos); display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    display.fillRect(xRaquete, 58, 24, 4, SSD1306_WHITE); display.fillRect(xBola, yBola, 3, 3, SSD1306_WHITE);
+    for (int i = 0; i < 4; i++) for (int j = 0; j < 10; j++) if (blocos[i][j]) display.fillRect(j * 13 + 1, i * 5 + 14, 11, 4, SSD1306_WHITE);
+    display.display(); esperarFrameMillis(25);
+  }
+}
+
+void jogarInvasaoEspacial() {
+  int xNave = 60, vidas = 3, pontos = 0, xTiro = -1, yTiro = -1, alienX = 30, alienY = 20, dirAlien = 1, xTiroAlien = -1, yTiroAlien = -1;
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
+    int direcao = lerDirecaoJoystick();
+    if (direcao == 3 && xNave > 0) xNave -= 3; if (direcao == 1 && xNave < 120) xNave += 3;
+    if ((direcao == 0 || botaoAPressionado() || p2BotaoA || botao8Pressionado()) && yTiro < 0) { xTiro = xNave + 4; yTiro = 50; tocarSom(pinoBuzzer, 880, 40); }
+    if (yTiro >= 0) { yTiro -= 5; if (yTiro < 12) yTiro = -1; }
+    alienX += dirAlien; if (alienX > 112 || alienX < 5) dirAlien = -dirAlien;
+    if (random(0, 50) == 0 && yTiroAlien < 0) { xTiroAlien = alienX + 5; yTiroAlien = alienY + 6; }
+    if (yTiro >= alienY && yTiro <= alienY + 6 && xTiro >= alienX && xTiro <= alienX + 10) { pontos++; yTiro = -1; alienX = random(10, 90); tocarSom(pinoBuzzer, 1200, 80); }
+    if (yTiroAlien >= 0) {
+      yTiroAlien += 3;
+      if (yTiroAlien >= 54 && xTiroAlien >= xNave && xTiroAlien <= xNave + 10) {
+        vidas--; yTiroAlien = -1; tocarSom(pinoBuzzer, 150, 400);
+        if (vidas <= 0) { darCoins(max(1, pontos * 2), "GAME OVER"); return; }
+      }
+      if (yTiroAlien > 64) yTiroAlien = -1;
+    }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("Pts:")); display.print(pontos); display.print(F(" V:")); display.print(vidas); display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    display.fillRect(xNave, 57, 9, 2, SSD1306_WHITE);
+    if (yTiro >= 0) display.drawFastVLine(xTiro, yTiro, 3, SSD1306_WHITE);
+    if (yTiroAlien >= 0) display.drawFastVLine(xTiroAlien, yTiroAlien, 3, SSD1306_WHITE);
+    display.fillRect(alienX, alienY, 10, 6, SSD1306_WHITE); display.display(); esperarFrameMillis(20);
+  }
+}
+
+void jogarSemaforo() {
+  display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+  display.setCursor(15, 20); display.print(F("APERTE [A] P/ INICIAR")); display.display();
+  while (!botaoAPressionado() && !botao8Pressionado()) { processarControleP2(); if (botaoBPressionado()) return; delay(10); }
+  while (botaoAPressionado() || botao8Pressionado()) delay(10);
+  display.clearDisplay(); display.setCursor(30, 25); display.print(F("PREPARE-SE...")); display.display();
+  int tempoEspera = random(2000, 6000); unsigned long inicio = millis();
+  while (millis() - inicio < (unsigned long)tempoEspera) {
+    processarControleP2();
+    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) { tocarSom(pinoBuzzer, 150, 400); darCoins(0, "QUEIMOU LARGADA!"); return; }
+    delay(5);
+  }
+  tocarSom(pinoBuzzer, 1200, 200); unsigned long tempoVerde = millis();
+  display.clearDisplay(); display.setCursor(45, 30); display.print(F("JA!")); display.display();
+  while (!botaoAPressionado() && !p2BotaoA && !botao8Pressionado()) { processarControleP2(); if (botaoBPressionado()) return; delay(5); }
+  unsigned long tempoReacao = millis() - tempoVerde; tocarSom(pinoBuzzer, 900, 100);
+  display.clearDisplay(); display.setCursor(20, 20); display.print(F("TEMPO: ")); display.print(tempoReacao); display.print(F(" ms")); display.display(); delay(1500);
+  darCoins(tempoReacao < 350 ? 10 : 4, "REFLEXO OK!");
+}
+
+void jogarDinoRun() {
+  float dinoY = 44, velY = 0; const float gravidade = 0.6, pulo = -5.5; bool noChao = true; int cactoX = 128, pontos = 0;
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
+    if ((lerDirecaoJoystick() == 0 || botaoAPressionado() || p2BotaoA || botao8Pressionado()) && noChao) { velY = pulo; noChao = false; tocarSom(pinoBuzzer, 700, 30); }
+    velY += gravidade; dinoY += velY; if (dinoY >= 44) { dinoY = 44; velY = 0; noChao = true; }
+    cactoX -= 4; if (cactoX < -8) { cactoX = 128; pontos++; tocarSom(pinoBuzzer, 1000, 30); }
+    if (cactoX < 24 && cactoX > 12 && dinoY >= 38) { tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, pontos * 2), "GAME OVER"); return; }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("Pts:")); display.print(pontos); display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    desenharPlayerEmJogo(16, (int)dinoY); display.fillRect(cactoX, 46, 6, 8, SSD1306_WHITE); display.display(); esperarFrameMillis(20);
+  }
+}
+
+void jogarTetris() {
+  const int GW = 10, GH = 12;
+  uint8_t grid[12][10] = {{0}};
+  int px = 4, py = 0, pontos = 0;
+  unsigned long lastDrop = millis();
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (botaoBPressionado()) { darCoins(max(1, pontos), "TETRIS"); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 3 && px > 0 && grid[py][px - 1] == 0) { px--; esperarVoltarAoCentro(); }
+    if (dir == 1 && px < GW - 1 && grid[py][px + 1] == 0) { px++; esperarVoltarAoCentro(); }
+    unsigned long intervalo = (dir == 2) ? 60 : 320;
+    if (millis() - lastDrop > intervalo) {
+      lastDrop = millis();
+      if (py + 1 < GH && grid[py + 1][px] == 0) {
+        py++;
+      } else {
+        grid[py][px] = 1;
+        tocarSom(pinoBuzzer, 620, 20);
+        for (int r = GH - 1; r >= 0; r--) {
+          bool cheia = true;
+          for (int c = 0; c < GW; c++) if (grid[r][c] == 0) cheia = false;
+          if (cheia) {
+            pontos += 10;
+            tocarSom(pinoBuzzer, 1200, 80);
+            for (int rr = r; rr > 0; rr--)
+              for (int c = 0; c < GW; c++) grid[rr][c] = grid[rr - 1][c];
+            for (int c = 0; c < GW; c++) grid[0][c] = 0;
+            r++;
+          }
+        }
+        px = 4; py = 0;
+        if (grid[py][px] != 0) { tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, pontos / 2), "GAME OVER"); return; }
+      }
+    }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("TETRIS"));
+    display.setCursor(0, 14); display.print(F("Pts:")); display.print(pontos);
+    display.drawRect(44, 2, GW * 5 + 2, GH * 5 + 2, SSD1306_WHITE);
+    for (int r = 0; r < GH; r++)
+      for (int c = 0; c < GW; c++)
+        if (grid[r][c]) display.fillRect(45 + c * 5, 3 + r * 5, 4, 4, SSD1306_WHITE);
+    display.fillRect(45 + px * 5, 3 + py * 5, 4, 4, SSD1306_WHITE);
+    display.display(); esperarFrameMillis(20);
+  }
+}
+
+void jogarGeometryDash() {
+  float pY = 44, velY = 0; bool noChao = true; int obstaculoX = 128, pontos = 0;
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
+    int direcao = lerDirecaoJoystick();
+    if ((botaoAPressionado() || direcao == 0 || p2BotaoA || botao8Pressionado()) && noChao) { velY = -6.0; noChao = false; tocarSom(pinoBuzzer, 800, 20); }
+    velY += 0.65; pY += velY; if (pY >= 44) { pY = 44; velY = 0; noChao = true; }
+    obstaculoX -= 5; if (obstaculoX < -8) { obstaculoX = 128; pontos++; tocarSom(pinoBuzzer, 1100, 30); }
+    if (obstaculoX < 24 && obstaculoX > 10 && pY >= 38) { tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, pontos * 2), "BATEU NO ESPINHO!"); return; }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("GEOMETRY DASH | Pts:")); display.print(pontos);
+    display.drawFastHLine(0, 52, 128, SSD1306_WHITE); desenharPlayerEmJogo(16, (int)pY);
+    display.fillTriangle(obstaculoX, 52, obstaculoX + 4, 44, obstaculoX + 8, 52, SSD1306_WHITE); display.display(); esperarFrameMillis(20);
+  }
+}
+
+void jogarPacMan() {
+  int pacX = 16, pacY = 32, fantasmaX = 100, fantasmaY = 32, pontosComidos = 0; bool pontosMapa[4][8];
+  for (int i = 0; i < 4; i++) for (int j = 0; j < 8; j++) pontosMapa[i][j] = true;
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
+    int direcao = lerDirecaoJoystick();
+    if ((direcao == 0 || p2Cima) && pacY > 16) pacY -= 2;
+    if ((direcao == 2 || p2Baixo) && pacY < 56) pacY += 2;
+    if ((direcao == 3 || p2Esq) && pacX > 8) pacX -= 2;
+    if ((direcao == 1 || p2Dir) && pacX < 120) pacX += 2;
+    if (fantasmaX < pacX) fantasmaX++; else if (fantasmaX > pacX) fantasmaX--;
+    if (fantasmaY < pacY) fantasmaY++; else if (fantasmaY > pacY) fantasmaY--;
+    int pCol = (pacX - 8) / 14, pLin = (pacY - 16) / 10;
+    if (pLin >= 0 && pLin < 4 && pCol >= 0 && pCol < 8 && pontosMapa[pLin][pCol]) {
+      pontosMapa[pLin][pCol] = false; pontosComidos++; tocarSom(pinoBuzzer, 1200, 15);
+      if (pontosComidos >= 32) { darCoins(35, "ZEROU PAC-MAN!"); return; }
+    }
+    if (abs(pacX - fantasmaX) < 5 && abs(pacY - fantasmaY) < 5) { tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, pontosComidos), "FANTASMA PEGOU!"); return; }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("PAC-MAN | Pts:")); display.print(pontosComidos); display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    display.drawRect(4, 14, 120, 48, SSD1306_WHITE);
+    for (int i = 0; i < 4; i++) for (int j = 0; j < 8; j++) if (pontosMapa[i][j]) display.drawPixel(12 + (j * 14), 18 + (i * 10), SSD1306_WHITE);
+    display.fillCircle(pacX, pacY, 3, SSD1306_WHITE); display.fillRect(fantasmaX - 3, fantasmaY - 3, 6, 6, SSD1306_WHITE); display.display(); esperarFrameMillis(30);
+  }
+}
+
+void jogarSpaceDodge() {
+  int playerX = 60, score = 0, meteoroX = random(8, 120), meteoroY = 14;
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if ((dir == 3 || p2Esq) && playerX > 4) playerX -= 4;
+    if ((dir == 1 || p2Dir) && playerX < 120) playerX += 4;
+    meteoroY += 3;
+    if (meteoroY > 60) { meteoroY = 14; meteoroX = random(8, 120); score++; tocarSom(pinoBuzzer, 1100, 25); }
+    if (meteoroY >= 52 && abs(meteoroX - playerX) < 6) { tocarSom(pinoBuzzer, 160, 400); darCoins(max(1, score / 2), "GAME OVER"); return; }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("DODGE Pts:")); display.print(score); display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    display.fillRect(meteoroX, meteoroY, 5, 5, SSD1306_WHITE); desenharPlayerEmJogo(playerX, 54); display.display(); esperarFrameMillis(30);
+  }
+}
+
+void jogarCoinRush() {
+  int px = 64, py = 34, cx = random(10, 118), cy = random(16, 56), pontos = 0; unsigned long fim = millis() + 20000;
+  while (millis() < fim) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if ((dir == 0 || p2Cima) && py > 14) py -= 3; if ((dir == 2 || p2Baixo) && py < 58) py += 3;
+    if ((dir == 3 || p2Esq) && px > 4) px -= 3; if ((dir == 1 || p2Dir) && px < 120) px += 3;
+    if (abs(px - cx) < 6 && abs(py - cy) < 6) { pontos++; cx = random(10, 118); cy = random(16, 56); tocarSom(pinoBuzzer, 1250, 35); }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("RUSH Pts:")); display.print(pontos); display.setCursor(76, 0); display.print((fim - millis()) / 1000); display.print(F("s"));
+    display.drawFastHLine(0, 10, 128, SSD1306_WHITE); display.fillCircle(cx, cy, 2, SSD1306_WHITE); desenharPlayerEmJogo(px, py); display.display(); esperarFrameMillis(25);
+  }
+  darCoins(pontos * 2, "TEMPO ESGOTADO!");
+}
+
+void jogarCorridaTurbo() {
+  int faixaPlayer = 1, score = 0;
+  int carroFaixa[2] = {0, 2}, carroY[2] = {12, -20};
+  int vel = 3;
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if ((dir == 3 || p2Esq) && faixaPlayer > 0) { faixaPlayer--; tocarSom(pinoBuzzer, 600, 15); esperarVoltarAoCentro(); }
+    if ((dir == 1 || p2Dir) && faixaPlayer < 2) { faixaPlayer++; tocarSom(pinoBuzzer, 600, 15); esperarVoltarAoCentro(); }
+    bool turbo = (botaoAPressionado() || p2BotaoA || botao8Pressionado());
+    int passo = turbo ? vel + 2 : vel;
+    for (int i = 0; i < 2; i++) {
+      carroY[i] += passo;
+      if (carroY[i] > 64) { carroY[i] = random(-25, 10); carroFaixa[i] = random(0, 3); score += turbo ? 2 : 1; if (score % 15 == 0 && vel < 6) vel++; tocarSom(pinoBuzzer, 1000, 15); }
+      if (carroFaixa[i] == faixaPlayer && carroY[i] >= 42 && carroY[i] <= 58) { tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, score / 2), "BATEU O CARRO!"); return; }
+    }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("TURBO Pts:")); display.print(score);
+    if (turbo) { display.setCursor(86, 0); display.print(F("[NITRO]")); }
+    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    display.drawFastVLine(28, 12, 52, SSD1306_WHITE); display.drawFastVLine(100, 12, 52, SSD1306_WHITE);
+    int px = 36 + (faixaPlayer * 24);
+    display.fillRect(px, 48, 8, 12, SSD1306_WHITE);
+    for (int i = 0; i < 2; i++) if (carroY[i] >= 10) display.drawRect(36 + (carroFaixa[i] * 24), carroY[i], 8, 12, SSD1306_WHITE);
+    display.display(); esperarFrameMillis(30);
+  }
+}
+
+void jogarBossFight() {
+  const char* nomesBoss[4] = {"DESTRUIDOR", "GEMEOS", "COLOSSO", "OVERLORD"};
+  const int hpBosses[4] = {18, 22, 28, 34};
+  const int velBosses[4] = {2, 3, 2, 4};
+
+  int px = 60, vidas = 4;
+  int tiroX = -1, tiroY = -1;
+  int bTiroX[3] = {-1, -1, -1}, bTiroY[3] = {-1, -1, -1}, bTiroDx[3] = {0, 0, 0};
+
+  for (int bIdx = 0; bIdx < 4; bIdx++) {
+    int bossX = 46, bossDir = velBosses[bIdx], bossHP = hpBosses[bIdx];
+    int bossW = (bIdx == 2) ? 36 : 26;
+    tiroY = -1;
+    for (int k = 0; k < 3; k++) bTiroY[k] = -1;
+
+    // Tela de apresentacao do boss
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(26, 16); display.print(F("BOSS ")); display.print(bIdx + 1); display.print(F("/4"));
+    display.setTextSize(2);
+    display.setCursor(8, 32); display.print(nomesBoss[bIdx]);
+    display.display();
+    tocarSom(pinoBuzzer, 320 + bIdx * 100, 120);
+    tocarSom(pinoBuzzer, 520 + bIdx * 120, 160);
+    delay(900);
+
+    while (bossHP > 0) {
+      atualizarMusicaFundo(false);
+      processarControleP2();
+      if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
+
+      int dir = lerDirecaoJoystick();
+      if ((dir == 3 || p2Esq) && px > 4) px -= 4;
+      if ((dir == 1 || p2Dir) && px < 116) px += 4;
+      if ((dir == 0 || botaoAPressionado() || p2BotaoA || botao8Pressionado()) && tiroY < 0) {
+        tiroX = px + 4; tiroY = 50;
+        tocarSom(pinoBuzzer, 950, 18);
+      }
+
+      if (tiroY >= 0) {
+        tiroY -= 5;
+        if (tiroY <= 24 && tiroX >= bossX && tiroX <= bossX + bossW) {
+          bossHP--; tiroY = -1;
+          tocarSom(pinoBuzzer, 1300, 25);
+        } else if (tiroY < 10) tiroY = -1;
+      }
+
+      bossX += bossDir;
+      if (bossX <= 4 || bossX >= 124 - bossW) bossDir = -bossDir;
+
+      // Padroes de ataque diferentes por boss
+      if (bIdx == 0) {
+        // Boss 1: tiro simples
+        if (bTiroY[0] < 0 && random(0, 18) == 0) { bTiroX[0] = bossX + bossW / 2; bTiroY[0] = 24; bTiroDx[0] = 0; }
+      } else if (bIdx == 1) {
+        // Boss 2 (Gemeos): tiro duplo
+        if (bTiroY[0] < 0 && bTiroY[1] < 0 && random(0, 16) == 0) {
+          bTiroX[0] = bossX + 4; bTiroY[0] = 24; bTiroDx[0] = 0;
+          bTiroX[1] = bossX + bossW - 4; bTiroY[1] = 24; bTiroDx[1] = 0;
+        }
+      } else if (bIdx == 2) {
+        // Boss 3 (Colosso): leque de 3 tiros
+        if (bTiroY[0] < 0 && bTiroY[1] < 0 && bTiroY[2] < 0 && random(0, 20) == 0) {
+          for (int k = 0; k < 3; k++) { bTiroX[k] = bossX + bossW / 2; bTiroY[k] = 24; bTiroDx[k] = (k - 1) * 2; }
+        }
+      } else {
+        // Boss 4 (Overlord): rajada rapida em leque
+        if (bTiroY[0] < 0 && bTiroY[1] < 0 && bTiroY[2] < 0 && random(0, 12) == 0) {
+          for (int k = 0; k < 3; k++) { bTiroX[k] = bossX + bossW / 2; bTiroY[k] = 24; bTiroDx[k] = (k - 1) * 2; }
+        }
+      }
+
+      for (int k = 0; k < 3; k++) {
+        if (bTiroY[k] >= 0) {
+          bTiroY[k] += (bIdx == 3 ? 5 : 4);
+          bTiroX[k] += bTiroDx[k];
+          if (bTiroY[k] >= 52 && abs(bTiroX[k] - (px + 4)) < 7) {
+            vidas--; bTiroY[k] = -1;
+            tocarSom(pinoBuzzer, 150, 260);
+            if (vidas <= 0) { darCoins(5 + bIdx * 6, "DERROTADO!"); return; }
+          }
+          if (bTiroY[k] > 64 || bTiroX[k] < 0 || bTiroX[k] > 127) bTiroY[k] = -1;
+        }
+      }
+
+      display.clearDisplay();
+      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      display.setCursor(0, 0); display.print(nomesBoss[bIdx]);
+      display.setCursor(70, 0); display.print(F("HP:")); display.print(bossHP);
+      display.setCursor(108, 0); display.print(F("V:")); display.print(vidas);
+      display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+
+      // Visual diferente para cada boss
+      if (bIdx == 0) {
+        display.fillRect(bossX, 14, bossW, 9, SSD1306_WHITE);
+      } else if (bIdx == 1) {
+        display.fillRect(bossX, 14, 10, 9, SSD1306_WHITE);
+        display.fillRect(bossX + bossW - 10, 14, 10, 9, SSD1306_WHITE);
+        display.drawFastHLine(bossX + 10, 18, bossW - 20, SSD1306_WHITE);
+      } else if (bIdx == 2) {
+        display.drawRect(bossX, 13, bossW, 11, SSD1306_WHITE);
+        display.fillRect(bossX + 6, 16, bossW - 12, 5, SSD1306_WHITE);
+      } else {
+        display.fillTriangle(bossX, 14, bossX + bossW, 14, bossX + bossW / 2, 25, SSD1306_WHITE);
+      }
+
+      display.fillRect(px, 54, 9, 5, SSD1306_WHITE);
+      if (tiroY >= 0) display.drawFastVLine(tiroX, tiroY, 4, SSD1306_WHITE);
+      for (int k = 0; k < 3; k++) if (bTiroY[k] >= 0) display.fillCircle(bTiroX[k], bTiroY[k], 2, SSD1306_WHITE);
+      display.display();
+      esperarFrameMillis(24);
+    }
+
+    // Bonus entre bosses
+    vidas = min(4, vidas + 1);
+    tocarSom(pinoBuzzer, 1100, 120);
+    tocarSom(pinoBuzzer, 1400, 160);
+  }
+  darCoins(55, "TODOS BOSSES KO!");
+}
+void jogarStreetFighter() {
+  int modo = 0;
+  while (true) {
+    processarControleP2();
+    if (botaoBPressionado()) { delay(200); return; }
+    int d = lerDirecaoJoystick();
+    if (d == 0 || d == 2 || p2Cima || p2Baixo || botao8Pressionado()) {
+      modo = (modo + 1) % 3;
+      tocarSom(pinoBuzzer, 540, 30);
+      esperarVoltarAoCentro();
+      while (botao8Pressionado()) delay(10);
+    }
+    if (botaoAPressionado() || p2BotaoA) {
+      tocarSom(pinoBuzzer, 860, 70);
+      while (botaoAPressionado() || p2BotaoA) delay(10);
+      break;
+    }
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(8, 2); display.print(F("SF x MK - MODO"));
+    display.drawFastHLine(0, 12, 128, SSD1306_WHITE);
+    const char* modos[3] = {"1P VS CPU", "2P VS PLAYER", "1P VS 2P (GAUNTLET)"};
+    for (int i = 0; i < 3; i++) {
+      display.setCursor(8, 22 + i * 13);
+      display.print(modo == i ? F("> ") : F("  "));
+      display.print(modos[i]);
+    }
+    display.display();
+    esperarFrameMillis(25);
+  }
+
+  // STRIKER: Hadouken (8) | SCORP: Corrente (8) | FROST: Hadouken Gelo (8) | TITAN: Terremoto (8)
+  const char* nomesChar[4] = {"STRIKER", "SCORP", "FROST", "TITAN"};
+  const char* descChar[4] = {"8:Hadouken (2.5s)", "8:Corrente longa", "8:Bola Gelo (2.5s)", "8:Onda de Choque"};
+  int p1Char = 0, p2Char = 1, etapaSel = 0;
+  unsigned long ultimoMovP2 = 0;
+  while (true) {
+    processarControleP2();
+    if (botaoBPressionado() || (modo == 1 && p2BotaoB)) {
+      while (botaoBPressionado()) delay(10);
+      delay(150);
+      return;
+    }
+
+    if (etapaSel == 0) {
+      // Vez do P1 escolher (so o controle do P1 funciona)
+      int d = lerDirecaoJoystick();
+      if (d == 3 || d == 1) {
+        p1Char = (p1Char + (d == 3 ? 3 : 1)) % 4;
+        tocarSom(pinoBuzzer, 620, 25);
+        esperarVoltarAoCentro();
+      }
+      if (botaoAPressionado() || botao8Pressionado()) {
+        while (botaoAPressionado() || botao8Pressionado()) delay(10);
+        tocarSom(pinoBuzzer, 940, 60);
+        etapaSel = 1;
+        ultimoMovP2 = millis();
+      }
+    } else if (modo == 1) {
+      // Modo 2P: SO o P2 (controle da TV / Serial) escolhe o personagem dele!
+      if ((p2Esq || p2Dir) && millis() - ultimoMovP2 > 260) {
+        p2Char = (p2Char + (p2Esq ? 3 : 1)) % 4;
+        tocarSom(pinoBuzzer, 620, 25);
+        ultimoMovP2 = millis();
+      }
+      if ((p2BotaoA || p2Botao8) && millis() - ultimoMovP2 > 260) {
+        tocarSom(pinoBuzzer, 940, 60);
+        while (p2BotaoA || p2Botao8) { processarControleP2(); delay(10); }
+        break;
+      }
+    } else {
+      // Modo 1P vs CPU / Gauntlet: P1 escolhe o rival
+      int d = lerDirecaoJoystick();
+      if (d == 3 || d == 1) {
+        p2Char = (p2Char + (d == 3 ? 3 : 1)) % 4;
+        tocarSom(pinoBuzzer, 620, 25);
+        esperarVoltarAoCentro();
+      }
+      if (botaoAPressionado() || botao8Pressionado()) {
+        while (botaoAPressionado() || botao8Pressionado()) delay(10);
+        tocarSom(pinoBuzzer, 940, 60);
+        break;
+      }
+    }
+
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(4, 2);
+    if (etapaSel == 0) display.print(F("ESCOLHA P1"));
+    else display.print(modo == 1 ? F("ESCOLHA P2 (TV)") : F("ESCOLHA RIVAL"));
+    display.drawFastHLine(0, 12, 128, SSD1306_WHITE);
+    display.setTextSize(2);
+    display.setCursor(12, 20);
+    int curC = (etapaSel == 0) ? p1Char : p2Char;
+    display.print(nomesChar[curC]);
+    display.setTextSize(1);
+    display.setCursor(4, 40); display.print(descChar[curC]);
+    display.setCursor(4, 52);
+    display.print(F("P1:")); display.print(nomesChar[p1Char]);
+    display.print(F(" vs ")); display.print(nomesChar[p2Char]);
+    display.display();
+    esperarFrameMillis(25);
+  }
+
+  unsigned long inicioPartida = millis();
+  const unsigned long duracaoMs = 45000;
+
+  float p1X = 20, p1Y = 54, p1Vy = 0;
+  float p2X = 108, p2Y = 54, p2Vy = 0;
+  int p1HP = 65, p2HP = 65;
+  int p1AtkTimer = 0, p1AtkTipo = 0;
+  int p2AtkTimer = 0, p2AtkTipo = 0;
+  bool p1Def = false, p2Def = false;
+  unsigned long p1Cd = 0, p2Cd = 0;
+  unsigned long p1EspCd = 0, p2EspCd = 0; // Cooldown de 2.5s (2500ms) para Hadouken / Especial
+  int rivaisRestantes = (modo == 2) ? 2 : 1;
+
+  // Projeteis (Hadouken do STRIKER e Bola de Gelo do FROST)
+  bool p1ProjAtivo = false; float p1ProjX = 0; int p1ProjDir = 1;
+  bool p2ProjAtivo = false; float p2ProjX = 0; int p2ProjDir = -1;
+
+  auto aplicarDano = [&](bool alvoP2, int dano, int empurrao) {
+    if (alvoP2) {
+      int real = p2Def ? max(1, dano / 3) : dano;
+      p2HP -= real;
+      p2X = constrain(p2X + empurrao, 8.0f, 120.0f);
+    } else {
+      int real = p1Def ? max(1, dano / 3) : dano;
+      p1HP -= real;
+      p1X = constrain(p1X + empurrao, 8.0f, 120.0f);
+    }
+  };
+
+  tocarSom(pinoBuzzer, 520, 80);
+  tocarSom(pinoBuzzer, 780, 100);
+
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    unsigned long agora = millis();
+
+    if (botaoBPressionado()) {
+      pararMusicaFundo();
+      tocarSom(pinoBuzzer, 320, 120);
+      delay(200);
+      return;
+    }
+
+    unsigned long decorrido = agora - inicioPartida;
+    if (decorrido >= duracaoMs) {
+      if (p1HP >= p2HP) { tocarSom(pinoBuzzer, 1240, 200); darCoins(25, "TEMPO: P1 WINS!"); }
+      else { tocarSom(pinoBuzzer, 220, 300); darCoins(5, "TEMPO: RIVAL!"); }
+      return;
+    }
+    int segRestantes = (duracaoMs - decorrido) / 1000 + 1;
+
+    int face1 = (p1X <= p2X) ? 1 : -1;
+    int face2 = -face1;
+
+    int dir1 = lerDirecaoJoystick();
+    p1Def = (dir1 == 2);
+    float vel1 = (p1Char == 0) ? 2.6f : (p1Char == 1 ? 3.0f : (p1Char == 2 ? 2.5f : 2.0f));
+    if (!p1Def && p1AtkTimer == 0) {
+      if (dir1 == 3 && p1X > 8) p1X -= vel1;
+      if (dir1 == 1 && p1X < 120) p1X += vel1;
+    }
+    if (dir1 == 0 && p1Y >= 54) { p1Vy = -5.8f; tocarSom(pinoBuzzer, 680, 25); }
+
+    // Ataque normal no botao A (diferente por personagem)
+    if (botaoAPressionado() && agora > p1Cd && !p1Def) {
+      p1AtkTipo = (p1Char == 1) ? 2 : 1; // SCORP chute/lanca longa, outros soco/golpe
+      p1AtkTimer = 7;
+      p1Cd = agora + (p1Char == 3 ? 340 : 260);
+      tocarSom(pinoBuzzer, p1Char == 3 ? 520 : 920, 40);
+      float alcance = (p1Char == 1) ? 31.0f : (p1Char == 3 ? 25.0f : 27.0f);
+      int danoNormal = (p1Char == 3) ? 10 : (p1Char == 1 ? 7 : 8);
+      if (abs(p1X - p2X) <= alcance && abs(p1Y - p2Y) < 18) {
+        aplicarDano(true, danoNormal, face1 * 8);
+        tocarSom(pinoBuzzer, 1400, 45);
+      }
+    }
+
+    // Especial no botao 8: Cooldown de 2.5s (2500ms)!
+    if (botao8Pressionado() && agora >= p1EspCd && !p1Def) {
+      p1EspCd = agora + 2500;
+      p1AtkTipo = 3;
+      p1AtkTimer = 9;
+      if (p1Char == 0 || p1Char == 2) {
+        // STRIKER (Hadouken) e FROST (Bola de Gelo): soltam projetil para onde estao virados!
+        p1ProjAtivo = true;
+        p1ProjX = p1X + face1 * 8;
+        p1ProjDir = face1;
+        tocarSom(pinoBuzzer, p1Char == 0 ? 1150 : 1420, 70);
+      } else if (p1Char == 1) {
+        // SCORP: Corrente longa (puxa e da dano moderado)
+        tocarSom(pinoBuzzer, 820, 70);
+        if (abs(p1X - p2X) <= 46.0f && abs(p1Y - p2Y) < 20) {
+          aplicarDano(true, 8, -face1 * 12); // puxa o rival pra perto
+          tocarSom(pinoBuzzer, 1300, 50);
+        }
+      } else {
+        // TITAN: Onda de choque no chao (alcance medio, empurra)
+        tocarSom(pinoBuzzer, 240, 100);
+        if (abs(p1X - p2X) <= 38.0f && p2Y >= 48) {
+          aplicarDano(true, 9, face1 * 16);
+          tocarSom(pinoBuzzer, 1100, 50);
+        }
+      }
+    }
+
+    // Atualiza projetil Hadouken do P1 (dano = 7 para nao ser apelao)
+    if (p1ProjAtivo) {
+      p1ProjX += p1ProjDir * 4.5f;
+      if (abs(p1ProjX - p2X) < 8 && abs(p2Y - 54) < 16) {
+        p1ProjAtivo = false;
+        aplicarDano(true, 7, p1ProjDir * 6);
+        tocarSom(pinoBuzzer, 1480, 50);
+      } else if (p1ProjX < 0 || p1ProjX > 128) {
+        p1ProjAtivo = false;
+      }
+    }
+
+    // P2 ou IA
+    if (modo == 1) {
+      p2Def = p2Baixo;
+      if (!p2Def && p2AtkTimer == 0) {
+        if (p2Esq && p2X > 8) p2X -= 2.6f;
+        if (p2Dir && p2X < 120) p2X += 2.6f;
+      }
+      if (p2Cima && p2Y >= 54) p2Vy = -5.8f;
+      if (p2BotaoA && agora > p2Cd && !p2Def) {
+        p2AtkTipo = (p2Char == 1) ? 2 : 1; p2AtkTimer = 7; p2Cd = agora + 280;
+        tocarSom(pinoBuzzer, 820, 35);
+        float alc2 = (p2Char == 1) ? 31.0f : 27.0f;
+        int dano2 = (p2Char == 3) ? 10 : 7;
+        if (abs(p1X - p2X) <= alc2 && abs(p1Y - p2Y) < 18) {
+          aplicarDano(false, dano2, face2 * 8);
+          tocarSom(pinoBuzzer, 500, 50);
+        }
+      }
+      // Especial / Hadouken do P2 no Botao 8 (cooldown 2.5s)
+      if (p2Botao8 && agora >= p2EspCd && !p2Def) {
+        p2EspCd = agora + 2500;
+        p2AtkTipo = 3; p2AtkTimer = 9;
+        if (p2Char == 0 || p2Char == 2) {
+          p2ProjAtivo = true;
+          p2ProjX = p2X + face2 * 8;
+          p2ProjDir = face2;
+          tocarSom(pinoBuzzer, p2Char == 0 ? 1050 : 1320, 70);
+        } else if (p2Char == 1) {
+          tocarSom(pinoBuzzer, 760, 70);
+          if (abs(p1X - p2X) <= 46.0f && abs(p1Y - p2Y) < 20) {
+            aplicarDano(false, 8, -face2 * 12);
+            tocarSom(pinoBuzzer, 520, 50);
+          }
+        } else {
+          tocarSom(pinoBuzzer, 240, 100);
+          if (abs(p1X - p2X) <= 38.0f && p1Y >= 48) {
+            aplicarDano(false, 9, face2 * 16);
+            tocarSom(pinoBuzzer, 460, 50);
+          }
+        }
+      }
+    } else {
+      float dist = p2X - p1X;
+      if ((p2Char == 0 || p2Char == 2) && abs(dist) > 40 && agora >= p2EspCd && !p2ProjAtivo) {
+        p2EspCd = agora + 2800;
+        p2ProjAtivo = true;
+        p2ProjX = p2X + face2 * 8;
+        p2ProjDir = face2;
+        p2AtkTipo = 3; p2AtkTimer = 8;
+        tocarSom(pinoBuzzer, 700, 50);
+      } else if (abs(dist) > 22 && p2AtkTimer == 0) {
+        p2X += (dist > 0 ? -1.8f : 1.8f);
+        p2Def = false;
+      } else if (agora > p2Cd) {
+        if (random(0, 10) < 2) { p2Def = true; p2Cd = agora + 350; }
+        else {
+          p2Def = false; p2AtkTipo = 1; p2AtkTimer = 7;
+          p2Cd = agora + (modo == 2 ? 420 : 560);
+          if (abs(dist) <= 28.0f) { aplicarDano(false, 6, face2 * 8); tocarSom(pinoBuzzer, 460, 45); }
+        }
+      }
+    }
+
+    if (p2ProjAtivo) {
+      p2ProjX += p2ProjDir * 4.2f;
+      if (abs(p2ProjX - p1X) < 8 && abs(p1Y - 54) < 16) {
+        p2ProjAtivo = false;
+        aplicarDano(false, 6, p2ProjDir * 6);
+        tocarSom(pinoBuzzer, 380, 50);
+      } else if (p2ProjX < 0 || p2ProjX > 128) {
+        p2ProjAtivo = false;
+      }
+    }
+
+    float minSep = 15.0f;
+    if (abs(p1X - p2X) < minSep) {
+      float ajuste = (minSep - abs(p1X - p2X)) * 0.5f;
+      if (p1X < p2X) { p1X = max(8.0f, p1X - ajuste); p2X = min(120.0f, p2X + ajuste); }
+      else { p1X = min(120.0f, p1X + ajuste); p2X = max(8.0f, p2X - ajuste); }
+    }
+
+    p1Vy += 0.58f; p1Y += p1Vy; if (p1Y >= 54) { p1Y = 54; p1Vy = 0; }
+    p2Vy += 0.58f; p2Y += p2Vy; if (p2Y >= 54) { p2Y = 54; p2Vy = 0; }
+    if (p1AtkTimer > 0) p1AtkTimer--;
+    if (p2AtkTimer > 0) p2AtkTimer--;
+
+    if (p2HP <= 0) {
+      rivaisRestantes--;
+      if (rivaisRestantes > 0) {
+        p2HP = 60; p2X = 112; p2Char = (p2Char + 1) % 4;
+        tocarSom(pinoBuzzer, 1100, 140);
+      } else {
+        tocarSom(pinoBuzzer, 1318, 220);
+        darCoins(30, "K.O. / FATALITY!");
+        return;
+      }
+    }
+    if (p1HP <= 0) {
+      tocarSom(pinoBuzzer, 170, 350);
+      darCoins(4, "DERROTADO!");
+      return;
+    }
+
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.drawFastHLine(0, 58, 128, SSD1306_WHITE);
+
+    // Barras de HP e tempo
+    display.drawRect(1, 1, 52, 6, SSD1306_WHITE);
+    display.fillRect(2, 2, max(0, (p1HP * 50) / 65), 4, SSD1306_WHITE);
+    display.drawRect(75, 1, 52, 6, SSD1306_WHITE);
+    int w2 = max(0, (p2HP * 50) / 65);
+    display.fillRect(76 + (50 - w2), 2, w2, 4, SSD1306_WHITE);
+    display.setCursor(56, 1);
+    if (segRestantes < 10) display.print(F("0"));
+    display.print(segRestantes);
+
+    // Indicador de cooldown do especial (8) do P1
+    display.setCursor(2, 9);
+    if (agora >= p1EspCd) display.print(F("[8]OK"));
+    else { display.print(F("CD:")); display.print((p1EspCd - agora) / 1000 + 1); display.print(F("s")); }
+
+    auto desenharLutadorMK = [&](int x, int y, int dir, int atkTimer, int atkTipo, bool def, bool preenchido, int ch) {
+      display.fillCircle(x, y - 16, 3, SSD1306_WHITE);
+      if (preenchido) display.fillRect(x - 3, y - 12, 6, 9, SSD1306_WHITE);
+      else display.drawRect(x - 3, y - 12, 6, 9, SSD1306_WHITE);
+
+      if (def) {
+        display.drawFastVLine(x + dir * 5, y - 15, 12, SSD1306_WHITE);
+        display.drawFastVLine(x - 2, y - 3, 7, SSD1306_WHITE);
+        display.drawFastVLine(x + 2, y - 3, 7, SSD1306_WHITE);
+        return;
+      }
+
+      if (atkTimer > 0 && atkTipo == 1) {
+        int reach = (ch == 3) ? 16 : 19;
+        display.drawLine(x + dir * 3, y - 10, x + dir * reach, y - 10, SSD1306_WHITE);
+        display.fillRect(x + dir * reach - 2, y - 12, 4, 4, SSD1306_WHITE);
+      } else if (atkTimer > 0 && atkTipo == 2) {
+        display.drawLine(x + dir * 3, y - 9, x + dir * 24, y - 9, SSD1306_WHITE);
+      } else if (atkTimer > 0 && atkTipo == 3) {
+        if (ch == 1) display.drawLine(x + dir * 4, y - 10, x + dir * 36, y - 10, SSD1306_WHITE);
+        else if (ch == 3) display.drawFastHLine(x - 24, 56, 48, SSD1306_WHITE);
+        else display.drawLine(x + dir * 3, y - 10, x + dir * 10, y - 10, SSD1306_WHITE);
+      }
+      display.drawFastVLine(x - 2, y - 3, 7, SSD1306_WHITE);
+      display.drawFastVLine(x + 2, y - 3, 7, SSD1306_WHITE);
+    };
+
+    desenharLutadorMK((int)p1X, (int)p1Y, face1, p1AtkTimer, p1AtkTipo, p1Def, false, p1Char);
+    desenharLutadorMK((int)p2X, (int)p2Y, face2, p2AtkTimer, p2AtkTipo, p2Def, true, p2Char);
+
+    // Desenha Hadouken / Bola de Gelo
+    if (p1ProjAtivo) {
+      display.drawCircle((int)p1ProjX, 44, 4, SSD1306_WHITE);
+      display.fillCircle((int)p1ProjX, 44, 2, SSD1306_WHITE);
+    }
+    if (p2ProjAtivo) {
+      display.drawCircle((int)p2ProjX, 44, 4, SSD1306_WHITE);
+      display.fillCircle((int)p2ProjX, 44, 2, SSD1306_WHITE);
+    }
+
+    display.display();
+    esperarFrameMillis(24);
+  }
+}
+void jogarPescaria() {
+  int curX = 64, curY = 34, peixesBolsa = 0, valorBolsa = 0;
+  int pX[4], pY[4], pTipo[4];
+  for (int i = 0; i < 4; i++) { pX[i] = random(14, 114); pY[i] = random(18, 52); pTipo[i] = random(0, 3); }
+
+  auto minigameFisgar = [&](int tipo) -> bool {
+    int acertosNec = (tipo == 2) ? 2 : 1;
+    int acertos = 0, erros = 0;
+    int barX = 16, barDir = 4 + tipo; // peixes raros sao mais rapidos
+    int zonaX = 54, zonaW = (tipo == 2) ? 18 : 24;
+
+    while (acertos < acertosNec && erros < 2) {
+      atualizarMusicaFundo(true);
+      if (botaoBPressionado()) return false;
+
+      barX += barDir;
+      if (barX <= 12 || barX >= 114) barDir = -barDir;
+
+      if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
+        while (botaoAPressionado() || botao8Pressionado() || p2BotaoA) delay(10);
+        if (barX >= zonaX && barX <= zonaX + zonaW) {
+          acertos++;
+          tocarSom(pinoBuzzer, 1250, 70);
+          zonaX = random(28, 82);
+        } else {
+          erros++;
+          tocarSom(pinoBuzzer, 200, 120);
+        }
+      }
+
+      display.clearDisplay();
+      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      display.setCursor(16, 4); display.print(F("CLIQUE [A] NA ZONA!"));
+      display.setCursor(14, 18); display.print(F("Acertos:")); display.print(acertos); display.print(F("/")); display.print(acertosNec);
+      display.setCursor(78, 18); display.print(F("Erros:")); display.print(erros); display.print(F("/2"));
+
+      // Barra e zona alvo
+      display.drawRect(10, 34, 108, 12, SSD1306_WHITE);
+      display.fillRect(zonaX, 35, zonaW, 10, SSD1306_WHITE);
+      // Indicador correndo
+      display.fillRect(barX - 1, 31, 3, 18, SSD1306_BLACK);
+      display.drawFastVLine(barX, 31, 18, SSD1306_WHITE);
+      display.display();
+      esperarFrameMillis(22);
+    }
+    return (acertos >= acertosNec);
+  };
+
+  while (true) {
+    atualizarMusicaFundo(true);
+    processarControleP2();
+    int dir = lerDirecaoJoystick();
+    if ((dir == 0 || p2Cima) && curY > 14) curY -= 3; if ((dir == 2 || p2Baixo) && curY < 54) curY += 3;
+    if ((dir == 3 || p2Esq) && curX > 6) curX -= 3; if ((dir == 1 || p2Dir) && curX < 122) curX += 3;
+    if (botaoBPressionado()) {
+      while (botaoBPressionado()) delay(10);
+      if (valorBolsa > 0) { darCoins(valorBolsa, "PEIXES VENDIDOS!"); peixesBolsa = 0; valorBolsa = 0; continue; }
+      pararMusicaFundo();
+      return;
+    }
+    if (botaoAPressionado() || p2BotaoA) {
+      while (botaoAPressionado()) delay(10);
+      for (int i = 0; i < 4; i++) {
+        if (abs(curX - pX[i]) < 9 && abs(curY - pY[i]) < 9) {
+          if (minigameFisgar(pTipo[i])) {
+            peixesBolsa++;
+            valorBolsa += (pTipo[i] == 0 ? 4 : (pTipo[i] == 1 ? 8 : 18));
+            tocarSom(pinoBuzzer, 1400, 90);
+          } else {
+            display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+            display.setCursor(22, 28); display.print(F("O PEIXE ESCAPOU!"));
+            display.display(); delay(650);
+          }
+          pX[i] = random(14, 114); pY[i] = random(18, 52); pTipo[i] = random(0, 3);
+          break;
+        }
+      }
+    }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("PESCA:")); display.print(peixesBolsa); display.setCursor(62, 0); display.print(F("Bolsa:")); display.print(valorBolsa);
+    for (int i = 0; i < 4; i++) display.drawCircle(pX[i], pY[i], 3, SSD1306_WHITE);
+    display.drawRect(curX - 4, curY - 4, 9, 9, SSD1306_WHITE);
+    display.display(); esperarFrameMillis(25);
+  }
+}
+// --- SHOOTER EM PRIMEIRA PESSOA (FPS) ---
+void jogarShooter() {
+  float camYaw = 0.0f;    // -60 a +60 graus (horizontal)
+  float camPitch = 0.0f;  // -20 a +20 (vertical)
+  int pontos = 0, municao = 8;
+  int recuoFrames = 0;
+  int flashFrames = 0;
+  unsigned long fim = millis() + 30000;
+
+  struct AlvoFPS {
+    float yaw;     // posicao horizontal no mundo (-55 a +55)
+    float pitch;   // altura (-14 a +12)
+    float dist;    // distancia (1.0 perto a 3.0 longe)
+    float vx;
+  };
+  AlvoFPS alvos[3];
+  for (int i = 0; i < 3; i++) {
+    alvos[i].yaw = random(-45, 46);
+    alvos[i].pitch = random(-10, 11);
+    alvos[i].dist = random(12, 28) / 10.0f;
+    alvos[i].vx = (random(0, 2) ? 1 : -1) * (random(6, 14) / 10.0f);
+  }
+
+  while (millis() < fim) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+
+    int dir = lerDirecaoJoystick();
+    if ((dir == 3 || p2Esq) && camYaw > -55) camYaw -= 3.2f;
+    if ((dir == 1 || p2Dir) && camYaw < 55) camYaw += 3.2f;
+    if ((dir == 0 || p2Cima) && camPitch > -18) camPitch -= 2.2f;
+    if ((dir == 2 || p2Baixo) && camPitch < 18) camPitch += 2.2f;
+
+    if (botao8Pressionado() && municao < 8) {
+      municao = 8;
+      tocarSom(pinoBuzzer, 480, 60);
+      tocarSom(pinoBuzzer, 760, 70);
+      while (botao8Pressionado()) delay(10);
+    }
+
+    for (int i = 0; i < 3; i++) {
+      alvos[i].yaw += alvos[i].vx;
+      if (alvos[i].yaw < -52 || alvos[i].yaw > 52) alvos[i].vx = -alvos[i].vx;
+    }
+
+    if ((botaoAPressionado() || p2BotaoA) && municao > 0) {
+      while (botaoAPressionado() || p2BotaoA) delay(10);
+      municao--;
+      recuoFrames = 5;
+      flashFrames = 3;
+      tocarSom(pinoBuzzer, 1100, 25);
+      tocarSom(pinoBuzzer, 260, 35);
+
+      for (int i = 0; i < 3; i++) {
+        float sx = 64.0f + (alvos[i].yaw - camYaw) * 2.0f;
+        float sy = 32.0f + (alvos[i].pitch - camPitch) * 1.6f;
+        int raio = constrain((int)(14.0f / alvos[i].dist), 4, 12);
+        if (hypot(sx - 64.0f, sy - 32.0f) <= raio + 2) {
+          int ganho = (alvos[i].dist > 2.0f) ? 10 : 5;
+          pontos += ganho;
+          tocarSom(pinoBuzzer, 1450, 45);
+          alvos[i].yaw = random(-48, 49);
+          alvos[i].pitch = random(-10, 11);
+          alvos[i].dist = random(11, 29) / 10.0f;
+          alvos[i].vx = (random(0, 2) ? 1 : -1) * (random(7, 16) / 10.0f);
+          break;
+        }
+      }
+    }
+
+    if (recuoFrames > 0) recuoFrames--;
+    if (flashFrames > 0) flashFrames--;
+
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+
+    // HUD topo
+    display.setCursor(0, 0); display.print(F("FPS:")); display.print(pontos);
+    display.setCursor(52, 0); display.print(F("BALA:")); display.print(municao);
+    display.setCursor(102, 0); display.print((fim - millis()) / 1000); display.print(F("s"));
+    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+
+    // Linha do horizonte e grade de perspectiva 3D
+    int horizY = constrain(34 - (int)(camPitch * 0.9f), 14, 52);
+    display.drawFastHLine(0, horizY, 128, SSD1306_WHITE);
+    for (int g = -3; g <= 3; g++) {
+      int gxTop = 64 + g * 20 - (int)(camYaw * 0.8f);
+      int gxBot = 64 + g * 46 - (int)(camYaw * 1.6f);
+      display.drawLine(gxTop, horizY, gxBot, 63, SSD1306_WHITE);
+    }
+
+    // Alvos em 3D (tamanho conforme distancia)
+    for (int i = 0; i < 3; i++) {
+      int sx = (int)(64.0f + (alvos[i].yaw - camYaw) * 2.0f);
+      int sy = (int)(32.0f + (alvos[i].pitch - camPitch) * 1.6f);
+      int r = constrain((int)(14.0f / alvos[i].dist), 4, 12);
+      if (sx + r < 0 || sx - r > 127 || sy + r < 10 || sy - r > 63) continue;
+      display.fillCircle(sx, sy, r, SSD1306_BLACK);
+      display.drawCircle(sx, sy, r, SSD1306_WHITE);
+      if (r >= 6) display.drawCircle(sx, sy, r / 2, SSD1306_WHITE);
+      display.fillCircle(sx, sy, 1, SSD1306_WHITE);
+    }
+
+    // Mira central (crosshair)
+    display.drawFastHLine(59, 32, 4, SSD1306_WHITE);
+    display.drawFastHLine(66, 32, 4, SSD1306_WHITE);
+    display.drawFastVLine(64, 27, 4, SSD1306_WHITE);
+    display.drawFastVLine(64, 34, 4, SSD1306_WHITE);
+
+    // Arma em primeira pessoa na base da tela com recuo e flash
+    int gunOffX = (dir == 3 ? -3 : (dir == 1 ? 3 : 0));
+    int gunY = 46 + recuoFrames * 2;
+    int gx = 64 + gunOffX;
+    // Cano e corpo da arma em perspectiva
+    display.fillTriangle(gx - 10, 64, gx - 4, gunY, gx + 4, gunY, SSD1306_BLACK);
+    display.fillTriangle(gx + 10, 64, gx + 4, gunY, gx - 10, 64, SSD1306_BLACK);
+    display.drawLine(gx - 10, 64, gx - 4, gunY, SSD1306_WHITE);
+    display.drawLine(gx + 10, 64, gx + 4, gunY, SSD1306_WHITE);
+    display.drawFastHLine(gx - 4, gunY, 9, SSD1306_WHITE);
+    display.drawFastVLine(gx, gunY - 2, 3, SSD1306_WHITE); // massa de mira
+
+    if (flashFrames > 0) {
+      display.drawLine(gx, gunY - 2, gx - 7, gunY - 9, SSD1306_WHITE);
+      display.drawLine(gx, gunY - 2, gx + 7, gunY - 9, SSD1306_WHITE);
+      display.drawLine(gx, gunY - 2, gx, gunY - 12, SSD1306_WHITE);
+    }
+
+    if (municao == 0) {
+      display.setCursor(32, 13);
+      display.print(F("[8] RECARREGAR"));
+    }
+
+    display.display();
+    esperarFrameMillis(24);
+  }
+  darCoins(max(1, pontos / 3), "FIM FPS!");
+}
+
+// --- JOGOS DE RACIOCINIO ---
+
+void desenharSwooshNike(int x, int y) {
+  display.drawLine(x, y + 5, x + 3, y + 8, SSD1306_WHITE);
+  display.drawLine(x + 1, y + 5, x + 3, y + 7, SSD1306_WHITE);
+  display.drawLine(x + 3, y + 8, x + 11, y + 1, SSD1306_WHITE);
+  display.drawLine(x + 3, y + 7, x + 10, y + 1, SSD1306_WHITE);
+  display.drawLine(x + 3, y + 6, x + 9, y + 1, SSD1306_WHITE);
+}
+
+void jogarJogoDaSenha() {
+  int segredo[4];
+  for (int i = 0; i < 4; i++) segredo[i] = random(0, 10);
+
+  int palpite[4] = {0, 0, 0, 0};
+  int feedback[4] = {0, 0, 0, 0};
+  bool mostrouFeedback = false;
+  int pos = 0;
+  int tentativas = 8;
+
+  tocarSom(pinoBuzzer, NOTE_C5, 90);
+  tocarSom(pinoBuzzer, NOTE_E5, 90);
+
+  while (tentativas > 0) {
+    atualizarMusicaFundo(true);
+    processarControleP2();
+    if (botaoBPressionado()) {
+      pararMusicaFundo();
+      tocarSom(pinoBuzzer, NOTE_C4, 120);
+      delay(200);
+      return;
+    }
+
+    int dir = lerDirecaoJoystick();
+    if (dir == 0) { palpite[pos] = (palpite[pos] + 1) % 10; tocarSom(pinoBuzzer, 620, 25); esperarVoltarAoCentro(); }
+    if (dir == 2) { palpite[pos] = (palpite[pos] + 9) % 10; tocarSom(pinoBuzzer, 520, 25); esperarVoltarAoCentro(); }
+    if (dir == 3) { pos = (pos + 3) % 4; tocarSom(pinoBuzzer, 440, 20); esperarVoltarAoCentro(); }
+    if (dir == 1) { pos = (pos + 1) % 4; tocarSom(pinoBuzzer, 480, 20); esperarVoltarAoCentro(); }
+
+    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+      while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
+
+      bool usadoSeg[4] = {false, false, false, false};
+      int certos = 0;
+
+      for (int i = 0; i < 4; i++) {
+        if (palpite[i] == segredo[i]) {
+          feedback[i] = 3;
+          usadoSeg[i] = true;
+          certos++;
+        } else {
+          feedback[i] = 0;
+        }
+      }
+
+      for (int i = 0; i < 4; i++) {
+        if (feedback[i] == 3) continue;
+        bool achou = false;
+        for (int j = 0; j < 4; j++) {
+          if (!usadoSeg[j] && palpite[i] == segredo[j]) {
+            usadoSeg[j] = true;
+            achou = true;
+            break;
+          }
+        }
+        feedback[i] = achou ? 2 : 1;
+      }
+
+      mostrouFeedback = true;
+
+      if (certos == 4) {
+        tocarSom(pinoBuzzer, NOTE_C5, 110);
+        tocarSom(pinoBuzzer, NOTE_E5, 110);
+        tocarSom(pinoBuzzer, NOTE_Gs, 220);
+        darCoins(25, "SENHA QUEBRADA!");
+        return;
+      }
+
+      tentativas--;
+      if (certos > 0) {
+        tocarSom(pinoBuzzer, 980, 90);
+        tocarSom(pinoBuzzer, 1240, 120);
+      } else {
+        tocarSom(pinoBuzzer, 220, 180);
+      }
+    }
+
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0);
+    display.print(F("SENHA | Tent:"));
+    display.print(tentativas);
+    display.setCursor(92, 0);
+    display.print(F("[A] OK"));
+    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+
+    for (int i = 0; i < 4; i++) {
+      int boxX = 8 + i * 29;
+      if (i == pos) display.drawRect(boxX, 14, 20, 24, SSD1306_WHITE);
+      display.setTextSize(2);
+      display.setCursor(boxX + 4, 18);
+      display.print(palpite[i]);
+
+      if (mostrouFeedback) {
+        display.setTextSize(1);
+        if (feedback[i] == 3) desenharSwooshNike(boxX + 4, 44);
+        else if (feedback[i] == 2) { display.setCursor(boxX + 7, 46); display.print(F("*")); }
+        else if (feedback[i] == 1) { display.setCursor(boxX + 7, 46); display.print(F("X")); }
+      }
+    }
+    display.display();
+    esperarFrameMillis(25);
+  }
+  darCoins(2, "SEM TENTATIVAS!");
+}
+
+namespace XadrezInterno {
+  const char* nomePeca(int8_t p) {
+    switch (abs(p)) {
+      case 1: return "PEAO";
+      case 2: return "CAVALO";
+      case 3: return "BISPO";
+      case 4: return "TORRE";
+      case 5: return "DAMA";
+      case 6: return "REI";
+      default: return "---";
+    }
+  }
+
+  void desenharSpritePeca(int x, int y, int8_t p, int scale, bool bgEscura) {
+    (void)bgEscura;
+    static const uint8_t sprites[6][6] = {
+      {0b000000, 0b001100, 0b001100, 0b001100, 0b011110, 0b011110},
+      {0b001110, 0b011110, 0b011100, 0b001100, 0b011110, 0b111111},
+      {0b001100, 0b011110, 0b001100, 0b001100, 0b011110, 0b111111},
+      {0b101101, 0b111111, 0b011110, 0b011110, 0b011110, 0b111111},
+      {0b101010, 0b111111, 0b011110, 0b011110, 0b011110, 0b111111},
+      {0b001100, 0b011110, 0b001100, 0b011110, 0b011110, 0b111111}
+    };
+    int idx = abs(p) - 1;
+    if (idx < 0 || idx > 5) return;
+    for (int r = 0; r < 6; r++) {
+      for (int c = 0; c < 6; c++) {
+        bool bit = (sprites[idx][r] >> (5 - c)) & 1;
+        if (bit) {
+          if (p > 0) display.fillRect(x + c * scale, y + r * scale, scale, scale, SSD1306_WHITE);
+          else if ((r + c) % 2 == 0 || r == 5 || c == 0 || c == 5) display.fillRect(x + c * scale, y + r * scale, scale, scale, SSD1306_WHITE);
+        }
+      }
+    }
+  }
+
+  bool caminhoLivre(const int8_t b[8][8], int r1, int c1, int r2, int c2) {
+    int sr = (r2 > r1) ? 1 : (r2 < r1 ? -1 : 0);
+    int sc = (c2 > c1) ? 1 : (c2 < c1 ? -1 : 0);
+    int r = r1 + sr, c = c1 + sc;
+    while (r != r2 || c != c2) {
+      if (b[r][c] != 0) return false;
+      r += sr; c += sc;
+    }
+    return true;
+  }
+
+  bool movimentoValidoBruto(const int8_t b[8][8], int r1, int c1, int r2, int c2) {
+    if (r1 == r2 && c1 == c2) return false;
+    int8_t p = b[r1][c1];
+    int8_t dest = b[r2][c2];
+    if (p == 0) return false;
+    if (dest != 0 && ((p > 0 && dest > 0) || (p < 0 && dest < 0))) return false;
+
+    int dr = r2 - r1;
+    int dc = c2 - c1;
+    int adr = abs(dr), adc = abs(dc);
+    int tipo = abs(p);
+
+    if (tipo == 1) {
+      int dir = (p > 0) ? -1 : 1;
+      int startRow = (p > 0) ? 6 : 1;
+      if (dc == 0 && dest == 0) {
+        if (dr == dir) return true;
+        if (r1 == startRow && dr == 2 * dir && b[r1 + dir][c1] == 0) return true;
+      }
+      if (adc == 1 && dr == dir && dest != 0) return true;
+      return false;
+    }
+    if (tipo == 2) return (adr == 2 && adc == 1) || (adr == 1 && adc == 2);
+    if (tipo == 3) return (adr == adc) && caminhoLivre(b, r1, c1, r2, c2);
+    if (tipo == 4) return (dr == 0 || dc == 0) && caminhoLivre(b, r1, c1, r2, c2);
+    if (tipo == 5) return ((adr == adc) || (dr == 0 || dc == 0)) && caminhoLivre(b, r1, c1, r2, c2);
+    if (tipo == 6) return (adr <= 1 && adc <= 1);
+    return false;
+  }
+
+  void acharRei(const int8_t b[8][8], bool brancas, int &rr, int &rc) {
+    int8_t alvo = brancas ? 6 : -6;
+    rr = -1; rc = -1;
+    for (int r = 0; r < 8; r++) for (int c = 0; c < 8; c++) {
+      if (b[r][c] == alvo) { rr = r; rc = c; return; }
+    }
+  }
+
+  bool casaAtacada(const int8_t b[8][8], int r, int c, bool porBrancas) {
+    for (int i = 0; i < 8; i++) for (int j = 0; j < 8; j++) {
+      int8_t p = b[i][j];
+      if (porBrancas && p > 0 && movimentoValidoBruto(b, i, j, r, c)) return true;
+      if (!porBrancas && p < 0 && movimentoValidoBruto(b, i, j, r, c)) return true;
+    }
+    return false;
+  }
+
+  bool emXeque(const int8_t b[8][8], bool brancas) {
+    int rr, rc;
+    acharRei(b, brancas, rr, rc);
+    if (rr < 0) return true;
+    return casaAtacada(b, rr, rc, !brancas);
+  }
+
+  bool movimentoLegal(const int8_t b[8][8], int r1, int c1, int r2, int c2) {
+    if (!movimentoValidoBruto(b, r1, c1, r2, c2)) return false;
+    bool brancas = b[r1][c1] > 0;
+    int8_t copia[8][8];
+    memcpy(copia, b, sizeof(copia));
+    copia[r2][c2] = copia[r1][c1];
+    copia[r1][c1] = 0;
+    return !emXeque(copia, brancas);
+  }
+
+  bool temMovimentoLegal(const int8_t b[8][8], bool brancas) {
+    for (int r1 = 0; r1 < 8; r1++) for (int c1 = 0; c1 < 8; c1++) {
+      int8_t p = b[r1][c1];
+      if ((brancas && p <= 0) || (!brancas && p >= 0)) continue;
+      for (int r2 = 0; r2 < 8; r2++) for (int c2 = 0; c2 < 8; c2++) {
+        if (movimentoLegal(b, r1, c1, r2, c2)) return true;
+      }
+    }
+    return false;
+  }
+
+  bool materialInsuficiente(const int8_t b[8][8]) {
+    int menoresB = 0, menoresP = 0;
+    int bispoCorB = -1, bispoCorP = -1;
+    int qtdBispoB = 0, qtdBispoP = 0;
+    for (int r = 0; r < 8; r++) {
+      for (int c = 0; c < 8; c++) {
+        int8_t p = b[r][c];
+        int tipo = abs(p);
+        if (tipo == 0 || tipo == 6) continue;
+        // Peao, Torre ou Dama permitem mate
+        if (tipo == 1 || tipo == 4 || tipo == 5) return false;
+        if (p > 0) {
+          menoresB++;
+          if (tipo == 3) { qtdBispoB++; bispoCorB = (r + c) % 2; }
+        } else {
+          menoresP++;
+          if (tipo == 3) { qtdBispoP++; bispoCorP = (r + c) % 2; }
+        }
+      }
+    }
+    // Rei vs Rei
+    if (menoresB == 0 && menoresP == 0) return true;
+    // Rei + (Bispo ou Cavalo) vs Rei
+    if ((menoresB == 1 && menoresP == 0) || (menoresB == 0 && menoresP == 1)) return true;
+    // Rei + Bispo vs Rei + Bispo na mesma cor de casa
+    if (menoresB == 1 && menoresP == 1 && qtdBispoB == 1 && qtdBispoP == 1 && bispoCorB == bispoCorP) return true;
+    return false;
+  }
+
+  int valorPeca(int8_t p) {
+    switch (abs(p)) {
+      case 1: return 10;
+      case 2: return 30;
+      case 3: return 32;
+      case 4: return 50;
+      case 5: return 90;
+      case 6: return 900;
+      default: return 0;
+    }
+  }
+}
+
+void jogarXadrez() {
+  using namespace XadrezInterno;
+
+  int8_t board[8][8] = {
+    {-4, -2, -3, -5, -6, -3, -2, -4},
+    {-1, -1, -1, -1, -1, -1, -1, -1},
+    { 0,  0,  0,  0,  0,  0,  0,  0},
+    { 0,  0,  0,  0,  0,  0,  0,  0},
+    { 0,  0,  0,  0,  0,  0,  0,  0},
+    { 0,  0,  0,  0,  0,  0,  0,  0},
+    { 1,  1,  1,  1,  1,  1,  1,  1},
+    { 4,  2,  3,  5,  6,  3,  2,  4}
+  };
+
+  int curR = 6, curC = 4;
+  int selR = -1, selC = -1;
+  int8_t pecaSegurada = 0;
+  bool turnoBrancas = true;
+  bool iaPensando = false;
+  unsigned long iaJogaEm = 0;
+  const char* statusMsg = "SUA VEZ";
+
+  tocarSom(pinoBuzzer, NOTE_G4, 80);
+  tocarSom(pinoBuzzer, NOTE_C5, 110);
+
+  while (true) {
+    atualizarMusicaFundo(true);
+    processarControleP2();
+    if (botaoBPressionado()) {
+      pararMusicaFundo();
+      tocarSom(pinoBuzzer, NOTE_C4, 120);
+      delay(200);
+      return;
+    }
+
+    if (turnoBrancas) {
+      int dir = lerDirecaoJoystick();
+      if (dir == 0) { curR = (curR + 7) % 8; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
+      if (dir == 2) { curR = (curR + 1) % 8; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
+      if (dir == 3) { curC = (curC + 7) % 8; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
+      if (dir == 1) { curC = (curC + 1) % 8; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
+
+      if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+        while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
+
+        if (selR == -1) {
+          if (board[curR][curC] > 0) {
+            selR = curR; selC = curC;
+            pecaSegurada = board[curR][curC];
+            statusMsg = "SOLTAR ONDE?";
+            tocarSom(pinoBuzzer, 880, 45);
+          } else {
+            statusMsg = "SO BRANCAS";
+            tocarSom(pinoBuzzer, 260, 90);
+          }
+        } else {
+          if (curR == selR && curC == selC) {
+            selR = -1; selC = -1; pecaSegurada = 0;
+            statusMsg = "SOLTOU";
+            tocarSom(pinoBuzzer, 420, 40);
+          } else if (movimentoLegal(board, selR, selC, curR, curC)) {
+            bool capturou = (board[curR][curC] != 0);
+            board[curR][curC] = board[selR][selC];
+            board[selR][selC] = 0;
+            if (curR == 0 && board[curR][curC] == 1) board[curR][curC] = 5;
+
+            selR = -1; selC = -1; pecaSegurada = 0;
+            turnoBrancas = false;
+            iaPensando = true;
+            iaJogaEm = millis() + random(500, 2001);
+
+            if (capturou) { tocarSom(pinoBuzzer, 1180, 70); tocarSom(pinoBuzzer, 1420, 90); }
+            else { tocarSom(pinoBuzzer, 760, 60); }
+
+            if (materialInsuficiente(board)) {
+              darCoins(12, "EMPATE MATERIAL!");
+              return;
+            }
+            if (emXeque(board, false)) {
+              if (!temMovimentoLegal(board, false)) {
+                tocarSom(pinoBuzzer, NOTE_C5, 120); tocarSom(pinoBuzzer, NOTE_E5, 120); tocarSom(pinoBuzzer, NOTE_Gs, 260);
+                darCoins(40, "XEQUE-MATE!");
+                return;
+              }
+              statusMsg = "XEQUE! IA...";
+              tocarSom(pinoBuzzer, 1320, 140);
+            } else if (!temMovimentoLegal(board, false)) {
+              darCoins(15, "AFOGAMENTO!");
+              return;
+            } else {
+              statusMsg = "IA PENSANDO";
+            }
+          } else {
+            statusMsg = "ILEGAL!";
+            tocarSom(pinoBuzzer, 200, 120);
+          }
+        }
+      }
+    } else if (iaPensando && millis() >= iaJogaEm) {
+      iaPensando = false;
+      int bestScore = -99999;
+      int br1 = -1, bc1 = -1, br2 = -1, bc2 = -1;
+      for (int r1 = 0; r1 < 8; r1++) for (int c1 = 0; c1 < 8; c1++) {
+        if (board[r1][c1] >= 0) continue;
+        for (int r2 = 0; r2 < 8; r2++) for (int c2 = 0; c2 < 8; c2++) {
+          if (!movimentoLegal(board, r1, c1, r2, c2)) continue;
+          int score = valorPeca(board[r2][c2]) * 10 + (r2 * 2) + random(-6, 7);
+          if (score > bestScore) { bestScore = score; br1 = r1; bc1 = c1; br2 = r2; bc2 = c2; }
+        }
+      }
+
+      if (br1 == -1) {
+        darCoins(40, emXeque(board, false) ? "XEQUE-MATE!" : "EMPATE!");
+        return;
+      }
+
+      bool capturou = (board[br2][bc2] > 0);
+      board[br2][bc2] = board[br1][bc1];
+      board[br1][bc1] = 0;
+      if (br2 == 7 && board[br2][bc2] == -1) board[br2][bc2] = -5;
+
+      turnoBrancas = true;
+      tocarSom(pinoBuzzer, capturou ? 460 : 580, capturou ? 90 : 60);
+
+      if (materialInsuficiente(board)) {
+        darCoins(12, "EMPATE MATERIAL!");
+        return;
+      }
+      if (emXeque(board, true)) {
+        if (!temMovimentoLegal(board, true)) {
+          tocarSom(pinoBuzzer, 180, 350);
+          darCoins(5, "MATE PRETAS!");
+          return;
+        }
+        statusMsg = "XEQUE EM VC";
+        tocarSom(pinoBuzzer, 320, 160);
+      } else if (!temMovimentoLegal(board, true)) {
+        darCoins(10, "EMPATE!");
+        return;
+      } else {
+        statusMsg = "SUA VEZ";
+      }
+    }
+
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+
+    const int cell = 8;
+    for (int r = 0; r < 8; r++) {
+      for (int c = 0; c < 8; c++) {
+        int x = c * cell;
+        int y = r * cell;
+        bool escura = ((r + c) % 2 == 1);
+        if (escura) display.drawRect(x, y, cell, cell, SSD1306_WHITE);
+        int8_t p = board[r][c];
+        if (p != 0) desenharSpritePeca(x + 1, y + 1, p, 1, escura);
+      }
+    }
+
+    if (selR != -1) display.drawRect(selC * cell, selR * cell, cell, cell, SSD1306_WHITE);
+    display.drawRect(curC * cell + 1, curR * cell + 1, cell - 2, cell - 2, SSD1306_WHITE);
+
+    display.setCursor(68, 1);
+    display.print(F("MAO:"));
+    display.drawRect(68, 10, 20, 20, SSD1306_WHITE);
+    int8_t pecaMostrar = (pecaSegurada != 0) ? pecaSegurada : board[curR][curC];
+    if (pecaMostrar != 0) {
+      desenharSpritePeca(72, 14, pecaMostrar, 2, false);
+    }
+
+    display.setCursor(68, 33);
+    if (pecaSegurada != 0) display.print(nomePeca(pecaSegurada));
+    else display.print(F("---"));
+    display.setCursor(68, 44);
+    display.print(statusMsg);
+    display.setCursor(68, 55);
+    display.print(F("[B] Sair"));
+
+    display.display();
+    esperarFrameMillis(25);
+  }
+}
+
+void jogarCortaFios() {
+  int fioCerto = random(0, 4), sel = 0;
+  while (true) {
+    atualizarMusicaFundo(true);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 0) { sel = (sel + 3) % 4; tocarSom(pinoBuzzer, 550, 20); esperarVoltarAoCentro(); }
+    if (dir == 2) { sel = (sel + 1) % 4; tocarSom(pinoBuzzer, 500, 20); esperarVoltarAoCentro(); }
+    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+      if (sel == fioCerto) { tocarSom(pinoBuzzer, 1200, 200); darCoins(15, "BOMBA DESARMADA!"); return; }
+      tocarSom(pinoBuzzer, 140, 500); darCoins(0, "BOOM!"); return;
+    }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("CORTA FIOS"));
+    for (int i = 0; i < 4; i++) {
+      display.setCursor(12, 18 + i * 11);
+      display.print(sel == i ? F("> FIO ") : F("  FIO "));
+      display.print(i + 1);
+    }
+    display.display(); esperarFrameMillis(25);
+  }
+}
+
+void jogarCampoMinado() {
+  bool mina[5][5] = {{false}};
+  bool revelado[5][5] = {{false}};
+  for (int m = 0; m < 5; m++) mina[random(0, 5)][random(0, 5)] = true;
+  int cx = 0, cy = 0, seguros = 0;
+
+  while (true) {
+    atualizarMusicaFundo(true);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 0) { cy = (cy + 4) % 5; esperarVoltarAoCentro(); }
+    if (dir == 2) { cy = (cy + 1) % 5; esperarVoltarAoCentro(); }
+    if (dir == 3) { cx = (cx + 4) % 5; esperarVoltarAoCentro(); }
+    if (dir == 1) { cx = (cx + 1) % 5; esperarVoltarAoCentro(); }
+
+    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+      if (mina[cy][cx]) { tocarSom(pinoBuzzer, 140, 500); darCoins(max(1, seguros), "EXPLODIU!"); return; }
+      if (!revelado[cy][cx]) { revelado[cy][cx] = true; seguros++; tocarSom(pinoBuzzer, 950, 30); }
+      if (seguros >= 18) { darCoins(25, "CAMPO LIMPO!"); return; }
+    }
+
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("MINAS | Seg:")); display.print(seguros);
+    for (int r = 0; r < 5; r++) {
+      for (int c = 0; c < 5; c++) {
+        int x = 34 + c * 12, y = 13 + r * 10;
+        if (revelado[r][c]) display.drawRect(x, y, 10, 8, SSD1306_WHITE);
+        else display.fillRect(x, y, 10, 8, SSD1306_WHITE);
+      }
+    }
+    display.drawRect(32 + cx * 12, 11 + cy * 10, 14, 12, SSD1306_WHITE);
+    display.display(); esperarFrameMillis(25);
+  }
+}
+
+void jogarJogoDaVelha() {
+  int g[3][3] = {{0}}, cx = 0, cy = 0, turno = 1;
+  while (true) {
+    atualizarMusicaFundo(true);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 0) { cy = (cy + 2) % 3; esperarVoltarAoCentro(); }
+    if (dir == 2) { cy = (cy + 1) % 3; esperarVoltarAoCentro(); }
+    if (dir == 3) { cx = (cx + 2) % 3; esperarVoltarAoCentro(); }
+    if (dir == 1) { cx = (cx + 1) % 3; esperarVoltarAoCentro(); }
+    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+      if (g[cy][cx] == 0) { g[cy][cx] = turno; turno = -turno; tocarSom(pinoBuzzer, 750, 40); }
+    }
+    for (int i = 0; i < 3; i++) {
+      int sL = g[i][0] + g[i][1] + g[i][2], sC = g[0][i] + g[1][i] + g[2][i];
+      if (sL == 3 || sC == 3) { darCoins(15, "X VENCEU!"); return; }
+      if (sL == -3 || sC == -3) { darCoins(5, "O VENCEU!"); return; }
+    }
+    int d1 = g[0][0] + g[1][1] + g[2][2], d2 = g[0][2] + g[1][1] + g[2][0];
+    if (d1 == 3 || d2 == 3) { darCoins(15, "X VENCEU!"); return; }
+    if (d1 == -3 || d2 == -3) { darCoins(5, "O VENCEU!"); return; }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("VELHA"));
+    for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) {
+      display.setCursor(38 + c * 20, 16 + r * 15);
+      display.print(g[r][c] == 1 ? F("X") : (g[r][c] == -1 ? F("O") : F(".")));
+    }
+    display.drawRect(35 + cx * 20, 13 + cy * 15, 13, 13, SSD1306_WHITE);
+    display.display(); esperarFrameMillis(25);
+  }
+}
+
+void jogarMatematica() {
+  int pontos = 0;
+  for (int q = 0; q < 8; q++) {
+    int a = random(2, 15), b = random(2, 15), resp = a + b, pal = resp - 2;
+    while (true) {
+      atualizarMusicaFundo(true);
+      processarControleP2();
+      if (botaoBPressionado()) { darCoins(pontos * 3, "MATEMATICA"); return; }
+      int dir = lerDirecaoJoystick();
+      if (dir == 0) { pal++; esperarVoltarAoCentro(); }
+      if (dir == 2) { pal--; esperarVoltarAoCentro(); }
+      if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+        while (botaoAPressionado() || botao8Pressionado()) delay(10);
+        if (pal == resp) { pontos++; tocarSom(pinoBuzzer, 1100, 80); }
+        else { tocarSom(pinoBuzzer, 200, 250); }
+        break;
+      }
+      display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      display.setCursor(0, 0); display.print(F("MATH ")); display.print(q + 1); display.print(F("/8 Pts:")); display.print(pontos);
+      display.setCursor(16, 20); display.print(a); display.print(F(" + ")); display.print(b); display.print(F(" = ?"));
+      display.setTextSize(2); display.setCursor(44, 38); display.print(pal);
+      display.display(); esperarFrameMillis(25);
+    }
+  }
+  darCoins(pontos * 4, "FIM MATH!");
+}
+
+void jogarDesenhar() {
+  int tela[6][16] = {{0}}, cx = 0, cy = 0;
+  while (true) {
+    processarControleP2();
+    if (botaoBPressionado()) return;
+    int dir = lerDirecaoJoystick();
+    if (dir == 0) { cy = (cy + 5) % 6; esperarVoltarAoCentro(); }
+    if (dir == 2) { cy = (cy + 1) % 6; esperarVoltarAoCentro(); }
+    if (dir == 3) { cx = (cx + 15) % 16; esperarVoltarAoCentro(); }
+    if (dir == 1) { cx = (cx + 1) % 16; esperarVoltarAoCentro(); }
+    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+      tela[cy][cx] = 1 - tela[cy][cx];
+    }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("PIXEL ART [B] Sair"));
+    for (int r = 0; r < 6; r++) for (int c = 0; c < 16; c++) if (tela[r][c]) display.fillRect(c * 8, 13 + r * 8, 6, 6, SSD1306_WHITE);
+    display.drawRect(cx * 8, 13 + cy * 8, 8, 8, SSD1306_WHITE);
+    display.display(); esperarFrameMillis(25);
+  }
+}
+
+void jogar2048() {
+  int g[4][4] = {{0}};
+  g[random(0, 4)][random(0, 4)] = 2; g[random(0, 4)][random(0, 4)] = 2;
+  int score = 0;
+  while (true) {
+    atualizarMusicaFundo(true);
+    processarControleP2();
+    if (botaoBPressionado()) { darCoins(max(1, score / 10), "2048"); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir != -1) {
+      esperarVoltarAoCentro();
+      if (dir == 3 || dir == 1) {
+        for (int r = 0; r < 4; r++) {
+          int linha[4] = {0}, idx = (dir == 3) ? 0 : 3, passo = (dir == 3) ? 1 : -1;
+          for (int k = 0; k < 4; k++) { int c = (dir == 3) ? k : 3 - k; if (g[r][c]) { linha[idx] = g[r][c]; idx += passo; } }
+          for (int c = 0; c < 4; c++) g[r][c] = linha[c];
+        }
+      }
+      int er = random(0, 4), ec = random(0, 4);
+      if (g[er][ec] == 0) g[er][ec] = 2;
+      score += 4;
+      tocarSom(pinoBuzzer, 700, 25);
+    }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("2048 Score:")); display.print(score);
+    for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) {
+      display.setCursor(4 + c * 31, 14 + r * 12);
+      if (g[r][c]) display.print(g[r][c]); else display.print(F("."));
+    }
+    display.display(); esperarFrameMillis(30);
+  }
+}
+
+void jogarMemoria() {
+  int seq[10], len = 1;
+  for (int i = 0; i < 10; i++) seq[i] = random(0, 4);
+  while (len <= 10) {
+    for (int i = 0; i < len; i++) {
+      display.clearDisplay(); display.setTextSize(2); display.setTextColor(SSD1306_WHITE);
+      display.setCursor(48, 22);
+      const char* setas[4] = {"^", ">", "v", "<"};
+      display.print(setas[seq[i]]); display.display();
+      tocarSom(pinoBuzzer, 500 + seq[i] * 180, 260); delay(160);
+    }
+    for (int i = 0; i < len; i++) {
+      int entrada = -1;
+      while (entrada == -1) {
+        if (botaoBPressionado()) return;
+        entrada = lerDirecaoJoystick(); esperarFrameMillis(15);
+      }
+      esperarVoltarAoCentro();
+      if (entrada != seq[i]) { tocarSom(pinoBuzzer, 160, 400); darCoins(len * 2, "ERROU SEQ!"); return; }
+      tocarSom(pinoBuzzer, 900, 120);
+    }
+    len++; delay(500);
+  }
+  darCoins(30, "MEMORIA TOP!");
+}
+
+void jogarReflexoDuplo() {
+  display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+  display.setCursor(10, 24); display.print(F("AGUARDE O AGORA...")); display.display();
+  delay(random(1800, 4200));
+  display.clearDisplay(); display.setTextSize(2); display.setCursor(32, 22); display.print(F("AGORA!")); display.display();
+  unsigned long t0 = millis();
+  while (!botaoAPressionado() && !botao8Pressionado()) { if (botaoBPressionado()) return; delay(5); }
+  unsigned long ms = millis() - t0;
+  darCoins(ms < 400 ? 15 : 6, "REFLEXO 2X!");
+}
+
+void jogarBlackjack() {
+  int mao = random(2, 12) + random(2, 12);
+  while (true) {
+    atualizarMusicaFundo(true);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 0 || botaoAPressionado() || botao8Pressionado()) {
+      esperarVoltarAoCentro(); while (botaoAPressionado() || botao8Pressionado()) delay(10);
+      mao += random(1, 11); tocarSom(pinoBuzzer, 850, 60);
+      if (mao > 21) { darCoins(0, "ESTOUROU!"); return; }
+      if (mao == 21) { darCoins(25, "BLACKJACK!"); return; }
+    }
+    if (dir == 1) {
+      int banca = random(16, 22);
+      if (mao >= banca) darCoins(15, "VOCE GANHOU!");
+      else darCoins(2, "BANCA GANHOU");
+      return;
+    }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("21 | Mao: ")); display.print(mao);
+    display.setCursor(0, 28); display.print(F("[A/Cima] Comprar"));
+    display.setCursor(0, 42); display.print(F("[Dir] Parar"));
+    display.display(); esperarFrameMillis(25);
+  }
+}
+
+void jogarFugaPrisao() {
+  int px = 10, py = 32, gx = 100, gy = 32, passos = 0;
+  while (passos < 60) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 0 && py > 14) py -= 3; if (dir == 2 && py < 58) py += 3;
+    if (dir == 3 && px > 4) px -= 3; if (dir == 1 && px < 122) px += 3;
+    if (gx < px) gx += 2; else if (gx > px) gx -= 2;
+    if (gy < py) gy += 2; else if (gy > py) gy -= 2;
+    passos++;
+    if (abs(px - gx) < 5 && abs(py - gy) < 5) { darCoins(max(1, passos / 5), "CAPTURADO!"); return; }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("FUGA ")); display.print(passos); display.print(F("/60"));
+    desenharPlayerEmJogo(px, py);
+    display.fillRect(gx - 3, gy - 3, 6, 6, SSD1306_WHITE);
+    display.display(); esperarFrameMillis(35);
+  }
+  darCoins(25, "FUGIU!");
+}
+
+void rodarEditorOuJogarMapa(int slotMapa) {
+  int mapa[6][48]; carregarMapaDaEEPROM(slotMapa, mapa);
+  int cx = 0, cy = 0;
+  while (true) {
+    processarControleP2();
+    if (botaoBPressionado()) { salvarMapaNaEEPROM(slotMapa, mapa); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 0) { cy = (cy + 5) % 6; esperarVoltarAoCentro(); }
+    if (dir == 2) { cy = (cy + 1) % 6; esperarVoltarAoCentro(); }
+    if (dir == 3) { cx = (cx + 15) % 16; esperarVoltarAoCentro(); }
+    if (dir == 1) { cx = (cx + 1) % 16; esperarVoltarAoCentro(); }
+    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+      mapa[cy][cx] = (mapa[cy][cx] + 1) % 3;
+      tocarSom(pinoBuzzer, 780, 25);
+    }
+    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("MAPA ")); display.print(slotMapa + 1);
+    for (int r = 0; r < 6; r++) for (int c = 0; c < 16; c++) if (mapa[r][c] == 1) display.fillRect(c * 8, 14 + r * 8, 6, 6, SSD1306_WHITE);
+    display.drawRect(cx * 8, 14 + cy * 8, 8, 8, SSD1306_WHITE);
+    display.display(); esperarFrameMillis(25);
+  }
+}
+
+void gerenciarArmazenamento(int slot) {
+  deletarMapaDaEEPROM(slot);
+  display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+  display.setCursor(16, 28); display.print(F("SLOT ")); display.print(slot + 1); display.print(F(" LIMPO!"));
+  display.display(); delay(1000);
+}
+
+// --- BEDWARS 2D (MAPA 500x500, 4 ILHAS DIAMANTE, 1 ESMERALDA, NPC LOJA, MODOS) ---
+struct BlocoBW {
+  uint16_t x, y;
+};
+const int MAX_BLOCOS_BW = 600;
+BlocoBW blocosBW[MAX_BLOCOS_BW];
+int qtdBlocosBW = 0;
+
+// =========================================================================
+// JOGO 18 (ACAO): BEDWARS 3D (Primeira Pessoa)
+// Joy: Camera/Mover | A: Colocar Bloco / Abrir Loja na Mira | 8: Bater | B: Sair
+// =========================================================================
+struct Bw3dBot {
+  float x, y;
+  int8_t time;
+  int8_t hp;
+  bool vivo;
+  unsigned long respawnAte;
+  unsigned long ultimoAtk;
+};
+
+void jogarBedWars3D() {
+  // 1. Selecionar modo: SOLO, DUOS, SQUADS, 1v1
+  int modoBW = 0;
+  const char* nomesModo[4] = {"SOLO (4x1)", "DUOS (4x2)", "SQUADS (4x4)", "1v1 (2x1)"};
+  while (true) {
+    processarControleP2();
+    if (botaoBPressionado() || p2BotaoB) { tocarSom(pinoBuzzer, 380, 40); delay(180); return; }
+    int d = lerDirecaoJoystick();
+    if (d == 2 || d == 1 || p2Baixo || p2Dir) { modoBW = (modoBW + 1) % 4; tocarSom(pinoBuzzer, 620, 25); esperarVoltarAoCentro(); esperarFrameMillis(150); }
+    if (d == 0 || d == 3 || p2Cima || p2Esq) { modoBW = (modoBW + 3) % 4; tocarSom(pinoBuzzer, 540, 25); esperarVoltarAoCentro(); esperarFrameMillis(150); }
+    if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
+      while (botaoAPressionado() || botao8Pressionado() || p2BotaoA) { processarControleP2(); delay(10); }
+      tocarSom(pinoBuzzer, 920, 60);
+      break;
+    }
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(16, 2); display.print(F("BEDWARS 3D - MODO"));
+    display.drawFastHLine(0, 12, 128, SSD1306_WHITE);
+    for (int i = 0; i < 4; i++) {
+      display.setCursor(10, 18 + i * 11);
+      display.print(modoBW == i ? F("> ") : F("  "));
+      display.print(nomesModo[i]);
+    }
+    display.display();
+    esperarFrameMillis(25);
+  }
+
+  // Mapa 24x24:
+  // 0 = vazio (void), 1 = ilha/bloco chao, 2 = parede/bloco colocado, 3 = Loja NPC, 4 = Cama P1, 5 = Cama Inimiga, 6 = Gerador Centro
+  static uint8_t mapa[24][24];
+  memset(mapa, 0, sizeof(mapa));
+
+  // Ilha Time 0 (Jogador - Sul: x=9..14, y=18..22)
+  for (int y = 18; y <= 22; y++) for (int x = 9; x <= 14; x++) mapa[y][x] = 1;
+  mapa[21][11] = 4; // Sua Cama
+  mapa[19][13] = 3; // Sua Loja NPC
+
+  // Ilha Time 1 (Inimigo Norte: x=9..14, y=1..5)
+  for (int y = 1; y <= 5; y++) for (int x = 9; x <= 14; x++) mapa[y][x] = 1;
+  mapa[2][11] = 5;  // Cama Inimiga 1
+  mapa[4][13] = 3;  // Loja Inimiga
+
+  // Ilha Central (Esmeralda: x=9..14, y=9..14)
+  for (int y = 9; y <= 14; y++) for (int x = 9; x <= 14; x++) mapa[y][x] = 1;
+  mapa[11][11] = 6; // Gerador Esmeralda
+
+  // Ilhas Extras (Oeste e Leste) se nao for 1v1
+  bool tem4Times = (modoBW != 3);
+  if (tem4Times) {
+    for (int y = 9; y <= 14; y++) for (int x = 1; x <= 5; x++) mapa[y][x] = 1;
+    mapa[11][2] = 5; mapa[10][4] = 3;
+    for (int y = 9; y <= 14; y++) for (int x = 18; x <= 22; x++) mapa[y][x] = 1;
+    mapa[11][21] = 5; mapa[10][19] = 3;
+  }
+
+  // Pontes iniciais finas (1 bloco) ligando as ilhas ao centro para facilitar acao 3D
+  for (int y = 6; y <= 8; y++) mapa[y][11] = 1;
+  for (int y = 15; y <= 17; y++) mapa[y][11] = 1;
+  if (tem4Times) {
+    for (int x = 6; x <= 8; x++) mapa[11][x] = 1;
+    for (int x = 15; x <= 17; x++) mapa[11][x] = 1;
+  }
+
+  // Estado do Jogador
+  float px = 11.5f, py = 20.2f, pang = -1.57f;
+  int hp = 20, maxHp = 20;
+  int ferro = 16, diamante = 0, esmeralda = 0, blocos = 16;
+  int nivelEspada = 0; // 0=Madeira(4), 1=Pedra(6), 2=Ferro(8), 3=Diamante(11)
+  int nivelArmadura = 0; // 0=Couro, 1=Ferro(-2 dano), 2=Diamante(-4 dano)
+  bool suaCamaViva = true;
+  int camasInimigas = tem4Times ? 3 : 1;
+
+  // Bots Inimigos (ate 4 bots ativos)
+  int numBots = (modoBW == 3) ? 1 : (modoBW == 0 ? 3 : 4);
+  Bw3dBot bots[4];
+  float spawnBX[4] = {11.5f, 3.5f, 20.5f, 12.5f};
+  float spawnBY[4] = {3.5f, 11.5f, 11.5f, 4.5f};
+  for (int i = 0; i < numBots; i++) {
+    bots[i] = {spawnBX[i], spawnBY[i], (int8_t)(i + 1), 20, true, 0, 0};
+  }
+
+  unsigned long ultimoGen = millis(), ultimoAtk = 0, ultimoBloco = 0, ultimoDano = 0;
+  unsigned long bPressStart = 0, msgAte = 0;
+  const char* msgHud = "";
+  float zBuf[32];
+
+  while (true) {
+    processarControleP2();
+    atualizarMusicaFundo(true);
+    unsigned long agora = millis();
+
+    // Segurar B por 0.9s sai para o menu
+    if (botaoBPressionado() || p2BotaoB) {
+      if (bPressStart == 0) bPressStart = agora;
+      if (agora - bPressStart > 900) {
+        tocarSom(pinoBuzzer, 360, 50);
+        return;
+      }
+    } else {
+      bPressStart = 0;
+    }
+
+    // Geradores de recursos (Ferro na sua ilha, Esmeralda no centro)
+    if (agora - ultimoGen > 1500) {
+      ultimoGen = agora;
+      if (py >= 18.0f && px >= 9.0f && px <= 15.0f) ferro = min(99, ferro + 2);
+      if (px >= 9.0f && px <= 15.0f && py >= 9.0f && py <= 15.0f) {
+        esmeralda = min(20, esmeralda + 1);
+        diamante = min(20, diamante + 1);
+      }
+    }
+
+    // Joystick move a camera (Esq/Dir gira camera, Cima/Baixo anda pra frente/tras)
+    int dir = lerDirecaoJoystick();
+    if (dir == 3 || p2Esq) pang -= 0.11f;
+    if (dir == 1 || p2Dir) pang += 0.11f;
+
+    float nx = px, ny = py;
+    float vel = 0.14f;
+    if (dir == 0 || p2Cima)  { nx += cos(pang) * vel; ny += sin(pang) * vel; }
+    if (dir == 2 || p2Baixo) { nx -= cos(pang) * vel; ny -= sin(pang) * vel; }
+
+    int mx = (int)nx, my = (int)ny;
+    if (mx >= 0 && mx < 24 && my >= 0 && my < 24) {
+      uint8_t celX = mapa[(int)py][mx];
+      uint8_t celY = mapa[my][(int)px];
+      // Nao atravessa blocos altos (2), loja (3) ou camas (4,5); anda em chao (1), gerador (6), ponte colocada (7) ou void (0)
+      if (celX == 1 || celX == 6 || celX == 7 || celX == 0) px = nx;
+      if (celY == 1 || celY == 6 || celY == 7 || celY == 0) py = ny;
+    }
+
+    // Queda no Void (celula == 0)
+    if (px < 0 || px >= 24 || py < 0 || py >= 24 || mapa[(int)py][(int)px] == 0) {
+      tocarSom(pinoBuzzer, 160, 140);
+      if (suaCamaViva) {
+        px = 11.5f; py = 20.2f; pang = -1.57f; hp = maxHp;
+        msgHud = "CAIU NO VOID! RESPAWN"; msgAte = agora + 1300;
+      } else {
+        display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+        display.setCursor(16, 22); display.print(F("ELIMINADO NO VOID!"));
+        display.setCursor(20, 38); display.print(F("Sua cama caiu!"));
+        display.display(); delay(1800); return;
+      }
+    }
+
+    // Raycast central para saber o que o jogador esta mirando (Loja, Cama ou Bloco)
+    uint8_t alvoMira = 0;
+    int alvoX = -1, alvoY = -1;
+    float alvoDist = 99.0f;
+    for (float d = 0.4f; d < 4.2f; d += 0.2f) {
+      int tx = (int)(px + cos(pang) * d);
+      int ty = (int)(py + sin(pang) * d);
+      if (tx < 0 || tx >= 24 || ty < 0 || ty >= 24) break;
+      uint8_t c = mapa[ty][tx];
+      if (c >= 2 && c <= 5) {
+        alvoMira = c; alvoX = tx; alvoY = ty; alvoDist = d;
+        break;
+      }
+    }
+
+    // BOTAO A: se mirando na Loja (3) abre a Loja; senao coloca Bloco!
+    if ((botaoAPressionado() || p2BotaoA) && agora - ultimoBloco > 320) {
+      ultimoBloco = agora;
+      if (alvoMira == 3 && alvoDist < 3.6f) {
+        // Abrir Loja NPC!
+        while (botaoAPressionado() || p2BotaoA) { processarControleP2(); delay(10); }
+        int itemLoja = 0;
+        const char* itensLoja[5] = {
+          "16 Blocos (4 Fe)",
+          "Esp. Pedra (10 Fe)",
+          "Esp. Ferro (2 Di)",
+          "Armadura (2 Di)",
+          "Esp. Diam (2 Em)"
+        };
+        while (true) {
+          processarControleP2();
+          int dl = lerDirecaoJoystick();
+          if (dl == 0 || p2Cima) { itemLoja = (itemLoja + 4) % 5; tocarSom(pinoBuzzer, 620, 20); esperarVoltarAoCentro(); esperarFrameMillis(150); }
+          if (dl == 2 || p2Baixo) { itemLoja = (itemLoja + 1) % 5; tocarSom(pinoBuzzer, 560, 20); esperarVoltarAoCentro(); esperarFrameMillis(150); }
+          if (botaoBPressionado() || p2BotaoB) {
+            while (botaoBPressionado() || p2BotaoB) { processarControleP2(); delay(10); }
+            break;
+          }
+          if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
+            while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) { processarControleP2(); delay(10); }
+            bool comprou = false;
+            if (itemLoja == 0 && ferro >= 4) { ferro -= 4; blocos = min(64, blocos + 16); comprou = true; }
+            else if (itemLoja == 1 && ferro >= 10 && nivelEspada < 1) { ferro -= 10; nivelEspada = 1; comprou = true; }
+            else if (itemLoja == 2 && diamante >= 2 && nivelEspada < 2) { diamante -= 2; nivelEspada = 2; comprou = true; }
+            else if (itemLoja == 3 && diamante >= 2 && nivelArmadura < 2) { diamante -= 2; nivelArmadura++; comprou = true; }
+            else if (itemLoja == 4 && esmeralda >= 2 && nivelEspada < 3) { esmeralda -= 2; nivelEspada = 3; comprou = true; }
+            tocarSom(pinoBuzzer, comprou ? 1046 : 220, 50);
+          }
+          display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+          display.setCursor(0, 0);
+          display.print(F("SHEREX Fe:")); display.print(ferro);
+          display.print(F(" Di:")); display.print(diamante);
+          display.print(F(" Em:")); display.print(esmeralda);
+          display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+          for (int i = 0; i < 5; i++) {
+            display.setCursor(0, 12 + i * 9);
+            display.print(itemLoja == i ? F(">") : F(" "));
+            display.print(itensLoja[i]);
+          }
+          display.setCursor(0, 56); display.print(F("[A] Comprar  [B] Sair"));
+          display.display();
+          esperarFrameMillis(25);
+        }
+      } else if (blocos > 0) {
+        // Colocar bloco de ponte/parede na frente do jogador
+        int bx = (int)(px + cos(pang) * 1.35f);
+        int by = (int)(py + sin(pang) * 1.35f);
+        if (bx >= 1 && bx < 23 && by >= 1 && by < 23) {
+          if (mapa[by][bx] == 0) {
+            mapa[by][bx] = 7; // cria bloco de ponte colocado sobre o void!
+            blocos--;
+            tocarSom(pinoBuzzer, 520, 25);
+            msgHud = "BLOCO PONTE COLOCADO!"; msgAte = agora + 700;
+          } else if ((mapa[by][bx] == 1 || mapa[by][bx] == 7) && !(bx == (int)px && by == (int)py)) {
+            mapa[by][bx] = 2; // coloca muro/protecao!
+            blocos--;
+            tocarSom(pinoBuzzer, 460, 25);
+            msgHud = "BLOCO COLOCADO!"; msgAte = agora + 700;
+          }
+        }
+      } else {
+        tocarSom(pinoBuzzer, 200, 30);
+        msgHud = "SEM BLOCOS! VA A LOJA"; msgAte = agora + 900;
+      }
+    }
+
+    // BOTAO 8: Bater (atacar bots inimigos ou quebrar cama/bloco inimigo!)
+    if ((botao8Pressionado() || p2Botao8) && agora - ultimoAtk > 350) {
+      ultimoAtk = agora;
+      tocarSom(pinoBuzzer, 340, 30);
+      int dano = (nivelEspada == 0) ? 4 : (nivelEspada == 1 ? 6 : (nivelEspada == 2 ? 8 : 11));
+      bool acertouBot = false;
+
+      for (int i = 0; i < numBots; i++) {
+        if (!bots[i].vivo) continue;
+        float dx = bots[i].x - px, dy = bots[i].y - py;
+        float dist = hypot(dx, dy);
+        float angB = atan2(dy, dx) - pang;
+        while (angB > 3.14159f) angB -= 6.28318f;
+        while (angB < -3.14159f) angB += 6.28318f;
+        if (dist < 2.6f && fabs(angB) < 0.52f) {
+          bots[i].hp -= dano;
+          bots[i].x += (dx / max(0.2f, dist)) * 0.55f;
+          bots[i].y += (dy / max(0.2f, dist)) * 0.55f;
+          tocarSom(pinoBuzzer, 680, 40);
+          acertouBot = true;
+          if (bots[i].hp <= 0) {
+            bots[i].vivo = false;
+            bots[i].respawnAte = agora + 6000;
+            ferro = min(99, ferro + 6);
+            msgHud = "BOT ELIMINADO! +6Fe"; msgAte = agora + 1100;
+          }
+          break;
+        }
+      }
+
+      if (!acertouBot && alvoDist < 2.5f) {
+        if (alvoMira == 5 && alvoX >= 0) {
+          mapa[alvoY][alvoX] = 1;
+          camasInimigas--;
+          tocarSom(pinoBuzzer, 1046, 90);
+          tocarSom(pinoBuzzer, 1318, 90);
+          msgHud = "CAMA INIMIGA QUEBRADA!"; msgAte = agora + 1500;
+          if (camasInimigas <= 0) {
+            darCoins(12, "VITORIA BEDWARS 3D!");
+            display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+            display.setCursor(16, 20); display.print(F("VITORIA BEDWARS 3D!"));
+            display.setCursor(14, 38); display.print(F("Todas camas caidas!"));
+            display.display(); delay(2000); return;
+          }
+        } else if (alvoMira == 2 && alvoX >= 0) {
+          mapa[alvoY][alvoX] = 1;
+          blocos = min(64, blocos + 1);
+          tocarSom(pinoBuzzer, 400, 30);
+        }
+      }
+    }
+
+    // Atualizar IA dos Bots
+    for (int i = 0; i < numBots; i++) {
+      if (!bots[i].vivo) {
+        if (camasInimigas > 0 && agora > bots[i].respawnAte) {
+          bots[i].x = spawnBX[i]; bots[i].y = spawnBY[i];
+          bots[i].hp = 20; bots[i].vivo = true;
+        }
+        continue;
+      }
+      float dx = px - bots[i].x, dy = py - bots[i].y;
+      float dist = hypot(dx, dy);
+      if (dist < 10.0f && dist > 0.75f) {
+        float bx = bots[i].x + (dx / dist) * 0.048f;
+        float by = bots[i].y + (dy / dist) * 0.048f;
+        if (bx >= 1 && bx < 23 && by >= 1 && by < 23) {
+          uint8_t bcx = mapa[(int)bots[i].y][(int)bx];
+          uint8_t bcy = mapa[(int)by][(int)bots[i].x];
+          if (bcx == 1 || bcx == 6 || bcx == 7) bots[i].x = bx;
+          if (bcy == 1 || bcy == 6 || bcy == 7) bots[i].y = by;
+        }
+      }
+      if (dist < 1.15f && agora - bots[i].ultimoAtk > 950) {
+        bots[i].ultimoAtk = agora;
+        int danoRec = max(1, 5 - nivelArmadura * 2);
+        hp -= danoRec;
+        tocarSom(pinoBuzzer, 150, 70);
+        if (hp <= 0) {
+          if (suaCamaViva) {
+            px = 11.5f; py = 20.2f; pang = -1.57f; hp = maxHp;
+            msgHud = "MORREU! RESPAWN NA CAMA"; msgAte = agora + 1300;
+          } else {
+            display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+            display.setCursor(22, 26); display.print(F("FIM DE JOGO!"));
+            display.display(); delay(1600); return;
+          }
+        }
+      }
+    }
+
+    // ===== RENDERIZACAO 3D RAYCASTER + CHAO/BORDAS + BLOCOS TEXTURIZADOS =====
+    display.clearDisplay();
+    // Horizonte pontilhado discreto
+    for (int hx = 0; hx < 128; hx += 4) display.drawPixel(hx, 33, SSD1306_WHITE);
+
+    for (int col = 0; col < 32; col++) {
+      float rayAng = (pang - 0.54f) + ((float)col / 31.0f) * 1.08f;
+      float rx = cos(rayAng), ry = sin(rayAng);
+      float cosCorr = cos(rayAng - pang);
+      if (cosCorr < 0.2f) cosCorr = 0.2f;
+      int x0 = col * 4;
+
+      // 1) Raycast de objetos altos (blocos colocados, loja, camas)
+      float dist = 0.15f;
+      uint8_t hit = 0;
+      float hitFx = 0.0f, hitFy = 0.0f;
+      while (dist < 12.0f) {
+        float wx = px + rx * dist;
+        float wy = py + ry * dist;
+        int tx = (int)wx;
+        int ty = (int)wy;
+        if (tx < 0 || tx >= 24 || ty < 0 || ty >= 24) break;
+        uint8_t c = mapa[ty][tx];
+        if (c == 2 || c == 4 || c == 5) {
+          hit = c;
+          hitFx = wx - floor(wx);
+          hitFy = wy - floor(wy);
+          break;
+        }
+        dist += 0.15f;
+      }
+      float perpDist = dist * cosCorr;
+      if (perpDist < 0.25f) perpDist = 0.25f;
+      zBuf[col] = perpDist;
+
+      // 2) Floor-casting (y = 35..53, passo 2px): mostra chao da ilha, BORDA luminosa do void e ponte colocada!
+      for (int y = 35; y <= 53; y += 2) {
+        float rowDist = (19.0f / (float)(y - 33)) / cosCorr;
+        if (rowDist > 10.5f || (hit != 0 && rowDist >= dist)) continue;
+        float wx = px + rx * rowDist;
+        float wy = py + ry * rowDist;
+        int fx = (int)wx, fy = (int)wy;
+        if (fx < 0 || fx >= 24 || fy < 0 || fy >= 24) continue;
+        uint8_t fc = mapa[fy][fx];
+        if (fc == 0) continue; // Void = preto total!
+
+        // Checa se esta na borda de uma ilha (vizinho eh void)
+        bool ehBorda = false;
+        if (fx == 0 || fx == 23 || fy == 0 || fy == 23 ||
+            mapa[fy][fx - 1] == 0 || mapa[fy][fx + 1] == 0 ||
+            mapa[fy - 1][fx] == 0 || mapa[fy + 1][fx] == 0) {
+          float fracX = wx - floor(wx);
+          float fracY = wy - floor(wy);
+          if ((fx > 0 && mapa[fy][fx - 1] == 0 && fracX < 0.22f) ||
+              (fx < 23 && mapa[fy][fx + 1] == 0 && fracX > 0.78f) ||
+              (fy > 0 && mapa[fy - 1][fx] == 0 && fracY < 0.22f) ||
+              (fy < 23 && mapa[fy + 1][fx] == 0 && fracY > 0.78f)) {
+            ehBorda = true;
+          }
+        }
+
+        if (ehBorda) {
+          // Borda da ilha / ponte: linha branca forte bem visivel!
+          display.drawFastHLine(x0, y, 4, SSD1306_WHITE);
+          display.drawFastHLine(x0, y + 1, 4, SSD1306_WHITE);
+        } else if (fc == 7) {
+          // Bloco de ponte colocado pelo jogador: padrao xadrez/tijolo brilhante
+          if (((fx + fy + (y / 2)) & 1) == 0) display.drawFastHLine(x0, y, 3, SSD1306_WHITE);
+          else display.drawPixel(x0 + 1, y, SSD1306_WHITE);
+        } else if (fc == 6) {
+          // Gerador central
+          display.drawFastHLine(x0, y, 3, SSD1306_WHITE);
+        } else {
+          // Chao normal da ilha: pontilhado leve (contrasta com o void preto e com a borda branca)
+          if (((col + (y / 2)) & 1) == 0) display.drawPixel(x0 + 1, y, SSD1306_WHITE);
+        }
+      }
+
+      // 3) Desenhar parede / bloco colocado / loja / cama
+      if (hit != 0) {
+        int h = (int)(40.0f / perpDist);
+        if (hit == 4 || hit == 5) h = h / 2;
+        if (h > 44) h = 44;
+        int y0 = (hit == 4 || hit == 5) ? 35 : (33 - h / 2);
+        if (y0 < 10) y0 = 10;
+
+        if (hit == 4 || hit == 5) {
+          // Cama (bloco baixo preenchido com contorno)
+          int bh = min(16, max(4, h));
+          display.fillRect(x0, y0, 4, bh, SSD1306_WHITE);
+          display.drawFastHLine(x0, y0 + 1, 4, SSD1306_BLACK);
+        } else if (hit == 2) {
+          // BLOCO COLOCADO: textura de tijolo/cubo bem clara e solida!
+          display.fillRect(x0, y0, 4, h, SSD1306_BLACK); // limpa fundo
+          display.drawFastHLine(x0, y0, 4, SSD1306_WHITE);             // topo solido
+          display.drawFastHLine(x0, y0 + h - 1, 4, SSD1306_WHITE);     // base solida
+          bool aresta = (hitFx < 0.14f || hitFx > 0.86f || hitFy < 0.14f || hitFy > 0.86f);
+          if (aresta) {
+            // Aresta vertical do cubo bem marcada
+            display.drawFastVLine(x0, y0, h, SSD1306_WHITE);
+            display.drawFastVLine(x0 + 1, y0, h, SSD1306_WHITE);
+          } else {
+            // Padrao de tijolos/grade dentro do bloco colocado
+            for (int by = y0 + 2; by < y0 + h - 1; by += 4) {
+              display.drawFastHLine(x0, by, 4, SSD1306_WHITE);
+              if ((((by - y0) / 4) & 1) == 0) display.drawPixel(x0 + 1, by + 2, SSD1306_WHITE);
+              else display.drawPixel(x0 + 3, by + 2, SSD1306_WHITE);
+            }
+          }
+        }
+      }
+    }
+
+    // Renderizar Lojas NPC como Pixel Art 8x8 do Shrek ("Sherex")
+    static const uint8_t spriteSherex[8] = {
+      0b10000001, // orelhas de ogro
+      0b01111110, // testa
+      0b01011010, // olhos
+      0b01111110, // nariz
+      0b01000010, // sorriso
+      0b00111100, // queixo
+      0b01100110, // colete
+      0b01111110  // corpo
+    };
+    const float lojaX[4] = {13.5f, 13.5f, 4.5f, 19.5f};
+    const float lojaY[4] = {19.5f, 4.5f, 10.5f, 10.5f};
+    int numLojas = tem4Times ? 4 : 2;
+    for (int l = 0; l < numLojas; l++) {
+      float dx = lojaX[l] - px, dy = lojaY[l] - py;
+      float d = hypot(dx, dy);
+      if (d > 11.5f || d < 0.35f) continue;
+      float angL = atan2(dy, dx) - pang;
+      while (angL > 3.14159f) angL -= 6.28318f;
+      while (angL < -3.14159f) angL += 6.28318f;
+      if (fabs(angL) > 0.58f) continue;
+      int col = (int)(((angL + 0.54f) / 1.08f) * 31.0f);
+      if (col < 0 || col >= 32 || d >= zBuf[col]) continue;
+      int tam = (int)(36.0f / d);
+      if (tam > 40) tam = 40;
+      if (tam < 8) tam = 8;
+      int sx = col * 4 - tam / 2;
+      int sy = 33 - tam / 2;
+      int pSize = max(1, tam / 8);
+      for (int pyS = 0; pyS < 8; pyS++) {
+        uint8_t row = spriteSherex[pyS];
+        for (int pxS = 0; pxS < 8; pxS++) {
+          if (row & (0x80 >> pxS)) {
+            display.fillRect(sx + pxS * pSize, sy + pyS * pSize, pSize, pSize, SSD1306_WHITE);
+          }
+        }
+      }
+    }
+
+    // Renderizar Bots Inimigos 3D
+    for (int i = 0; i < numBots; i++) {
+      if (!bots[i].vivo) continue;
+      float dx = bots[i].x - px, dy = bots[i].y - py;
+      float d = hypot(dx, dy);
+      if (d > 11.0f || d < 0.35f) continue;
+      float angB = atan2(dy, dx) - pang;
+      while (angB > 3.14159f) angB -= 6.28318f;
+      while (angB < -3.14159f) angB += 6.28318f;
+      if (fabs(angB) > 0.56f) continue;
+      int col = (int)(((angB + 0.54f) / 1.08f) * 31.0f);
+      if (col < 0 || col >= 32 || d >= zBuf[col]) continue;
+      int sh = (int)(36.0f / d);
+      if (sh > 40) sh = 40;
+      int sw = max(4, sh / 3);
+      int sx = col * 4 - sw / 2;
+      int sy = 34 - sh / 2;
+      display.fillRect(sx, sy, sw, sh, SSD1306_WHITE);
+      if (sw >= 4) {
+        display.drawPixel(sx + 1, sy + 2, SSD1306_BLACK);
+        display.drawPixel(sx + sw - 2, sy + 2, SSD1306_BLACK);
+      }
+    }
+
+    // Mini-mapa 17x17 no canto superior direito (mostra ilhas, pontes e void ao redor!)
+    const int mmX = 110, mmY = 10;
+    display.fillRect(mmX - 1, mmY - 1, 18, 18, SSD1306_BLACK);
+    display.drawRect(mmX - 1, mmY - 1, 18, 18, SSD1306_WHITE);
+    for (int dy = -4; dy <= 4; dy++) {
+      for (int dx = -4; dx <= 4; dx++) {
+        int gx = (int)px + dx, gy = (int)py + dy;
+        if (gx >= 0 && gx < 24 && gy >= 0 && gy < 24 && mapa[gy][gx] != 0) {
+          int pxM = mmX + (dx + 4) * 2;
+          int pyM = mmY + (dy + 4) * 2;
+          if (mapa[gy][gx] == 2 || mapa[gy][gx] == 7) {
+            display.fillRect(pxM, pyM, 2, 2, SSD1306_WHITE); // bloco colocado
+          } else {
+            display.drawPixel(pxM, pyM, SSD1306_WHITE);      // ilha normal
+          }
+        }
+      }
+    }
+    // Jogador piscando no centro do mini-mapa
+    if ((agora / 200) & 1) display.fillRect(mmX + 8, mmY + 8, 2, 2, SSD1306_WHITE);
+
+    // Checar se ha VOID bem na frente do jogador (aviso de borda!)
+    int frX = (int)(px + cos(pang) * 0.95f);
+    int frY = (int)(py + sin(pang) * 0.95f);
+    bool pertoDoVoid = (frX < 0 || frX >= 24 || frY < 0 || frY >= 24 || mapa[frY][frX] == 0);
+
+    // Mira central + Espada na mao direita
+    display.drawFastHLine(62, 33, 5, SSD1306_WHITE);
+    display.drawFastVLine(64, 31, 5, SSD1306_WHITE);
+    display.drawLine(104, 54, 118, 40, SSD1306_WHITE);
+
+    // HUD superior
+    display.fillRect(0, 0, 128, 9, SSD1306_BLACK);
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0);
+    display.print(F("HP")); display.print(hp);
+    display.print(F(" Fe")); display.print(ferro);
+    display.print(F(" Bl")); display.print(blocos);
+    display.print(F(" C:")); display.print(camasInimigas);
+
+    // HUD inferior (aviso de Loja, Cama ou Borda do Void)
+    display.fillRect(0, 55, 128, 9, SSD1306_BLACK);
+    display.setCursor(0, 56);
+    if (alvoMira == 3 && alvoDist < 3.6f) {
+      display.print(F("[A] LOJA SHEREX!"));
+    } else if (alvoMira == 5 && alvoDist < 2.5f) {
+      display.print(F("[8] QUEBRAR CAMA!"));
+    } else if (pertoDoVoid) {
+      display.print(F("! BORDA VOID [A]PONTE"));
+    } else if (agora < msgAte) {
+      display.print(msgHud);
+    } else {
+      display.print(F("A:Bloco 8:Bater B:Sair"));
+    }
+
+    display.display();
+    esperarFrameMillis(28);
+  }
+}
+
+// --- NOVOS JOGOS DE ACAO ---
+
+void jogarAsteroides() {
+  float px = 64, py = 36;
+  int faceX = 0, faceY = -1;
+  int pontos = 0, vidas = 3;
+  float bx = -1, by = -1, bvx = 0, bvy = 0;
+
+  struct Ast { float x, y, vx, vy; int r; };
+  Ast ast[5];
+  for (int i = 0; i < 5; i++) {
+    ast[i].x = random(0, 2) ? random(4, 24) : random(104, 124);
+    ast[i].y = random(14, 60);
+    ast[i].vx = (random(0, 2) ? 1 : -1) * (random(6, 15) / 10.0f);
+    ast[i].vy = (random(0, 2) ? 1 : -1) * (random(6, 15) / 10.0f);
+    ast[i].r = random(4, 8);
+  }
+
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+
+    int dir = lerDirecaoJoystick();
+    if (dir == 0 && py > 14) { py -= 2.5f; faceX = 0; faceY = -1; }
+    if (dir == 2 && py < 60) { py += 2.5f; faceX = 0; faceY = 1; }
+    if (dir == 3 && px > 4) { px -= 2.5f; faceX = -1; faceY = 0; }
+    if (dir == 1 && px < 124) { px += 2.5f; faceX = 1; faceY = 0; }
+
+    if ((botaoAPressionado() || botao8Pressionado() || p2BotaoA) && bx < 0) {
+      bx = px; by = py;
+      bvx = faceX * 5.0f; bvy = faceY * 5.0f;
+      tocarSom(pinoBuzzer, 1100, 25);
+    }
+
+    if (bx >= 0) {
+      bx += bvx; by += bvy;
+      if (bx < 0 || bx > 128 || by < 10 || by > 64) bx = -1;
+    }
+
+    for (int i = 0; i < 5; i++) {
+      ast[i].x += ast[i].vx; ast[i].y += ast[i].vy;
+      if (ast[i].x < 0) ast[i].x = 127;
+      if (ast[i].x > 127) ast[i].x = 0;
+      if (ast[i].y < 12) ast[i].y = 63;
+      if (ast[i].y > 63) ast[i].y = 12;
+
+      if (bx >= 0 && hypot(bx - ast[i].x, by - ast[i].y) < ast[i].r + 2) {
+        bx = -1;
+        pontos += 5;
+        tocarSom(pinoBuzzer, 1350, 40);
+        ast[i].x = random(0, 2) ? 2 : 125;
+        ast[i].y = random(14, 60);
+        ast[i].r = random(4, 8);
+      }
+      if (hypot(px - ast[i].x, py - ast[i].y) < ast[i].r + 3) {
+        vidas--;
+        tocarSom(pinoBuzzer, 160, 250);
+        px = 64; py = 36;
+        ast[i].x = 4; ast[i].y = 14;
+        if (vidas <= 0) { darCoins(max(1, pontos / 3), "NAVE DESTRUIDA!"); return; }
+      }
+    }
+
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("AST Pts:")); display.print(pontos);
+    display.setCursor(96, 0); display.print(F("V:")); display.print(vidas);
+    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+
+    for (int i = 0; i < 5; i++) display.drawCircle((int)ast[i].x, (int)ast[i].y, ast[i].r, SSD1306_WHITE);
+    if (bx >= 0) display.fillCircle((int)bx, (int)by, 1, SSD1306_WHITE);
+    display.fillCircle((int)px, (int)py, 2, SSD1306_WHITE);
+    display.drawLine((int)px, (int)py, (int)px + faceX * 5, (int)py + faceY * 5, SSD1306_WHITE);
+    display.display();
+    esperarFrameMillis(25);
+  }
+}
+
+void jogarFrogger() {
+  int fx = 64, fy = 56, pontos = 0, vidas = 3;
+  float carroX[3] = {10, 70, 30};
+  float carroV[3] = {2.2f, -2.8f, 3.2f};
+  int carroY[3] = {46, 38, 30};
+  float troncoX[2] = {20, 80};
+  float troncoV[2] = {1.8f, -2.0f};
+  int troncoY[2] = {22, 14};
+
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+
+    int dir = lerDirecaoJoystick();
+    if (dir == 0 && fy > 10) { fy -= 8; tocarSom(pinoBuzzer, 680, 18); esperarVoltarAoCentro(); }
+    if (dir == 2 && fy < 56) { fy += 8; tocarSom(pinoBuzzer, 520, 18); esperarVoltarAoCentro(); }
+    if (dir == 3 && fx > 6) { fx -= 8; tocarSom(pinoBuzzer, 600, 15); esperarVoltarAoCentro(); }
+    if (dir == 1 && fx < 120) { fx += 8; tocarSom(pinoBuzzer, 600, 15); esperarVoltarAoCentro(); }
+
+    for (int i = 0; i < 3; i++) {
+      carroX[i] += carroV[i];
+      if (carroX[i] > 134) carroX[i] = -14;
+      if (carroX[i] < -14) carroX[i] = 134;
+      if (abs(fy - carroY[i]) < 4 && abs(fx - (int)carroX[i]) < 10) {
+        vidas--; tocarSom(pinoBuzzer, 160, 260); fx = 64; fy = 56;
+        if (vidas <= 0) { darCoins(max(1, pontos * 3), "ATROPELADO!"); return; }
+      }
+    }
+
+    bool noRio = (fy == 22 || fy == 14);
+    bool emTronco = false;
+    for (int i = 0; i < 2; i++) {
+      troncoX[i] += troncoV[i];
+      if (troncoX[i] > 140) troncoX[i] = -24;
+      if (troncoX[i] < -24) troncoX[i] = 140;
+      if (fy == troncoY[i] && fx >= (int)troncoX[i] - 2 && fx <= (int)troncoX[i] + 24) {
+        emTronco = true;
+        fx = constrain(fx + (int)troncoV[i], 4, 122);
+      }
+    }
+    if (noRio && !emTronco) {
+      vidas--; tocarSom(pinoBuzzer, 180, 260); fx = 64; fy = 56;
+      if (vidas <= 0) { darCoins(max(1, pontos * 3), "CAIU NO RIO!"); return; }
+    }
+
+    if (fy <= 10) {
+      pontos++;
+      tocarSom(pinoBuzzer, 1200, 90);
+      fx = 64; fy = 56;
+    }
+
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("FROGGER Pts:")); display.print(pontos);
+    display.setCursor(98, 0); display.print(F("V:")); display.print(vidas);
+    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    display.drawFastHLine(0, 27, 128, SSD1306_WHITE);
+    display.drawFastHLine(0, 53, 128, SSD1306_WHITE);
+
+    for (int i = 0; i < 3; i++) display.fillRect((int)carroX[i] - 6, carroY[i] - 2, 12, 5, SSD1306_WHITE);
+    for (int i = 0; i < 2; i++) display.drawRect((int)troncoX[i], troncoY[i] - 2, 24, 5, SSD1306_WHITE);
+    desenharPlayerEmJogo(fx - 2, fy - 2);
+    display.display();
+    esperarFrameMillis(28);
+  }
+}
+
+void jogarBattleRoyale() {
+  float px = 64, py = 36;
+  int hp = 100, kills = 0;
+  int faceX = 1, faceY = 0;
+  float stormR = 72.0f;
+  unsigned long lastStorm = millis(), lastShot = 0;
+
+  struct BotBR { float x, y; int hp; bool vivo; };
+  BotBR bots[7];
+  for (int i = 0; i < 7; i++) {
+    bots[i].x = random(10, 118);
+    bots[i].y = random(14, 60);
+    bots[i].hp = 45;
+    bots[i].vivo = true;
+  }
+
+  float bx = -1, by = -1, bvx = 0, bvy = 0;
+  int medX = random(24, 104), medY = random(20, 54);
+  bool temMed = true;
+
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    unsigned long agora = millis();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+
+    int dir = lerDirecaoJoystick();
+    if (dir == 0 && py > 12) { py -= 2.0f; faceX = 0; faceY = -1; }
+    if (dir == 2 && py < 61) { py += 2.0f; faceX = 0; faceY = 1; }
+    if (dir == 3 && px > 3) { px -= 2.0f; faceX = -1; faceY = 0; }
+    if (dir == 1 && px < 124) { px += 2.0f; faceX = 1; faceY = 0; }
+
+    if ((botaoAPressionado() || botao8Pressionado() || p2BotaoA) && bx < 0 && agora - lastShot > 220) {
+      lastShot = agora;
+      bx = px; by = py; bvx = faceX * 4.5f; bvy = faceY * 4.5f;
+      tocarSom(pinoBuzzer, 1050, 20);
+    }
+
+    if (bx >= 0) {
+      bx += bvx; by += bvy;
+      if (bx < 0 || bx > 128 || by < 10 || by > 64) bx = -1;
+    }
+
+    if (temMed && hypot(px - medX, py - medY) < 6) {
+      hp = min(100, hp + 35);
+      temMed = false;
+      tocarSom(pinoBuzzer, 1300, 60);
+    }
+
+    if (agora - lastStorm > 350) {
+      lastStorm = agora;
+      if (stormR > 12.0f) stormR -= 0.7f;
+      if (hypot(px - 64.0f, py - 36.0f) > stormR) {
+        hp -= 4;
+        tocarSom(pinoBuzzer, 220, 20);
+      }
+      for (int i = 0; i < 7; i++) {
+        if (!bots[i].vivo) continue;
+        if (hypot(bots[i].x - 64.0f, bots[i].y - 36.0f) > stormR) bots[i].hp -= 4;
+        if (bots[i].hp <= 0) bots[i].vivo = false;
+      }
+    }
+
+    int vivos = 1;
+    for (int i = 0; i < 7; i++) {
+      if (!bots[i].vivo) continue;
+      vivos++;
+      float alvoX = (hypot(bots[i].x - 64.0f, bots[i].y - 36.0f) > stormR - 4) ? 64.0f : px;
+      float alvoY = (hypot(bots[i].x - 64.0f, bots[i].y - 36.0f) > stormR - 4) ? 36.0f : py;
+      float ang = atan2(alvoY - bots[i].y, alvoX - bots[i].x);
+      bots[i].x += cos(ang) * 0.75f;
+      bots[i].y += sin(ang) * 0.75f;
+
+      if (bx >= 0 && hypot(bx - bots[i].x, by - bots[i].y) < 5) {
+        bx = -1;
+        bots[i].hp -= 25;
+        tocarSom(pinoBuzzer, 1400, 30);
+        if (bots[i].hp <= 0) { bots[i].vivo = false; kills++; }
+      }
+      if (hypot(px - bots[i].x, py - bots[i].y) < 5) {
+        hp -= 2;
+      }
+    }
+
+    if (hp <= 0) { tocarSom(pinoBuzzer, 150, 350); darCoins(max(2, kills * 4), "ELIMINADO!"); return; }
+    if (vivos == 1) { tocarSom(pinoBuzzer, 1200, 200); darCoins(35 + kills * 3, "VITORIA ROYALE!"); return; }
+
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("HP:")); display.print(hp);
+    display.setCursor(46, 0); display.print(F("K:")); display.print(kills);
+    display.setCursor(82, 0); display.print(F("Vivos:")); display.print(vivos);
+    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+
+    display.drawCircle(64, 36, (int)stormR, SSD1306_WHITE);
+    if (temMed) { display.drawFastHLine(medX - 2, medY, 5, SSD1306_WHITE); display.drawFastVLine(medX, medY - 2, 5, SSD1306_WHITE); }
+    for (int i = 0; i < 7; i++) if (bots[i].vivo) display.fillRect((int)bots[i].x - 2, (int)bots[i].y - 2, 4, 4, SSD1306_WHITE);
+    if (bx >= 0) display.fillCircle((int)bx, (int)by, 1, SSD1306_WHITE);
+    display.drawCircle((int)px, (int)py, 2, SSD1306_WHITE);
+    display.display();
+    esperarFrameMillis(26);
+  }
+}
+
+void jogarSubmarino() {
+  int sy = 36, pontos = 0, vidas = 3;
+  int tx = -1, ty = -1;
+  int minaX[3] = {128, 170, 210}, minaY[3] = {20, 40, 52};
+  int tesX = 140, tesY = random(16, 56);
+
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+
+    int dir = lerDirecaoJoystick();
+    if (dir == 0 && sy > 14) sy -= 3;
+    if (dir == 2 && sy < 58) sy += 3;
+    if ((botaoAPressionado() || botao8Pressionado() || p2BotaoA) && tx < 0) {
+      tx = 24; ty = sy;
+      tocarSom(pinoBuzzer, 900, 25);
+    }
+
+    if (tx >= 0) { tx += 6; if (tx > 128) tx = -1; }
+
+    tesX -= 2;
+    if (tesX < -6) { tesX = random(130, 170); tesY = random(16, 56); }
+    if (abs(tesX - 18) < 8 && abs(tesY - sy) < 7) {
+      pontos += 10;
+      tocarSom(pinoBuzzer, 1320, 50);
+      tesX = random(130, 170); tesY = random(16, 56);
+    }
+
+    for (int i = 0; i < 3; i++) {
+      minaX[i] -= 3;
+      if (minaX[i] < -6) { minaX[i] = random(130, 170); minaY[i] = random(16, 58); }
+      if (tx >= 0 && abs(tx - minaX[i]) < 7 && abs(ty - minaY[i]) < 6) {
+        tx = -1; pontos += 5;
+        tocarSom(pinoBuzzer, 1150, 35);
+        minaX[i] = random(130, 170); minaY[i] = random(16, 58);
+      }
+      if (abs(minaX[i] - 18) < 8 && abs(minaY[i] - sy) < 6) {
+        vidas--; tocarSom(pinoBuzzer, 150, 280);
+        minaX[i] = random(130, 170); minaY[i] = random(16, 58);
+        if (vidas <= 0) { darCoins(max(1, pontos / 3), "AFUNDOU!"); return; }
+      }
+    }
+
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("SUB Pts:")); display.print(pontos);
+    display.setCursor(98, 0); display.print(F("V:")); display.print(vidas);
+    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+
+    display.fillRoundRect(12, sy - 3, 12, 6, 2, SSD1306_WHITE);
+    display.drawFastVLine(18, sy - 6, 3, SSD1306_WHITE);
+    if (tx >= 0) display.drawFastHLine(tx, ty, 5, SSD1306_WHITE);
+    display.drawRect(tesX - 3, tesY - 2, 6, 5, SSD1306_WHITE);
+    for (int i = 0; i < 3; i++) display.fillCircle(minaX[i], minaY[i], 3, SSD1306_WHITE);
+    display.display();
+    esperarFrameMillis(25);
+  }
+}
+
+// --- NOVOS JOGOS DE LOGICA ---
+
+void jogarLabirinto() {
+  const uint8_t mapas[10][7][12] = {
+    { // Fase 1
+      {1,1,1,1,1,1,1,1,1,1,1,1},{1,0,0,0,1,0,0,0,0,0,2,1},{1,0,1,0,1,0,1,1,1,0,1,1},
+      {1,0,1,0,0,0,0,0,1,0,0,1},{1,0,1,1,1,1,1,0,1,1,0,1},{1,0,0,0,0,0,1,0,0,0,3,1},{1,1,1,1,1,1,1,1,1,1,1,1}
+    },
+    { // Fase 2
+      {1,1,1,1,1,1,1,1,1,1,1,1},{1,0,1,0,0,0,1,0,0,0,0,1},{1,0,1,0,1,0,1,0,1,1,0,1},
+      {1,0,0,0,1,0,0,0,1,2,0,1},{1,1,1,0,1,1,1,0,1,1,0,1},{1,3,0,0,0,0,0,0,0,0,0,1},{1,1,1,1,1,1,1,1,1,1,1,1}
+    },
+    { // Fase 3
+      {1,1,1,1,1,1,1,1,1,1,1,1},{1,0,0,0,0,1,0,0,0,0,3,1},{1,1,1,1,0,1,0,1,1,1,1,1},
+      {1,2,0,0,0,0,0,0,0,0,0,1},{1,0,1,1,1,1,1,1,1,1,0,1},{1,0,0,0,0,0,0,0,0,0,0,1},{1,1,1,1,1,1,1,1,1,1,1,1}
+    },
+    { // Fase 4
+      {1,1,1,1,1,1,1,1,1,1,1,1},{1,0,0,1,2,0,0,0,1,0,0,1},{1,1,0,1,1,1,1,0,1,0,1,1},
+      {1,0,0,0,0,0,1,0,0,0,0,1},{1,0,1,1,1,0,1,1,1,1,0,1},{1,0,0,0,1,0,0,0,0,1,3,1},{1,1,1,1,1,1,1,1,1,1,1,1}
+    },
+    { // Fase 5
+      {1,1,1,1,1,1,1,1,1,1,1,1},{1,0,0,0,1,0,0,0,1,0,2,1},{1,0,1,0,0,0,1,0,0,0,1,1},
+      {1,0,1,1,1,0,1,1,1,0,0,1},{1,0,0,0,1,0,0,0,1,1,0,1},{1,1,1,0,0,0,1,0,0,0,3,1},{1,1,1,1,1,1,1,1,1,1,1,1}
+    },
+    { // Fase 6
+      {1,1,1,1,1,1,1,1,1,1,1,1},{1,0,1,0,0,0,0,1,0,0,3,1},{1,0,1,0,1,1,0,1,0,1,1,1},
+      {1,0,0,0,1,2,0,0,0,0,0,1},{1,1,1,0,1,1,1,1,1,1,0,1},{1,0,0,0,0,0,0,0,0,0,0,1},{1,1,1,1,1,1,1,1,1,1,1,1}
+    },
+    { // Fase 7
+      {1,1,1,1,1,1,1,1,1,1,1,1},{1,0,0,0,0,0,1,0,0,0,2,1},{1,0,1,1,1,0,1,0,1,1,0,1},
+      {1,0,1,3,1,0,0,0,1,0,0,1},{1,0,1,0,1,1,1,0,1,0,1,1},{1,0,0,0,0,0,0,0,0,0,0,1},{1,1,1,1,1,1,1,1,1,1,1,1}
+    },
+    { // Fase 8
+      {1,1,1,1,1,1,1,1,1,1,1,1},{1,0,1,0,0,0,0,0,0,0,0,1},{1,0,1,0,1,1,1,1,1,1,0,1},
+      {1,0,0,0,1,2,0,0,0,1,0,1},{1,1,1,0,1,1,1,1,0,1,0,1},{1,3,0,0,0,0,0,0,0,0,0,1},{1,1,1,1,1,1,1,1,1,1,1,1}
+    },
+    { // Fase 9
+      {1,1,1,1,1,1,1,1,1,1,1,1},{1,0,0,1,0,0,0,1,0,0,2,1},{1,1,0,1,0,1,0,1,0,1,0,1},
+      {1,0,0,0,0,1,0,0,0,1,0,1},{1,0,1,1,1,1,1,1,0,1,0,1},{1,0,0,0,0,0,0,0,0,1,3,1},{1,1,1,1,1,1,1,1,1,1,1,1}
+    },
+    { // Fase 10
+      {1,1,1,1,1,1,1,1,1,1,1,1},{1,0,0,0,1,2,1,0,0,0,0,1},{1,0,1,0,1,0,1,0,1,1,0,1},
+      {1,0,1,0,0,0,0,0,1,3,0,1},{1,0,1,1,1,0,1,1,1,1,0,1},{1,0,0,0,0,0,0,0,0,0,0,1},{1,1,1,1,1,1,1,1,1,1,1,1}
+    }
+  };
+
+  for (int fase = 0; fase < 10; fase++) {
+    int px = 1, py = 1;
+    bool temChave = false;
+    unsigned long fim = millis() + 45000;
+
+    while (millis() < fim) {
+      atualizarMusicaFundo(true);
+      processarControleP2();
+      if (botaoBPressionado()) { pararMusicaFundo(); return; }
+
+      int dir = lerDirecaoJoystick();
+      int nx = px, ny = py;
+      if (dir == 0) ny--;
+      if (dir == 2) ny++;
+      if (dir == 3) nx--;
+      if (dir == 1) nx++;
+      if (dir != -1) {
+        if (mapas[fase][ny][nx] != 1) {
+          px = nx; py = ny;
+          tocarSom(pinoBuzzer, 520, 15);
+          if (mapas[fase][py][px] == 2 && !temChave) {
+            temChave = true;
+            tocarSom(pinoBuzzer, 1200, 90);
+          }
+          if (mapas[fase][py][px] == 3 && temChave) {
+            tocarSom(pinoBuzzer, 1400, 150);
+            break; // proxima fase!
+          }
+        } else {
+          tocarSom(pinoBuzzer, 200, 25);
+        }
+        esperarVoltarAoCentro();
+      }
+
+      display.clearDisplay();
+      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      display.setCursor(0, 0); display.print(F("F")); display.print(fase + 1); display.print(F("/10 "));
+      display.print(temChave ? F("[OK]") : F("[K?]"));
+      display.setCursor(100, 0); display.print((fim - millis()) / 1000); display.print(F("s"));
+      display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+
+      for (int r = 0; r < 7; r++) {
+        for (int c = 0; c < 12; c++) {
+          if (abs(c - px) > 2 || abs(r - py) > 2) continue;
+          int sx = 16 + c * 8, sy = 11 + r * 7;
+          if (mapas[fase][r][c] == 1) display.fillRect(sx, sy, 7, 6, SSD1306_WHITE);
+          else if (mapas[fase][r][c] == 2 && !temChave) { display.setCursor(sx + 1, sy); display.print(F("K")); }
+          else if (mapas[fase][r][c] == 3) { display.setCursor(sx + 1, sy); display.print(F("E")); }
+        }
+      }
+      display.fillCircle(16 + px * 8 + 3, 11 + py * 7 + 3, 2, SSD1306_WHITE);
+      display.display();
+      esperarFrameMillis(25);
+    }
+
+    if (millis() >= fim) {
+      darCoins(max(2, fase * 4), "TEMPO ESGOTADO!");
+      return;
+    }
+  }
+  darCoins(60, "ZEROU 10 FASES!");
+}
+void jogarBatalhaNaval() {
+  uint8_t navios[6][6] = {{0}};
+  uint8_t tiros[6][6] = {{0}};
+  int totalAlvos = 0;
+  while (totalAlvos < 6) {
+    int r = random(0, 6), c = random(0, 6);
+    if (navios[r][c] == 0) { navios[r][c] = 1; totalAlvos++; }
+  }
+  int cx = 0, cy = 0, acertos = 0, balas = 18;
+
+  while (balas > 0) {
+    atualizarMusicaFundo(true);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+
+    int dir = lerDirecaoJoystick();
+    if (dir == 0) { cy = (cy + 5) % 6; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
+    if (dir == 2) { cy = (cy + 1) % 6; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
+    if (dir == 3) { cx = (cx + 5) % 6; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
+    if (dir == 1) { cx = (cx + 1) % 6; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
+
+    if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
+      while (botaoAPressionado() || botao8Pressionado() || p2BotaoA) delay(10);
+      if (tiros[cy][cx] == 0) {
+        balas--;
+        if (navios[cy][cx] == 1) {
+          tiros[cy][cx] = 2; acertos++;
+          tocarSom(pinoBuzzer, 1250, 80);
+          if (acertos >= totalAlvos) { darCoins(30, "FROTA AFUNDADA!"); return; }
+        } else {
+          tiros[cy][cx] = 1;
+          tocarSom(pinoBuzzer, 260, 60);
+        }
+      }
+    }
+
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("NAVAL ")); display.print(acertos); display.print(F("/6"));
+    display.setCursor(76, 0); display.print(F("Tiro:")); display.print(balas);
+    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+
+    for (int r = 0; r < 6; r++) {
+      for (int c = 0; c < 6; c++) {
+        int sx = 28 + c * 12, sy = 12 + r * 8;
+        display.drawRect(sx, sy, 10, 7, SSD1306_WHITE);
+        if (tiros[r][c] == 1) display.drawPixel(sx + 5, sy + 3, SSD1306_WHITE);
+        else if (tiros[r][c] == 2) display.fillRect(sx + 2, sy + 2, 6, 3, SSD1306_WHITE);
+      }
+    }
+    display.drawRect(27 + cx * 12, 11 + cy * 8, 12, 9, SSD1306_WHITE);
+    display.display();
+    esperarFrameMillis(25);
+  }
+  darCoins(max(2, acertos * 3), "SEM MUNICAO!");
+}
+
+
+// --- MINICRAFT 3D REAL (ENGINE VOXEL 3D COM TEXTURA, PULO EM BLOCOS E QUEBRAR) ---
+void jogarMinicraft3D() {
+  const int WX = 12, WY = 6, WZ = 12;
+  // Tipos: 0=ar, 1=pedra/bloco (textura tijolo/X), 2=madeira (listras), 3=folha (pontilhado)
+  uint8_t mundo[12][6][12];
+  memset(mundo, 0, sizeof(mundo));
+
+  // Chao base (y = 0)
+  for (int x = 0; x < WX; x++) {
+    for (int z = 0; z < WZ; z++) {
+      mundo[x][0][z] = 1;
+    }
+  }
+  // Escada / morro para testar pular em cima dos blocos
+  mundo[7][1][6] = 1;
+  mundo[7][1][7] = 1; mundo[8][1][7] = 1; mundo[7][1][8] = 1;
+  mundo[7][2][7] = 1;
+  // Arvore (madeira=2, folhas=3)
+  mundo[3][1][8] = 2; mundo[3][2][8] = 2; mundo[3][3][8] = 2;
+  mundo[2][3][8] = 3; mundo[4][3][8] = 3; mundo[3][3][7] = 3; mundo[3][3][9] = 3; mundo[3][4][8] = 3;
+  // Arco de pedra
+  mundo[5][1][10] = 1; mundo[5][2][10] = 1;
+  mundo[7][1][10] = 1; mundo[7][2][10] = 1;
+  mundo[6][2][10] = 1;
+
+  float px = 6.0f, py = 1.0f, pz = 3.5f;
+  float vy = 0.0f;
+  bool noChao = true;
+  float yaw = 0.0f;
+  float pitch = -0.08f;
+  int blocosColocados = 0;
+
+  auto ehSolido = [&](int x, int y, int z) -> bool {
+    if (x < 0 || x >= WX || y < 0 || y >= WY || z < 0 || z >= WZ) return false;
+    return mundo[x][y][z] != 0;
+  };
+
+  auto projetar3D = [&](float wx, float wy, float wz, float eyeX, float eyeY, float eyeZ,
+                        float syaw, float cyaw, float spitch, float cpitch,
+                        int &sx, int &sy) -> bool {
+    float dx = wx - eyeX;
+    float dy = wy - eyeY;
+    float dz = wz - eyeZ;
+    float rx = dx * cyaw - dz * syaw;
+    float rz = dx * syaw + dz * cyaw;
+    float ry = dy * cpitch - rz * spitch;
+    float fz = dy * spitch + rz * cpitch;
+    if (fz <= 0.25f) return false;
+    float fov = 56.0f;
+    sx = 64 + (int)((rx / fz) * fov);
+    sy = 35 - (int)((ry / fz) * fov);
+    return true;
+  };
+
+  // Desenha textura na face (4 vertices v0..v3 em ordem) conforme o tipo do bloco
+  auto desenharTexturaFace = [&](int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3, uint8_t tipo) {
+    if (tipo == 1) {
+      // Pedra / Tijolo: linha horizontal no meio + detalhe em cruz
+      int mx01 = (x0 + x1) / 2, my01 = (y0 + y1) / 2;
+      int mx23 = (x2 + x3) / 2, my23 = (y2 + y3) / 2;
+      int mx12 = (x1 + x2) / 2, my12 = (y1 + y2) / 2;
+      int mx30 = (x3 + x0) / 2, my30 = (y3 + y0) / 2;
+      display.drawLine(mx12, my12, mx30, my30, SSD1306_WHITE);
+      display.drawLine(mx01, my01, (mx01 + mx23) / 2, (my01 + my23) / 2, SSD1306_WHITE);
+    } else if (tipo == 2) {
+      // Madeira: listra vertical no meio
+      int mx01 = (x0 + x1) / 2, my01 = (y0 + y1) / 2;
+      int mx23 = (x2 + x3) / 2, my23 = (y2 + y3) / 2;
+      display.drawLine(mx01, my01, mx23, my23, SSD1306_WHITE);
+    } else if (tipo == 3) {
+      // Folha: X suave no centro
+      int cx = (x0 + x1 + x2 + x3) / 4;
+      int cy = (y0 + y1 + y2 + y3) / 4;
+      display.drawPixel(cx, cy, SSD1306_WHITE);
+      display.drawPixel((cx + x0) / 2, (cy + y0) / 2, SSD1306_WHITE);
+      display.drawPixel((cx + x2) / 2, (cy + y2) / 2, SSD1306_WHITE);
+    }
+  };
+
+  const uint8_t arestas[12][2] = {
+    {0,1},{1,2},{2,3},{3,0},
+    {4,5},{5,6},{6,7},{7,4},
+    {0,4},{1,5},{2,6},{3,7}
+  };
+
+  unsigned long bPressStart = 0;
+  bool bEstavaPressionado = false;
+  bool bJaQuebrouNesteHold = false;
+  const char* msgAcao = "";
+  unsigned long msgAte = 0;
+
+  tocarSom(pinoBuzzer, NOTE_C5, 70);
+  tocarSom(pinoBuzzer, NOTE_E5, 90);
+
+  while (true) {
+    atualizarMusicaFundo(true);
+    processarControleP2();
+    unsigned long agora = millis();
+
+    // Raycast atual para saber qual bloco esta na mira (para colocar ou quebrar)
+    float eyeX = px, eyeY = py + 1.45f, eyeZ = pz;
+    float dirX = sinf(yaw) * cosf(pitch);
+    float dirY = sinf(pitch);
+    float dirZ = cosf(yaw) * cosf(pitch);
+
+    int hitX = -1, hitY = -1, hitZ = -1;
+    int prevX = -1, prevY = -1, prevZ = -1;
+    bool achouAlvo = false;
+    for (float t = 0.35f; t <= 4.5f; t += 0.14f) {
+      int gx = (int)floorf(eyeX + dirX * t);
+      int gy = (int)floorf(eyeY + dirY * t);
+      int gz = (int)floorf(eyeZ + dirZ * t);
+      if (ehSolido(gx, gy, gz)) {
+        hitX = gx; hitY = gy; hitZ = gz;
+        achouAlvo = true;
+        break;
+      }
+      prevX = gx; prevY = gy; prevZ = gz;
+    }
+
+    // Botao B:
+    // - Toque curto (< 350ms): coloca bloco
+    // - Segurar (350ms a 1200ms): quebra o bloco mirado!
+    // - Segurar (>= 1300ms): sai do jogo
+    bool bDown = (botaoBPressionado());
+    if (bDown && !bEstavaPressionado) {
+      bEstavaPressionado = true;
+      bJaQuebrouNesteHold = false;
+      bPressStart = agora;
+    } else if (bDown && bEstavaPressionado) {
+      unsigned long dur = agora - bPressStart;
+      if (dur >= 1300) {
+        pararMusicaFundo();
+        tocarSom(pinoBuzzer, 360, 80);
+        while (botaoBPressionado()) delay(10);
+        return;
+      } else if (dur >= 350 && !bJaQuebrouNesteHold) {
+        bJaQuebrouNesteHold = true;
+        if (achouAlvo && hitY >= 1) {
+          mundo[hitX][hitY][hitZ] = 0;
+          if (blocosColocados > 0) blocosColocados--;
+          msgAcao = "QUEBROU!";
+          msgAte = agora + 700;
+          tocarSom(pinoBuzzer, 300, 45);
+          tocarSom(pinoBuzzer, 200, 45);
+        } else {
+          msgAcao = "SEM ALVO";
+          msgAte = agora + 500;
+          tocarSom(pinoBuzzer, 180, 35);
+        }
+      }
+    } else if (!bDown && bEstavaPressionado) {
+      bEstavaPressionado = false;
+      if (!bJaQuebrouNesteHold) {
+        // Toque curto -> colocar bloco
+        if (!achouAlvo) {
+          prevX = (int)floorf(eyeX + dirX * 2.4f);
+          prevY = (int)floorf(eyeY + dirY * 2.4f);
+          prevZ = (int)floorf(eyeZ + dirZ * 2.4f);
+        }
+        if (prevX >= 0 && prevX < WX && prevY >= 1 && prevY < WY && prevZ >= 0 && prevZ < WZ) {
+          int pGX = (int)floorf(px), pGY = (int)floorf(py), pGZ = (int)floorf(pz);
+          bool emCimaDoPlayer = (prevX == pGX && prevZ == pGZ && (prevY == pGY || prevY == pGY + 1));
+          if (!emCimaDoPlayer && mundo[prevX][prevY][prevZ] == 0) {
+            mundo[prevX][prevY][prevZ] = 1;
+            blocosColocados++;
+            msgAcao = "+BLOCO";
+            msgAte = agora + 500;
+            tocarSom(pinoBuzzer, 780, 30);
+          } else {
+            tocarSom(pinoBuzzer, 240, 30);
+          }
+        }
+      }
+    }
+
+    // Joystick move a camera (yaw e pitch)
+    int dir = lerDirecaoJoystick();
+    if (dir == 3 || p2Esq) yaw -= 0.09f;
+    if (dir == 1 || p2Dir) yaw += 0.09f;
+    if (dir == 0 || p2Cima) pitch = min(1.05f, pitch + 0.07f);
+    if (dir == 2 || p2Baixo) pitch = max(-1.05f, pitch - 0.07f);
+
+    // Botao A: anda para frente na direcao da camera (com colisao por eixo para deslizar e subir facil)
+    if (botaoAPressionado() || p2BotaoA) {
+      float stepX = sinf(yaw) * 0.16f;
+      float stepZ = cosf(yaw) * 0.16f;
+      int gyPes = (int)floorf(py + 0.08f);
+      int gyCab = (int)floorf(py + 1.35f);
+
+      float nx = px + stepX;
+      if (nx >= 0.35f && nx <= WX - 0.35f) {
+        int gx = (int)floorf(nx);
+        int gz = (int)floorf(pz);
+        if (!ehSolido(gx, gyPes, gz) && !ehSolido(gx, gyCab, gz)) {
+          px = nx;
+        }
+      }
+      float nz = pz + stepZ;
+      if (nz >= 0.35f && nz <= WZ - 0.35f) {
+        int gx = (int)floorf(px);
+        int gz = (int)floorf(nz);
+        if (!ehSolido(gx, gyPes, gz) && !ehSolido(gx, gyCab, gz)) {
+          pz = nz;
+        }
+      }
+    }
+
+    // Botao 8: pula alto o suficiente para subir em cima de blocos (altura max ~1.4 blocos)
+    if (botao8Pressionado() && noChao) {
+      vy = 0.30f;
+      noChao = false;
+      tocarSom(pinoBuzzer, 680, 25);
+    }
+
+    // Gravidade e colisao vertical (permite pousar em cima de qualquer bloco)
+    vy -= 0.032f;
+    float ny = py + vy;
+    int cx = (int)floorf(px);
+    int cz = (int)floorf(pz);
+    if (vy <= 0.0f) {
+      int abaixo = (int)floorf(ny);
+      if (abaixo < 0 || ehSolido(cx, abaixo, cz)) {
+        py = (float)(abaixo + 1);
+        vy = 0.0f;
+        noChao = true;
+      } else {
+        py = ny;
+        noChao = false;
+      }
+    } else {
+      int acima = (int)floorf(ny + 1.55f);
+      if (acima >= WY || ehSolido(cx, acima, cz)) {
+        vy = 0.0f;
+      } else {
+        py = ny;
+      }
+    }
+
+    // Renderizacao 3D
+    eyeX = px; eyeY = py + 1.45f; eyeZ = pz;
+    float syaw = sinf(yaw), cyaw = cosf(yaw);
+    float spitch = sinf(pitch), cpitch = cosf(pitch);
+
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+
+    // HUD
+    display.setCursor(0, 0);
+    if (bDown && (agora - bPressStart) >= 800) {
+      display.print(F("SEGURE P/ SAIR..."));
+    } else if (agora < msgAte) {
+      display.print(msgAcao);
+    } else {
+      display.print(F("MC3D Y:")); display.print((int)py);
+      display.print(F(" B:")); display.print(blocosColocados);
+    }
+    display.setCursor(86, 0);
+    display.print(F("B:Col/Q"));
+    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+
+    int minX = max(0, (int)px - 6), maxX = min(WX - 1, (int)px + 6);
+    int minZ = max(0, (int)pz - 6), maxZ = min(WZ - 1, (int)pz + 6);
+
+    for (int x = minX; x <= maxX; x++) {
+      for (int z = minZ; z <= maxZ; z++) {
+        for (int y = 1; y < WY; y++) {
+          uint8_t tipo = mundo[x][y][z];
+          if (tipo == 0) continue;
+          float bdx = (x + 0.5f) - eyeX;
+          float bdz = (z + 0.5f) - eyeZ;
+          float dist2 = bdx * bdx + bdz * bdz;
+          if (dist2 > 49.0f) continue;
+
+          int vx[8], vy2[8];
+          bool ok = true;
+          const float ox[8] = {0,1,1,0,0,1,1,0};
+          const float oy[8] = {0,0,0,0,1,1,1,1};
+          const float oz[8] = {0,0,1,1,0,0,1,1};
+          for (int k = 0; k < 8; k++) {
+            if (!projetar3D(x + ox[k], y + oy[k], z + oz[k], eyeX, eyeY, eyeZ, syaw, cyaw, spitch, cpitch, vx[k], vy2[k])) {
+              ok = false; break;
+            }
+          }
+          if (!ok) continue;
+
+          // Arestas do cubo
+          for (int e = 0; e < 12; e++) {
+            int a = arestas[e][0], b = arestas[e][1];
+            if ((vx[a] < 0 && vx[b] < 0) || (vx[a] > 127 && vx[b] > 127)) continue;
+            if ((vy2[a] < 10 && vy2[b] < 10) || (vy2[a] > 63 && vy2[b] > 63)) continue;
+            display.drawLine(vx[a], vy2[a], vx[b], vy2[b], SSD1306_WHITE);
+          }
+
+          // Textura nas faces visiveis quando o bloco esta perto (dist2 <= 25)
+          if (dist2 <= 25.0f) {
+            if (eyeZ < z && !ehSolido(x, y, z - 1))
+              desenharTexturaFace(vx[0], vy2[0], vx[1], vy2[1], vx[5], vy2[5], vx[4], vy2[4], tipo);
+            if (eyeZ > z + 1 && !ehSolido(x, y, z + 1))
+              desenharTexturaFace(vx[3], vy2[3], vx[2], vy2[2], vx[6], vy2[6], vx[7], vy2[7], tipo);
+            if (eyeX < x && !ehSolido(x - 1, y, z))
+              desenharTexturaFace(vx[0], vy2[0], vx[3], vy2[3], vx[7], vy2[7], vx[4], vy2[4], tipo);
+            if (eyeX > x + 1 && !ehSolido(x + 1, y, z))
+              desenharTexturaFace(vx[1], vy2[1], vx[2], vy2[2], vx[6], vy2[6], vx[5], vy2[5], tipo);
+            if (eyeY > y + 1 && !ehSolido(x, y + 1, z))
+              desenharTexturaFace(vx[4], vy2[4], vx[5], vy2[5], vx[6], vy2[6], vx[7], vy2[7], tipo);
+          }
+        }
+        // Pontos de referencia do chao
+        int gx, gy;
+        if (projetar3D((float)x, 1.0f, (float)z, eyeX, eyeY, eyeZ, syaw, cyaw, spitch, cpitch, gx, gy)) {
+          if (gx >= 0 && gx < 128 && gy >= 10 && gy < 64) {
+            display.drawPixel(gx, gy, SSD1306_WHITE);
+          }
+        }
+      }
+    }
+
+    // Mira central (muda para quadrado se estiver mirando um bloco quebravel)
+    if (achouAlvo && hitY >= 1) {
+      display.drawRect(61, 32, 7, 7, SSD1306_WHITE);
+    } else {
+      display.drawFastHLine(61, 35, 7, SSD1306_WHITE);
+      display.drawFastVLine(64, 32, 7, SSD1306_WHITE);
+    }
+
+    display.display();
+    esperarFrameMillis(25);
+  }
+}
+
+// --- DOOM 3D WIREFRAME (1a PESSOA COM LINHAS SEM PREENCHIMENTO, 2 FASES) ---
+void jogarDoom3D() {
+  const uint8_t mapas[2][8][8] = {
+    { // Fase 1
+      {1,1,1,1,1,1,1,1},
+      {1,0,0,0,0,0,0,1},
+      {1,0,1,1,0,1,0,1},
+      {1,0,0,0,0,1,0,1},
+      {1,0,1,0,0,0,0,1},
+      {1,0,1,0,1,1,0,1},
+      {1,0,0,0,0,0,0,1},
+      {1,1,1,1,1,1,1,1}
+    },
+    { // Fase 2
+      {1,1,1,1,1,1,1,1},
+      {1,0,0,1,0,0,0,1},
+      {1,0,0,0,0,1,0,1},
+      {1,1,0,1,0,1,0,1},
+      {1,0,0,1,0,0,0,1},
+      {1,0,1,1,1,0,0,1},
+      {1,0,0,0,0,0,0,1},
+      {1,1,1,1,1,1,1,1}
+    }
+  };
+
+  int hp = 100;
+  for (int fase = 0; fase < 2; fase++) {
+    float px = 1.5f, py = 1.5f, ang = 0.0f;
+    int municao = 8, flash = 0;
+    struct Demon { float x, y; int hp; bool vivo; };
+    Demon d[3];
+    if (fase == 0) {
+      d[0] = {5.5f, 1.5f, 2, true};
+      d[1] = {4.5f, 4.5f, 2, true};
+      d[2] = {6.5f, 6.5f, 3, true};
+    } else {
+      d[0] = {2.5f, 4.5f, 3, true};
+      d[1] = {5.5f, 2.5f, 3, true};
+      d[2] = {6.5f, 6.5f, 4, true};
+    }
+
+    display.clearDisplay();
+    display.setTextSize(2); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(16, 16); display.print(F("DOOM 3D"));
+    display.setTextSize(1);
+    display.setCursor(36, 40); display.print(F("FASE ")); display.print(fase + 1); display.print(F(" / 2"));
+    display.display();
+    tocarSom(pinoBuzzer, 220, 120); tocarSom(pinoBuzzer, 330, 140);
+    delay(900);
+
+    unsigned long lastHit = 0;
+    while (true) {
+      atualizarMusicaFundo(false);
+      processarControleP2();
+      unsigned long agora = millis();
+      if (botaoBPressionado()) { pararMusicaFundo(); return; }
+
+      int dir = lerDirecaoJoystick();
+      if (dir == 3 || p2Esq) ang -= 0.11f;
+      if (dir == 1 || p2Dir) ang += 0.11f;
+      if (dir == 0 || p2Cima) {
+        float nx = px + cosf(ang) * 0.16f;
+        float ny = py + sinf(ang) * 0.16f;
+        if (mapas[fase][(int)ny][(int)nx] == 0) { px = nx; py = ny; }
+      }
+      if (dir == 2 || p2Baixo) {
+        float nx = px - cosf(ang) * 0.14f;
+        float ny = py - sinf(ang) * 0.14f;
+        if (mapas[fase][(int)ny][(int)nx] == 0) { px = nx; py = ny; }
+      }
+
+      if (botao8Pressionado() && municao < 8) {
+        municao = 8; tocarSom(pinoBuzzer, 520, 60);
+        while (botao8Pressionado()) delay(10);
+      }
+
+      if ((botaoAPressionado() || p2BotaoA) && municao > 0) {
+        while (botaoAPressionado() || p2BotaoA) delay(10);
+        municao--; flash = 3;
+        tocarSom(pinoBuzzer, 980, 25); tocarSom(pinoBuzzer, 240, 35);
+        // Checa se acertou algum inimigo na mira central
+        for (int i = 0; i < 3; i++) {
+          if (!d[i].vivo) continue;
+          float dx = d[i].x - px, dy = d[i].y - py;
+          float dist = hypot(dx, dy);
+          float diff = atan2f(dy, dx) - ang;
+          while (diff > 3.14159f) diff -= 6.28318f;
+          while (diff < -3.14159f) diff += 6.28318f;
+          if (fabsf(diff) < 0.22f && dist < 5.5f) {
+            d[i].hp--;
+            tocarSom(pinoBuzzer, 1380, 40);
+            if (d[i].hp <= 0) d[i].vivo = false;
+            break;
+          }
+        }
+      }
+
+      // Movimento dos inimigos e checagem de vitoria da fase
+      int vivos = 0;
+      for (int i = 0; i < 3; i++) {
+        if (!d[i].vivo) continue;
+        vivos++;
+        float dx = px - d[i].x, dy = py - d[i].y;
+        float dist = hypot(dx, dy);
+        if (dist > 0.7f && dist < 4.5f) {
+          float nx = d[i].x + (dx / dist) * 0.03f;
+          float ny = d[i].y + (dy / dist) * 0.03f;
+          if (mapas[fase][(int)ny][(int)nx] == 0) { d[i].x = nx; d[i].y = ny; }
+        } else if (dist <= 0.75f && agora - lastHit > 700) {
+          lastHit = agora;
+          hp -= 12;
+          tocarSom(pinoBuzzer, 150, 90);
+          if (hp <= 0) { darCoins(5 + fase * 10, "MORREU NO DOOM!"); return; }
+        }
+      }
+      if (vivos == 0) break; // Passou de fase!
+
+      if (flash > 0) flash--;
+
+      // Renderizacao Wireframe (apenas linhas sem preenchimento!)
+      display.clearDisplay();
+      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      display.setCursor(0, 0); display.print(F("F")); display.print(fase + 1);
+      display.print(F(" HP:")); display.print(hp);
+      display.print(F(" B:")); display.print(municao);
+      display.print(F(" E:")); display.print(vivos);
+      display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+
+      const int RAYS = 32;
+      int prevTop = -1, prevBot = -1, prevX = 0;
+      float zBuf[32];
+      for (int r = 0; r < RAYS; r++) {
+        float rayAng = ang - 0.55f + (r / (float)(RAYS - 1)) * 1.1f;
+        float rx = cosf(rayAng), ry = sinf(rayAng);
+        float dist = 0.1f;
+        while (dist < 7.0f) {
+          int mx = (int)(px + rx * dist);
+          int my = (int)(py + ry * dist);
+          if (mx < 0 || mx >= 8 || my < 0 || my >= 8 || mapas[fase][my][mx] == 1) break;
+          dist += 0.12f;
+        }
+        float corrDist = dist * cosf(rayAng - ang);
+        if (corrDist < 0.2f) corrDist = 0.2f;
+        zBuf[r] = corrDist;
+
+        int h = constrain((int)(36.0f / corrDist), 4, 52);
+        int top = max(10, 36 - h / 2);
+        int bot = min(63, 36 + h / 2);
+        int sx = r * 4;
+
+        // Desenha apenas linhas de contorno (teto, chao e arestas verticais)
+        if (prevTop != -1) {
+          display.drawLine(prevX, prevTop, sx, top, SSD1306_WHITE);
+          display.drawLine(prevX, prevBot, sx, bot, SSD1306_WHITE);
+          if (abs(top - prevTop) > 4 || r % 4 == 0) {
+            display.drawFastVLine(sx, top, bot - top, SSD1306_WHITE);
+          }
+        }
+        prevTop = top; prevBot = bot; prevX = sx;
+      }
+
+      // Desenha inimigos em wireframe (losango/caixa sem preenchimento)
+      for (int i = 0; i < 3; i++) {
+        if (!d[i].vivo) continue;
+        float dx = d[i].x - px, dy = d[i].y - py;
+        float dist = hypot(dx, dy);
+        float diff = atan2f(dy, dx) - ang;
+        while (diff > 3.14159f) diff -= 6.28318f;
+        while (diff < -3.14159f) diff += 6.28318f;
+        if (fabsf(diff) < 0.6f && dist > 0.3f) {
+          int sx = 64 + (int)((diff / 0.55f) * 64.0f);
+          int rIdx = constrain(sx / 4, 0, 31);
+          if (dist < zBuf[rIdx] + 0.3f) {
+            int sz = constrain((int)(22.0f / dist), 4, 22);
+            display.drawRect(sx - sz / 2, 36 - sz / 2, sz, sz, SSD1306_WHITE);
+            display.drawLine(sx - sz / 2, 36 - sz / 2, sx + sz / 2, 36 + sz / 2, SSD1306_WHITE);
+            display.drawLine(sx + sz / 2, 36 - sz / 2, sx - sz / 2, 36 + sz / 2, SSD1306_WHITE);
+          }
+        }
+      }
+
+      // Mira e arma wireframe (sem preenchimento)
+      display.drawFastHLine(61, 36, 7, SSD1306_WHITE);
+      display.drawFastVLine(64, 33, 7, SSD1306_WHITE);
+      int gy = 50 + flash * 2;
+      display.drawLine(56, 63, 61, gy, SSD1306_WHITE);
+      display.drawLine(72, 63, 67, gy, SSD1306_WHITE);
+      display.drawFastHLine(61, gy, 7, SSD1306_WHITE);
+      if (flash > 0) {
+        display.drawLine(64, gy, 58, gy - 8, SSD1306_WHITE);
+        display.drawLine(64, gy, 70, gy - 8, SSD1306_WHITE);
+      }
+
+      display.display();
+      esperarFrameMillis(25);
+    }
+  }
+  darCoins(45, "DOOM ZERADO!");
+}
+
+// --- +5 JOGOS DE ACAO ---
+
+void jogarHelicoptero() {
+  float hy = 32, vy = 0;
+  int obsX = 128, obsY = random(18, 42), pontos = 0;
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    bool sobe = (lerDirecaoJoystick() == 0 || botaoAPressionado() || botao8Pressionado() || p2BotaoA);
+    vy += sobe ? -0.45f : 0.35f;
+    vy = constrain(vy, -3.5f, 3.5f);
+    hy += vy;
+    obsX -= 4;
+    if (obsX < -10) { obsX = 128; obsY = random(16, 44); pontos++; tocarSom(pinoBuzzer, 1050, 20); }
+    if (hy < 12 || hy > 58 || (obsX < 28 && obsX > 10 && abs((int)hy - obsY) < 9)) {
+      tocarSom(pinoBuzzer, 150, 320); darCoins(max(1, pontos * 2), "HELI CAIU!"); return;
+    }
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("HELI Pts:")); display.print(pontos);
+    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    display.drawFastHLine(0, 62, 128, SSD1306_WHITE);
+    display.drawRect(14, (int)hy - 3, 10, 5, SSD1306_WHITE);
+    display.drawFastHLine(12, (int)hy - 5, 14, SSD1306_WHITE);
+    display.fillRect(obsX, obsY - 7, 8, 14, SSD1306_WHITE);
+    display.display(); esperarFrameMillis(25);
+  }
+}
+
+void jogarDefesaTorre() {
+  int miraX = 64, miraY = 34, hpBase = 10, pontos = 0;
+  float inX[4], inY[4];
+  for (int i = 0; i < 4; i++) { inX[i] = random(10, 118); inY[i] = random(-30, 10); }
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 0 && miraY > 12) miraY -= 4; if (dir == 2 && miraY < 56) miraY += 4;
+    if (dir == 3 && miraX > 6) miraX -= 4; if (dir == 1 && miraX < 122) miraX += 4;
+    if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
+      tocarSom(pinoBuzzer, 1100, 20);
+      for (int i = 0; i < 4; i++) {
+        if (hypot(miraX - inX[i], miraY - inY[i]) < 9) {
+          pontos += 5; inX[i] = random(10, 118); inY[i] = random(-15, 12);
+          tocarSom(pinoBuzzer, 1400, 30); break;
+        }
+      }
+      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+    }
+    for (int i = 0; i < 4; i++) {
+      inY[i] += 0.65f;
+      if (inY[i] >= 56) {
+        hpBase--; inX[i] = random(10, 118); inY[i] = 10;
+        tocarSom(pinoBuzzer, 180, 120);
+        if (hpBase <= 0) { darCoins(max(1, pontos / 3), "BASE DESTRUIDA!"); return; }
+      }
+    }
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("TORRE Pts:")); display.print(pontos);
+    display.setCursor(90, 0); display.print(F("HP:")); display.print(hpBase);
+    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    display.drawFastHLine(0, 58, 128, SSD1306_WHITE);
+    for (int i = 0; i < 4; i++) if (inY[i] >= 10) display.fillRect((int)inX[i] - 2, (int)inY[i] - 2, 5, 5, SSD1306_WHITE);
+    display.drawCircle(miraX, miraY, 5, SSD1306_WHITE);
+    display.display(); esperarFrameMillis(25);
+  }
+}
+
+void jogarEsquivaLaser() {
+  int px = 64, py = 36, pontos = 0;
+  int lTipo = 0, lPos = 36, lTimer = 35; // 0=horiz, 1=vert
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 0 && py > 14) py -= 3; if (dir == 2 && py < 58) py += 3;
+    if (dir == 3 && px > 6) px -= 3; if (dir == 1 && px < 122) px += 3;
+    lTimer--;
+    if (lTimer == 10) tocarSom(pinoBuzzer, 1300, 40);
+    if (lTimer <= 10 && lTimer > 0) {
+      if ((lTipo == 0 && abs(py - lPos) < 4) || (lTipo == 1 && abs(px - lPos) < 4)) {
+        tocarSom(pinoBuzzer, 150, 320); darCoins(max(1, pontos * 2), "QUEIMADO!"); return;
+      }
+    }
+    if (lTimer <= 0) {
+      pontos++;
+      lTipo = random(0, 2);
+      lPos = (lTipo == 0) ? random(16, 56) : random(12, 116);
+      lTimer = max(18, 36 - pontos / 2);
+    }
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("LASER Pts:")); display.print(pontos);
+    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    if (lTimer > 10) {
+      if (lTipo == 0) { display.setCursor(2, lPos - 3); display.print(F("!")); }
+      else { display.setCursor(lPos - 2, 12); display.print(F("!")); }
+    } else {
+      if (lTipo == 0) display.fillRect(0, lPos - 1, 128, 3, SSD1306_WHITE);
+      else display.fillRect(lPos - 1, 10, 3, 54, SSD1306_WHITE);
+    }
+    desenharPlayerEmJogo(px - 2, py - 2);
+    display.display(); esperarFrameMillis(25);
+  }
+}
+
+void jogarNinjaJump() {
+  int lado = 0; // 0=esq (x=28), 1=dir (x=96)
+  int espLado[3] = {1, 0, 1}, espY[3] = {10, -14, -38};
+  int pontos = 0;
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 3) lado = 0;
+    else if (dir == 1) lado = 1;
+    else if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
+      lado = 1 - lado; tocarSom(pinoBuzzer, 760, 20);
+      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+    }
+    for (int i = 0; i < 3; i++) {
+      espY[i] += 3;
+      if (espY[i] > 64) { espY[i] = -8; espLado[i] = random(0, 2); pontos++; tocarSom(pinoBuzzer, 1000, 15); }
+      if (espLado[i] == lado && espY[i] >= 44 && espY[i] <= 56) {
+        tocarSom(pinoBuzzer, 150, 320); darCoins(max(1, pontos), "NINJA KO!"); return;
+      }
+    }
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("NINJA Pts:")); display.print(pontos);
+    display.drawFastVLine(24, 10, 54, SSD1306_WHITE);
+    display.drawFastVLine(104, 10, 54, SSD1306_WHITE);
+    int px = (lado == 0) ? 26 : 96;
+    display.fillRect(px, 48, 6, 6, SSD1306_WHITE);
+    for (int i = 0; i < 3; i++) {
+      if (espY[i] < 10) continue;
+      if (espLado[i] == 0) display.fillTriangle(25, espY[i], 33, espY[i] + 3, 25, espY[i] + 6, SSD1306_WHITE);
+      else display.fillTriangle(103, espY[i], 95, espY[i] + 3, 103, espY[i] + 6, SSD1306_WHITE);
+    }
+    display.display(); esperarFrameMillis(26);
+  }
+}
+
+void jogarTankArena() {
+  int px = 20, py = 36, fX = 1, fY = 0, vidas = 3, pontos = 0;
+  int bx = -1, by = -1, bvx = 0, bvy = 0;
+  int ex = 104, ey = 36, eTimer = 0;
+  while (true) {
+    atualizarMusicaFundo(false);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 0 && py > 14) { py -= 2; fX = 0; fY = -1; }
+    if (dir == 2 && py < 58) { py += 2; fX = 0; fY = 1; }
+    if (dir == 3 && px > 6) { px -= 2; fX = -1; fY = 0; }
+    if (dir == 1 && px < 120) { px += 2; fX = 1; fY = 0; }
+    if ((botaoAPressionado() || botao8Pressionado() || p2BotaoA) && bx < 0) {
+      bx = px; by = py; bvx = fX * 5; bvy = fY * 5;
+      tocarSom(pinoBuzzer, 920, 25);
+    }
+    if (bx >= 0) {
+      bx += bvx; by += bvy;
+      if (bx < 0 || bx > 128 || by < 10 || by > 64) bx = -1;
+      else if (abs(bx - ex) < 7 && abs(by - ey) < 7) {
+        bx = -1; pontos += 10; tocarSom(pinoBuzzer, 1380, 60);
+        ex = random(14, 114); ey = random(16, 56);
+      }
+    }
+    if (++eTimer % 2 == 0) {
+      if (ex < px) ex++; else if (ex > px) ex--;
+      if (ey < py) ey++; else if (ey > py) ey--;
+    }
+    if (abs(px - ex) < 7 && abs(py - ey) < 7) {
+      vidas--; tocarSom(pinoBuzzer, 150, 260);
+      ex = 110; ey = 16;
+      if (vidas <= 0) { darCoins(max(1, pontos / 3), "TANK DESTRUIDO!"); return; }
+    }
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("TANK Pts:")); display.print(pontos);
+    display.setCursor(98, 0); display.print(F("V:")); display.print(vidas);
+    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    display.drawRect(px - 3, py - 3, 7, 7, SSD1306_WHITE);
+    display.drawLine(px, py, px + fX * 6, py + fY * 6, SSD1306_WHITE);
+    display.fillRect(ex - 3, ey - 3, 7, 7, SSD1306_WHITE);
+    if (bx >= 0) display.fillCircle(bx, by, 1, SSD1306_WHITE);
+    display.display(); esperarFrameMillis(26);
+  }
+}
+
+// --- +5 JOGOS DE LOGICA ---
+
+void jogarTorreHanoi() {
+  int pinos[3][3] = {{3, 2, 1}, {0, 0, 0}, {0, 0, 0}};
+  int tam[3] = {3, 0, 0};
+  int sel = 0, mao = 0, movs = 0;
+  while (true) {
+    atualizarMusicaFundo(true);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 3) { sel = (sel + 2) % 3; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
+    if (dir == 1) { sel = (sel + 1) % 3; tocarSom(pinoBuzzer, 580, 15); esperarVoltarAoCentro(); }
+    if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
+      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+      if (mao == 0 && tam[sel] > 0) {
+        mao = pinos[sel][tam[sel] - 1];
+        pinos[sel][--tam[sel]] = 0;
+        tocarSom(pinoBuzzer, 820, 30);
+      } else if (mao != 0) {
+        if (tam[sel] == 0 || pinos[sel][tam[sel] - 1] > mao) {
+          pinos[sel][tam[sel]++] = mao;
+          mao = 0; movs++;
+          tocarSom(pinoBuzzer, 1050, 35);
+          if (tam[2] == 3) { darCoins(30, "HANOI RESOLVIDO!"); return; }
+        } else {
+          tocarSom(pinoBuzzer, 200, 80);
+        }
+      }
+    }
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("HANOI Movs:")); display.print(movs);
+    display.drawFastHLine(0, 56, 128, SSD1306_WHITE);
+    for (int p = 0; p < 3; p++) {
+      int cx = 24 + p * 40;
+      display.drawFastVLine(cx, 24, 32, SSD1306_WHITE);
+      if (p == sel) {
+        display.setCursor(cx - 2, 12); display.print(F("v"));
+        if (mao != 0) display.fillRect(cx - mao * 4, 20, mao * 8, 3, SSD1306_WHITE);
+      }
+      for (int k = 0; k < tam[p]; k++) {
+        int d = pinos[p][k];
+        display.fillRect(cx - d * 4, 51 - k * 6, d * 8, 4, SSD1306_WHITE);
+      }
+    }
+    display.display(); esperarFrameMillis(25);
+  }
+}
+
+void jogarLightsOut() {
+  uint8_t g[4][4] = {{0}};
+  auto toggle = [&](int r, int c) {
+    if (r >= 0 && r < 4 && c >= 0 && c < 4) g[r][c] ^= 1;
+  };
+  for (int k = 0; k < 6; k++) {
+    int r = random(0, 4), c = random(0, 4);
+    toggle(r, c); toggle(r - 1, c); toggle(r + 1, c); toggle(r, c - 1); toggle(r, c + 1);
+  }
+  int cx = 0, cy = 0, movs = 0;
+  while (true) {
+    atualizarMusicaFundo(true);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 0) { cy = (cy + 3) % 4; esperarVoltarAoCentro(); }
+    if (dir == 2) { cy = (cy + 1) % 4; esperarVoltarAoCentro(); }
+    if (dir == 3) { cx = (cx + 3) % 4; esperarVoltarAoCentro(); }
+    if (dir == 1) { cx = (cx + 1) % 4; esperarVoltarAoCentro(); }
+    if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
+      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+      toggle(cy, cx); toggle(cy - 1, cx); toggle(cy + 1, cx); toggle(cy, cx - 1); toggle(cy, cx + 1);
+      movs++; tocarSom(pinoBuzzer, 780, 25);
+      int acesas = 0;
+      for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) acesas += g[r][c];
+      if (acesas == 0) { darCoins(28, "LUZES APAGADAS!"); return; }
+    }
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("LIGHTS OUT M:")); display.print(movs);
+    for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) {
+      int sx = 34 + c * 15, sy = 14 + r * 12;
+      if (g[r][c]) display.fillRect(sx, sy, 11, 9, SSD1306_WHITE);
+      else display.drawRect(sx, sy, 11, 9, SSD1306_WHITE);
+    }
+    display.drawRect(32 + cx * 15, 12 + cy * 12, 15, 13, SSD1306_WHITE);
+    display.display(); esperarFrameMillis(25);
+  }
+}
+
+void jogarSudokuMini() {
+  uint8_t fixo[4][4] = {{1,0,0,4},{0,0,1,0},{0,1,0,0},{4,0,0,2}};
+  uint8_t tab[4][4]  = {{1,0,0,4},{0,0,1,0},{0,1,0,0},{4,0,0,2}};
+  int cx = 1, cy = 0;
+  while (true) {
+    atualizarMusicaFundo(true);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 0) { cy = (cy + 3) % 4; esperarVoltarAoCentro(); }
+    if (dir == 2) { cy = (cy + 1) % 4; esperarVoltarAoCentro(); }
+    if (dir == 3) { cx = (cx + 3) % 4; esperarVoltarAoCentro(); }
+    if (dir == 1) { cx = (cx + 1) % 4; esperarVoltarAoCentro(); }
+    if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
+      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+      if (fixo[cy][cx] == 0) {
+        tab[cy][cx] = (tab[cy][cx] % 4) + 1;
+        tocarSom(pinoBuzzer, 760, 25);
+        // Checa se completou corretamente
+        bool ok = true;
+        for (int i = 0; i < 4; i++) {
+          int mL = 0, mC = 0;
+          for (int j = 0; j < 4; j++) {
+            if (tab[i][j] == 0) ok = false;
+            mL |= (1 << tab[i][j]); mC |= (1 << tab[j][i]);
+          }
+          if (mL != 0b11110 || mC != 0b11110) ok = false;
+        }
+        if (ok) { darCoins(30, "SUDOKU COMPLETO!"); return; }
+      }
+    }
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("SUDOKU 4x4 [A]Num"));
+    display.drawFastHLine(34, 37, 60, SSD1306_WHITE);
+    display.drawFastVLine(63, 13, 48, SSD1306_WHITE);
+    for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) {
+      display.setCursor(39 + c * 15, 16 + r * 12);
+      if (tab[r][c]) display.print(tab[r][c]); else display.print(F("."));
+    }
+    display.drawRect(36 + cx * 15, 13 + cy * 12, 12, 11, SSD1306_WHITE);
+    display.display(); esperarFrameMillis(25);
+  }
+}
+
+void jogarForca() {
+  const char* palavras[6] = {"BOLT", "ESP32", "JOGO", "ROBO", "NAVE", "CAIXA"};
+  const char* pal = palavras[random(0, 6)];
+  int len = strlen(pal);
+  bool rev[8] = {false};
+  int erros = 0, letraIdx = 0;
+  while (erros < 6) {
+    atualizarMusicaFundo(true);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 1 || dir == 0) { letraIdx = (letraIdx + 1) % 26; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
+    if (dir == 3 || dir == 2) { letraIdx = (letraIdx + 25) % 26; tocarSom(pinoBuzzer, 480, 15); esperarVoltarAoCentro(); }
+    if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
+      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+      char ch = 'A' + letraIdx;
+      bool achou = false;
+      for (int i = 0; i < len; i++) if (pal[i] == ch) { rev[i] = true; achou = true; }
+      if (achou) {
+        tocarSom(pinoBuzzer, 1100, 60);
+        bool venceu = true;
+        for (int i = 0; i < len; i++) if (!rev[i] && pal[i] >= 'A' && pal[i] <= 'Z') venceu = false;
+        if (venceu) { darCoins(22, "ACERTOU PALAVRA!"); return; }
+      } else {
+        erros++; tocarSom(pinoBuzzer, 200, 100);
+      }
+    }
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("FORCA Erros:")); display.print(erros); display.print(F("/6"));
+    display.setTextSize(2); display.setCursor(10, 18);
+    for (int i = 0; i < len; i++) {
+      if (rev[i] || pal[i] < 'A' || pal[i] > 'Z') display.print(pal[i]);
+      else display.print(F("_"));
+    }
+    display.setTextSize(1); display.setCursor(10, 46);
+    display.print(F("Letra: < ")); display.print((char)('A' + letraIdx)); display.print(F(" > [A]"));
+    display.display(); esperarFrameMillis(25);
+  }
+  darCoins(2, "ENFORCADO!");
+}
+
+void jogarAdivinhaNum() {
+  int segredo = random(1, 101), palpite = 50, tent = 7;
+  const char* dica = "CHUTE 1 a 100";
+  while (tent > 0) {
+    atualizarMusicaFundo(true);
+    processarControleP2();
+    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    int dir = lerDirecaoJoystick();
+    if (dir == 0 && palpite < 100) { palpite++; esperarFrameMillis(45); }
+    if (dir == 2 && palpite > 1) { palpite--; esperarFrameMillis(45); }
+    if (dir == 1 && palpite <= 90) { palpite += 10; esperarVoltarAoCentro(); }
+    if (dir == 3 && palpite >= 11) { palpite -= 10; esperarVoltarAoCentro(); }
+    if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
+      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+      if (palpite == segredo) { tocarSom(pinoBuzzer, 1300, 150); darCoins(25, "ACERTOU O NUM!"); return; }
+      tent--;
+      dica = (palpite < segredo) ? "MAIOR!" : "MENOR!";
+      tocarSom(pinoBuzzer, palpite < segredo ? 700 : 400, 60);
+    }
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("ADIVINHA Tent:")); display.print(tent);
+    display.setCursor(18, 16); display.print(dica);
+    display.setTextSize(2); display.setCursor(44, 34); display.print(palpite);
+    display.display(); esperarFrameMillis(20);
+  }
+  darCoins(2, "ACABOU TENT!");
+}
+
+
+// =========================================================================
+// JOGO 30 (ACAO): ZUMBIS NO INTERIOR 3D FPS (Temporadas 1 a 5 - Contos de Stick)
+// Otimizado para OLED 128x64 com botoes extras do Controle da TV (IR 1, 2, 3, 4)
+// =========================================================================
+struct ZniInimigo {
+  float x, y;
+  uint8_t tipo; // 0=Antigo, 1=Corredor, 2=Vigia
+  int8_t hp;
+  unsigned long stunAte;
+  bool vivo;
+};
+
+void zniMostrarCartao(const char* l1, const char* l2, const char* l3, const char* l4) {
+  display.clearDisplay();
+  display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+  display.setCursor(0, 0);  display.print(l1);
+  display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+  display.setCursor(0, 15); display.print(l2);
+  display.setCursor(0, 27); display.print(l3);
+  display.setCursor(0, 39); display.print(l4);
+  display.setCursor(0, 54); display.print(F("[A] Continuar"));
+  display.display();
+  esperarFrameMillis(300);
+  while (true) {
+    processarControleP2();
+    if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
+      tocarSom(pinoBuzzer, 820, 40);
+      while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) { processarControleP2(); delay(10); }
+      return;
+    }
+    if (botaoBPressionado() || p2BotaoB) return;
+    esperarFrameMillis(20);
+  }
+}
+
+void jogarZumbisInterior() {
+  const char* nomesT[5] = {
+    "T1: Santa Rita D1-28",
+    "T2: 1200km Bahia",
+    "T3: Pedreira & Caio",
+    "T4: Ruinas D149-157",
+    "T5: A Cura & O Mar"
+  };
+  const char* regrasT[5] = {
+    "R#1: Silencio e vida",
+    "R#10: Salva e caca",
+    "R#21: Escuro e deles",
+    "R#36: Frio n segura V",
+    "R#46: Morto nao nada"
+  };
+  const int8_t tempsT[5] = {8, 15, 11, 4, 22};
+
+  const char* mapasT[5][10] = {
+    { // T1: Padaria -> Praca -> Farmacia -> Serra Azul
+      "##########",
+      "#...#...E#",
+      "#.#.#.##.#",
+      "#.#......#",
+      "#.###.##.#",
+      "#.....#..#",
+      "#.###.#.##",
+      "#...#....#",
+      "#..##....#",
+      "##########"
+    },
+    { // T2: Serra Azul -> Posto Carcara -> Ponte -> Lab
+      "##########",
+      "#..#....E#",
+      "#..#.###.#",
+      "#....#...#",
+      "###.##.#.#",
+      "#......#.#",
+      "#.##.###.#",
+      "#.#......#",
+      "#...##...#",
+      "##########"
+    },
+    { // T3: Bueiro -> Tunel Mineracao -> Pedreira -> Hospital
+      "##########",
+      "#....#..E#",
+      "#.####.#.#",
+      "#.#....#.#",
+      "#.#.##.#.#",
+      "#...#....#",
+      "###.#.##.#",
+      "#...#..#.#",
+      "#.#......#",
+      "##########"
+    },
+    { // T4: Hospital Queimado -> Santa Rita Ruinas -> Serra Azul
+      "##########",
+      "#..#...#E#",
+      "#.##.#.#.#",
+      "#....#...#",
+      "#.####.#.#",
+      "#.#....#.#",
+      "#.#.####.#",
+      "#........#",
+      "#..##..#.#",
+      "##########"
+    },
+    { // T5: Dutra -> Aeroporto -> Estadio -> Represa -> O Mar
+      "##########",
+      "#.....#.E#",
+      "#.###.#.##",
+      "#.#......#",
+      "#.#.####.#",
+      "#........#",
+      "##.###.#.#",
+      "#....#.#.#",
+      "#.##.....#",
+      "##########"
+    }
+  };
+
+  int tempSel = 0;
+  while (true) {
+    processarControleP2();
+    int d = lerDirecaoJoystick();
+    if (d == 0 || p2Cima) { tempSel = (tempSel + 4) % 5; tocarSom(pinoBuzzer, 620, 20); esperarVoltarAoCentro(); esperarFrameMillis(180); }
+    if (d == 2 || p2Baixo) { tempSel = (tempSel + 1) % 5; tocarSom(pinoBuzzer, 560, 20); esperarVoltarAoCentro(); esperarFrameMillis(180); }
+    if (botaoBPressionado() || p2BotaoB) { tocarSom(pinoBuzzer, 380, 40); delay(180); return; }
+    if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
+      tocarSom(pinoBuzzer, 920, 50);
+      while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) { processarControleP2(); delay(10); }
+      break;
+    }
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("ZUMBIS NO INTERIOR 3D"));
+    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    for (int i = 0; i < 5; i++) {
+      display.setCursor(0, 12 + i * 9);
+      display.print(tempSel == i ? F(">") : F(" "));
+      display.print(nomesT[i]);
+    }
+    display.setCursor(0, 56); display.print(F("TV:1Sil 2Lan 3It 4Pet"));
+    display.display();
+    esperarFrameMillis(25);
+  }
+
+  if (tempSel == 0) zniMostrarCartao("T1: DIA 1 - 18:00", "Padaria de Santa Rita", "Fuga pelo beco ate a", "Farmacia e Serra Azul");
+  else if (tempSel == 1) zniMostrarCartao("T2: DIA 28 - BAHIA", "Fuja de Serra Azul,", "solte Asriel e chegue", "ao Lab do Litoral!");
+  else if (tempSel == 2) zniMostrarCartao("T3: DIA 53 - PEDREIRA", "Com Caio e Louro,", "salve o Pipoca na", "jaula dos Vigias!");
+  else if (tempSel == 3) zniMostrarCartao("T4: DIA 149 - RUINAS", "Volte a Santa Rita e", "emende o cabo no", "Mar de Giz (4C)!");
+  else zniMostrarCartao("T5: DIA 185 - A CURA", "Aplique o Frasco Ambar", "no Asriel e chegue", "ate O Mar (Dia 365)!");
+
+  float px = 1.5f, py = 8.5f, pang = -1.57f;
+  int hp = 100;
+  int ruido = 10;
+  int bateria = 100;
+  int balas = (tempSel >= 3) ? 4 : 2;
+  bool silencio = false;
+  bool lanterna = false;
+  int itemSel = 1;
+  const char* nomesItem[3] = {"MAO", "FERRO", "PIST"};
+  int8_t tempC = tempsT[tempSel];
+
+  float objX = 8.5f, objY = 1.5f;
+
+  ZniInimigo inis[3] = {
+    {3.5f, 5.5f, 0, 3, 0, true},
+    {6.5f, 3.5f, (uint8_t)(tempSel >= 1 ? 1 : 0), 2, 0, true},
+    {7.5f, 1.8f, (uint8_t)(tempSel >= 2 ? 2 : 0), 4, 0, true}
+  };
+
+  unsigned long ultimoAtk = 0, ultimoDano = 0, ultimoToggle = 0, msgAte = 0;
+  const char* msgHud = "";
+  float zBuf[32];
+
+  while (true) {
+    processarControleP2();
+    atualizarMusicaFundo(true);
+    unsigned long agora = millis();
+
+    if (p2Botao1 && agora - ultimoToggle > 320) {
+      silencio = !silencio;
+      ultimoToggle = agora;
+      tocarSom(pinoBuzzer, silencio ? 420 : 620, 25);
+      msgHud = silencio ? "MODO SILENCIO ON" : "SILENCIO OFF";
+      msgAte = agora + 1200;
+    }
+    if (p2Botao2 && agora - ultimoToggle > 320) {
+      if (bateria > 0) lanterna = !lanterna;
+      else lanterna = false;
+      ultimoToggle = agora;
+      tocarSom(pinoBuzzer, lanterna ? 980 : 380, 25);
+      msgHud = lanterna ? "LANTERNA ON" : "LANTERNA OFF";
+      msgAte = agora + 1200;
+    }
+    if (p2Botao3 && agora - ultimoToggle > 320) {
+      itemSel = (itemSel + 1) % 3;
+      ultimoToggle = agora;
+      tocarSom(pinoBuzzer, 760, 25);
+      msgHud = itemSel == 0 ? "ITEM: MAO/SACOLA" : (itemSel == 1 ? "ITEM: BARRA FERRO" : "ITEM: PISTOLA");
+      msgAte = agora + 1200;
+    }
+    if (p2Botao4 && agora - ultimoToggle > 350) {
+      ultimoToggle = agora;
+      tocarSom(pinoBuzzer, 1100, 40);
+      tocarSom(pinoBuzzer, 850, 40);
+      ruido = min(100, ruido + 18);
+      msgHud = (tempSel == 2) ? "LOURO: VIGIA PERTO!" : "PIPOCA: AU! OBJETIVO ->";
+      msgAte = agora + 1500;
+    }
+
+    if (botaoBPressionado() || p2BotaoB) {
+      while (botaoBPressionado() || p2BotaoB) { processarControleP2(); delay(10); }
+      display.clearDisplay();
+      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      display.setCursor(0, 0); display.print(F("CADERNO DO SEU TIAO"));
+      display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+      display.setCursor(0, 14); display.print(regrasT[tempSel]);
+      display.setCursor(0, 28); display.print(F("Temp: ")); display.print(tempC); display.print(F("C | HP: ")); display.print(hp);
+      display.setCursor(0, 42); display.print(F("[A] Voltar ao jogo"));
+      display.setCursor(0, 54); display.print(F("[B] Sair pro Menu"));
+      display.display();
+      while (true) {
+        processarControleP2();
+        if (botaoAPressionado() || p2BotaoA) {
+          while (botaoAPressionado() || p2BotaoA) { processarControleP2(); delay(10); }
+          break;
+        }
+        if (botaoBPressionado() || p2BotaoB) {
+          while (botaoBPressionado() || p2BotaoB) { processarControleP2(); delay(10); }
+          return;
+        }
+        esperarFrameMillis(20);
+      }
+    }
+
+    int dir = lerDirecaoJoystick();
+    bool mvFrente = (dir == 0 || p2Cima);
+    bool mvTras   = (dir == 2 || p2Baixo);
+    bool virEsq   = (dir == 3 || p2Esq);
+    bool virDir   = (dir == 1 || p2Dir);
+
+    if (virEsq) pang -= 0.11f;
+    if (virDir) pang += 0.11f;
+
+    float vel = silencio ? 0.07f : 0.14f;
+    float nx = px, ny = py;
+    if (mvFrente) { nx += cos(pang) * vel; ny += sin(pang) * vel; }
+    if (mvTras)   { nx -= cos(pang) * vel; ny -= sin(pang) * vel; }
+
+    int mx = (int)nx, my = (int)ny;
+    if (mx >= 0 && mx < 10 && my >= 0 && my < 10) {
+      if (mapasT[tempSel][(int)py][mx] != '#') px = nx;
+      if (mapasT[tempSel][my][(int)px] != '#') py = ny;
+    }
+
+    if (mvFrente || mvTras) {
+      ruido = max(ruido, silencio ? 16 : 54);
+    } else {
+      ruido = max(8, ruido - 2);
+    }
+
+    if (lanterna) {
+      if (agora % 18 == 0 && bateria > 0) bateria--;
+      if (bateria <= 0) lanterna = false;
+    }
+
+    float distObj = hypot(objX - px, objY - py);
+    if ((botaoAPressionado() || p2BotaoA) && distObj < 1.6f) {
+      tocarSom(pinoBuzzer, 1046, 80);
+      tocarSom(pinoBuzzer, 1318, 100);
+      darCoins(8 + tempSel * 2, "TEMPORADA CONCLUIDA!");
+      if (tempSel < 4) {
+        zniMostrarCartao("EPISODIO CONCLUIDO!", regrasT[tempSel], "Voce sobreviveu a", nomesT[tempSel]);
+      } else {
+        zniMostrarCartao("DIA 365 - O MAR!", "R#47: Promessa nao", "tem prazo. Voce zerou", "Zumbis no Interior!");
+      }
+      return;
+    }
+
+    if ((botao8Pressionado() || p2Botao8) && agora - ultimoAtk > 420) {
+      ultimoAtk = agora;
+      if (itemSel == 2) {
+        if (balas > 0) {
+          balas--;
+          ruido = 95;
+          tocarSom(pinoBuzzer, 180, 90);
+          for (int i = 0; i < 3; i++) {
+            if (!inis[i].vivo) continue;
+            float dx = inis[i].x - px, dy = inis[i].y - py;
+            float d = hypot(dx, dy);
+            float angI = atan2(dy, dx) - pang;
+            while (angI > 3.14159f) angI -= 6.28318f;
+            while (angI < -3.14159f) angI += 6.28318f;
+            if (d < 6.5f && fabs(angI) < 0.35f) {
+              inis[i].hp -= 3;
+              if (inis[i].hp <= 0) { inis[i].vivo = false; tocarSom(pinoBuzzer, 520, 60); }
+              break;
+            }
+          }
+        } else {
+          tocarSom(pinoBuzzer, 220, 30);
+          msgHud = "SEM BALAS!"; msgAte = agora + 900;
+        }
+      } else if (itemSel == 1) {
+        ruido = min(100, ruido + 22);
+        tocarSom(pinoBuzzer, 320, 45);
+        for (int i = 0; i < 3; i++) {
+          if (!inis[i].vivo) continue;
+          float dx = inis[i].x - px, dy = inis[i].y - py;
+          float d = hypot(dx, dy);
+          float angI = atan2(dy, dx) - pang;
+          while (angI > 3.14159f) angI -= 6.28318f;
+          while (angI < -3.14159f) angI += 6.28318f;
+          if (d < 2.2f && fabs(angI) < 0.55f) {
+            inis[i].hp -= 2;
+            tocarSom(pinoBuzzer, 150, 50);
+            if (inis[i].hp <= 0) inis[i].vivo = false;
+            break;
+          }
+        }
+      }
+    }
+
+    for (int i = 0; i < 3; i++) {
+      if (!inis[i].vivo) continue;
+      float dx = px - inis[i].x, dy = py - inis[i].y;
+      float d = hypot(dx, dy);
+
+      if (inis[i].tipo == 2 && lanterna && d < 5.5f) {
+        float angI = atan2(-dy, -dx) - pang;
+        while (angI > 3.14159f) angI -= 6.28318f;
+        while (angI < -3.14159f) angI += 6.28318f;
+        if (fabs(angI) < 0.42f) {
+          inis[i].stunAte = agora + 1800;
+          msgHud = "VIGIA CEGADO!"; msgAte = agora + 900;
+        }
+      }
+      if (agora < inis[i].stunAte) continue;
+
+      float alcanceOuvir = (ruido > 60) ? 8.5f : (ruido > 35 ? 4.8f : 2.4f);
+      if (d < alcanceOuvir && d > 0.65f) {
+        float vIn = (inis[i].tipo == 1) ? 0.068f : (inis[i].tipo == 2 ? 0.052f : (tempC <= 10 ? 0.020f : 0.042f));
+        float inx = inis[i].x + (dx / d) * vIn;
+        float iny = inis[i].y + (dy / d) * vIn;
+        if (mapasT[tempSel][(int)inis[i].y][(int)inx] != '#') inis[i].x = inx;
+        if (mapasT[tempSel][(int)iny][(int)inis[i].x] != '#') inis[i].y = iny;
+      }
+
+      if (d < 0.85f && agora - ultimoDano > 950) {
+        ultimoDano = agora;
+        hp -= (inis[i].tipo == 2 ? 22 : 15);
+        tocarSom(pinoBuzzer, 130, 120);
+        if (hp <= 0) {
+          zniMostrarCartao("VOCE FOI MORDIDO!", regrasT[tempSel], "Tente usar Silencio [1]", "e Lanterna [2] no TV!");
+          return;
+        }
+      }
+    }
+
+    display.clearDisplay();
+    float maxVis = lanterna ? 8.0f : 5.2f;
+    for (int col = 0; col < 32; col++) {
+      float rayAng = (pang - 0.52f) + ((float)col / 31.0f) * 1.04f;
+      float rx = cos(rayAng), ry = sin(rayAng);
+      float dist = 0.1f;
+      char hit = '.';
+      while (dist < maxVis) {
+        int tx = (int)(px + rx * dist);
+        int ty = (int)(py + ry * dist);
+        if (tx < 0 || tx >= 10 || ty < 0 || ty >= 10) { hit = '#'; break; }
+        char c = mapasT[tempSel][ty][tx];
+        if (c == '#' || c == 'E') { hit = c; break; }
+        dist += 0.14f;
+      }
+      dist *= cos(rayAng - pang);
+      if (dist < 0.2f) dist = 0.2f;
+      zBuf[col] = dist;
+
+      if (hit != '.') {
+        int h = (int)(44.0f / dist);
+        if (h > 46) h = 46;
+        int y0 = 33 - h / 2;
+        if (y0 < 10) y0 = 10;
+        int x0 = col * 4;
+        if (hit == 'E') {
+          display.fillRect(x0, y0, 3, h, SSD1306_WHITE);
+        } else {
+          display.drawFastVLine(x0, y0, h, SSD1306_WHITE);
+          display.drawFastHLine(x0, y0, 4, SSD1306_WHITE);
+          display.drawFastHLine(x0, y0 + h - 1, 4, SSD1306_WHITE);
+          if (dist < 2.2f) display.drawFastVLine(x0 + 2, y0 + 2, max(1, h - 4), SSD1306_WHITE);
+        }
+      }
+    }
+
+    for (int i = 0; i < 3; i++) {
+      if (!inis[i].vivo) continue;
+      float dx = inis[i].x - px, dy = inis[i].y - py;
+      float d = hypot(dx, dy);
+      if (d > maxVis || d < 0.35f) continue;
+      float angI = atan2(dy, dx) - pang;
+      while (angI > 3.14159f) angI -= 6.28318f;
+      while (angI < -3.14159f) angI += 6.28318f;
+      if (fabs(angI) > 0.56f) continue;
+      int col = (int)(((angI + 0.52f) / 1.04f) * 31.0f);
+      if (col < 0 || col >= 32) continue;
+      if (d >= zBuf[col]) continue;
+      int sh = (int)(36.0f / d);
+      if (sh > 40) sh = 40;
+      int sw = max(3, sh / 3);
+      int sx = col * 4 - sw / 2;
+      int sy = 34 - sh / 2;
+      display.fillRect(sx, sy, sw, sh, SSD1306_WHITE);
+      if (inis[i].tipo == 2 && sw >= 4) {
+        display.drawPixel(sx + 1, sy + 2, SSD1306_BLACK);
+        display.drawPixel(sx + sw - 2, sy + 2, SSD1306_BLACK);
+      }
+    }
+
+    display.drawFastHLine(62, 33, 5, SSD1306_WHITE);
+    display.drawFastVLine(64, 31, 5, SSD1306_WHITE);
+    if (itemSel == 1) display.drawLine(98, 54, 112, 42, SSD1306_WHITE);
+    else if (itemSel == 2) display.fillRect(102, 46, 10, 8, SSD1306_WHITE);
+
+    display.fillRect(0, 0, 128, 9, SSD1306_BLACK);
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0);
+    display.print(F("HP")); display.print(hp);
+    display.print(F(" ")); display.print(ruido); display.print(F("dB "));
+    if (silencio) display.print(F("S"));
+    if (lanterna) display.print(F("L"));
+    display.print(F(" ")); display.print(nomesItem[itemSel]);
+    if (itemSel == 2) { display.print(F(":")); display.print(balas); }
+
+    display.fillRect(0, 55, 128, 9, SSD1306_BLACK);
+    display.setCursor(0, 56);
+    if (distObj < 1.6f) {
+      display.print(F("[A] INTERAGIR OBJETIVO!"));
+    } else if (agora < msgAte) {
+      display.print(msgHud);
+    } else {
+      display.print(F("T")); display.print(tempSel + 1);
+      display.print(F(" ")); display.print(tempC); display.print(F("C Obj:"));
+      display.print((int)distObj); display.print(F("m"));
+    }
+
+    display.display();
+    esperarFrameMillis(30);
+  }
+}
+
+void setup() {
+  setCpuFrequencyMhz(80);
+  WiFi.mode(WIFI_OFF);
+  Serial.begin(9600);
+  pinMode(pinoBotaoStart, INPUT_PULLUP);
+  pinMode(PINO_BOTAO_SAIR, INPUT_PULLUP);
+  IrReceiver.begin(pinoIR, DISABLE_LED_FEEDBACK);
+  pinMode(pinoBotaoJoystick, INPUT_PULLUP);
+  pinMode(pinoBuzzer, OUTPUT);
+
+  EEPROM.begin(EEPROM_SIZE);
+  carregarDadosSistemaEEPROM();
+
+  Wire.begin();
+  Wire.setClock(400000);
+  display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  display.clearDisplay();
+  display.setTextSize(2); display.setTextColor(SSD1306_WHITE);
+  display.setCursor(10, 15); display.print(F("BOLT"));
+  display.setCursor(10, 35); display.print(F("CONSOLE"));
+  display.display();
+  delay(1000);
+  ultimaAtividade = millis();
+  tempoBoot = millis();
+}
+
+void loop() {
+  rodarMenuNaTela();
+
+  do {
+    sairParaMenu = true;
+    escolherNovaMusicaFundo(categoriaSelecionada == 1);
+
+    if (categoriaSelecionada == 0) {
+      switch (submenuSelecionado) {
+        case 0: jogarSnake(); break;
+        case 1: jogarPong(); break;
+        case 2: jogarFlappyBird(); break;
+        case 3: jogarBreakout(); break;
+        case 4: jogarInvasaoEspacial(); break;
+        case 5: jogarSemaforo(); break;
+        case 6: jogarDinoRun(); break;
+        case 7: jogarTetris(); break;
+        case 8: jogarGeometryDash(); break;
+        case 9: jogarPacMan(); break;
+        case 10: jogarSpaceDodge(); break;
+        case 11: jogarCoinRush(); break;
+        case 12: jogarCorridaTurbo(); break;
+        case 13: jogarBossFight(); break;
+        case 14: jogarStreetFighter(); break;
+        case 15: jogarPescaria(); break;
+        case 16: jogarShooter(); break;
+        case 17: jogarBedWars3D(); break;
+        case 18: jogarAsteroides(); break;
+        case 19: jogarFrogger(); break;
+        case 20: jogarBattleRoyale(); break;
+        case 21: jogarSubmarino(); break;
+        case 22: jogarMinicraft3D(); break;
+        case 23: jogarDoom3D(); break;
+        case 24: jogarHelicoptero(); break;
+        case 25: jogarDefesaTorre(); break;
+        case 26: jogarEsquivaLaser(); break;
+        case 27: jogarNinjaJump(); break;
+        case 28: jogarTankArena(); break;
+        default: jogarZumbisInterior(); break;
+      }
+    } else if (categoriaSelecionada == 1) {
+      switch (submenuSelecionado) {
+        case 0: jogarJogoDaSenha(); break;
+        case 1: jogarCortaFios(); break;
+        case 2: jogarCampoMinado(); break;
+        case 3: jogarJogoDaVelha(); break;
+        case 4: jogarMatematica(); break;
+        case 5: jogarDesenhar(); break;
+        case 6: jogar2048(); break;
+        case 7: jogarMemoria(); break;
+        case 8: jogarReflexoDuplo(); break;
+        case 9: jogarBlackjack(); break;
+        case 10: jogarXadrez(); break;
+        case 11: jogarFugaPrisao(); break;
+        case 12: jogarLabirinto(); break;
+        case 13: jogarBatalhaNaval(); break;
+        case 14: jogarTorreHanoi(); break;
+        case 15: jogarLightsOut(); break;
+        case 16: jogarSudokuMini(); break;
+        case 17: jogarForca(); break;
+        case 18: jogarAdivinhaNum(); break;
+        default: if (jukeboxDesbloqueada) menuJukebox(); break;
+      }
+    } else if (categoriaSelecionada == 2) {
+      rodarEditorOuJogarMapa(submenuSelecionado);
+    } else if (categoriaSelecionada == 3) {
+      gerenciarArmazenamento(submenuSelecionado);
+    }
+
+    pararMusicaFundo();
+    display.ssd1306_command(SSD1306_NORMALDISPLAY);
+  } while (!sairParaMenu);
+
+  acordarTelaSeDormindo();
+}

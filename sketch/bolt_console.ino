@@ -6,6 +6,12 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <Update.h>
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+
+#define BOLT_VERSAO "v29"
+const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
+const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
 #include <IRremote.hpp>
 
 
@@ -1027,6 +1033,140 @@ bool digitarTextoOLED(const char* titulo, String &saida) {
   }
 }
 
+void verificarEAtualizarGitHub() {
+  display.clearDisplay();
+  display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+  display.setCursor(4, 14); display.print(F("VERIFICANDO GITHUB..."));
+  display.setCursor(4, 28); display.print(F("Atual: ")); display.print(F(BOLT_VERSAO));
+  display.setCursor(4, 46); display.print(F("Aguarde..."));
+  display.display();
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  http.setTimeout(10000);
+  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+
+  if (!http.begin(client, GITHUB_VER_URL)) {
+    display.clearDisplay();
+    display.setCursor(4, 22); display.print(F("Erro ao abrir GitHub"));
+    display.setCursor(4, 36); display.print(F("Abrindo OTA manual..."));
+    display.display();
+    delay(1200);
+    return;
+  }
+
+  int httpCode = http.GET();
+  if (httpCode != HTTP_CODE_OK) {
+    http.end();
+    display.clearDisplay();
+    display.setCursor(4, 18); display.print(F("GitHub HTTP ")); display.print(httpCode);
+    display.setCursor(4, 34); display.print(F("Abrindo OTA manual..."));
+    display.display();
+    delay(1300);
+    return;
+  }
+
+  String novaVer = http.getString();
+  http.end();
+  novaVer.trim();
+
+  if (novaVer.length() == 0 || novaVer == String(BOLT_VERSAO)) {
+    display.clearDisplay();
+    display.setCursor(6, 16); display.print(F("JA ESTA ATUALIZADO!"));
+    display.setCursor(6, 30); display.print(F("Versao: ")); display.print(F(BOLT_VERSAO));
+    display.setCursor(6, 46); display.print(F("Abrindo OTA manual..."));
+    display.display();
+    tocarSom(pinoBuzzer, 1100, 70);
+    delay(1500);
+    return;
+  }
+
+  // Nova versao encontrada! Baixar latest.bin automaticamente
+  display.clearDisplay();
+  display.setCursor(4, 10); display.print(F("NOVA VERSAO: ")); display.print(novaVer);
+  display.setCursor(4, 24); display.print(F("BAIXANDO DO GITHUB..."));
+  display.setCursor(4, 40); display.print(F("NAO DESLIGUE!"));
+  display.display();
+  tocarSom(pinoBuzzer, 880, 60); tocarSom(pinoBuzzer, 1320, 80);
+
+  if (!http.begin(client, GITHUB_BIN_URL)) {
+    display.clearDisplay();
+    display.setCursor(4, 24); display.print(F("Falha no link .bin"));
+    display.display(); delay(1400);
+    return;
+  }
+
+  httpCode = http.GET();
+  if (httpCode != HTTP_CODE_OK) {
+    http.end();
+    display.clearDisplay();
+    display.setCursor(4, 20); display.print(F("Erro .bin HTTP ")); display.print(httpCode);
+    display.display(); delay(1500);
+    return;
+  }
+
+  int totalLen = http.getSize();
+  bool canBegin = Update.begin(totalLen > 0 ? totalLen : UPDATE_SIZE_UNKNOWN);
+  if (!canBegin) {
+    http.end();
+    display.clearDisplay();
+    display.setCursor(4, 24); display.print(F("Sem espaco p/ OTA!"));
+    display.display(); delay(1500);
+    return;
+  }
+
+  WiFiClient* stream = http.getStreamPtr();
+  uint8_t buf[1024];
+  size_t escrito = 0;
+  int ultPct = -1;
+  unsigned long semDados = millis();
+
+  while (http.connected() && (totalLen <= 0 || (int)escrito < totalLen)) {
+    size_t disp = stream->available();
+    if (disp > 0) {
+      int lido = stream->readBytes(buf, min(disp, sizeof(buf)));
+      if (lido > 0) {
+        Update.write(buf, lido);
+        escrito += lido;
+        semDados = millis();
+        if (totalLen > 0) {
+          int pct = (int)((escrito * 100UL) / (size_t)totalLen);
+          if (pct != ultPct && (pct % 5 == 0 || pct == 100)) {
+            ultPct = pct;
+            display.clearDisplay();
+            display.setCursor(4, 8);  display.print(F("ATUALIZANDO ")); display.print(novaVer);
+            display.drawRect(8, 26, 112, 12, SSD1306_WHITE);
+            display.fillRect(10, 28, (pct * 108) / 100, 8, SSD1306_WHITE);
+            display.setCursor(52, 44); display.print(pct); display.print(F("%"));
+            display.display();
+          }
+        }
+      }
+    } else {
+      if (millis() - semDados > 10000) break;
+      delay(5);
+    }
+  }
+  http.end();
+
+  if (Update.end(true)) {
+    display.clearDisplay();
+    display.setCursor(14, 18); display.print(F("ATUALIZADO!"));
+    display.setCursor(14, 34); display.print(F("REINICIANDO..."));
+    display.display();
+    tocarSom(pinoBuzzer, 1000, 100); tocarSom(pinoBuzzer, 1400, 150);
+    delay(700);
+    ESP.restart();
+  } else {
+    display.clearDisplay();
+    display.setCursor(4, 22); display.print(F("ERRO AO GRAVAR OTA!"));
+    display.setCursor(4, 36); display.print(F("Abrindo OTA manual..."));
+    display.display();
+    delay(1500);
+  }
+}
+
 void modoAtualizarWiFi() {
   pararMusicaFundo();
 
@@ -1186,6 +1326,7 @@ void modoAtualizarWiFi() {
     ip = WiFi.localIP();
     tocarSom(pinoBuzzer, 1000, 80);
     tocarSom(pinoBuzzer, 1320, 100);
+    verificarEAtualizarGitHub();
   }
 
   WebServer server(80);

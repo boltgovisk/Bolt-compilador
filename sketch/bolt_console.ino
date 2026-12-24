@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v32"
+#define BOLT_VERSAO "v34"
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
 #include <IRremote.hpp>
@@ -20,7 +20,10 @@ const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-
 #define OLED_RESET -1
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 
-#define EEPROM_SIZE 3648
+#define EEPROM_SIZE 4096
+#define EEPROM_ADDR_WIFI 3660
+#define EEPROM_WIFI_MAGIC 0x57
+#define MAX_WIFI_SALVOS 4
 #define EEPROM_ADDR_MAGIC 0
 #define EEPROM_ADDR_SYS 3500
 #define EEPROM_MAGIC_VAL 0x42
@@ -1323,123 +1326,188 @@ void verificarEAtualizarGitHub() {
   }
 }
 
+struct RedeWifiSalva {
+  char ssid[33];
+  char senha[65];
+};
+
+struct BancoWifiEEPROM {
+  uint8_t magic;
+  uint8_t qtd;
+  RedeWifiSalva redes[MAX_WIFI_SALVOS];
+};
+
+void carregarBancoWifi(BancoWifiEEPROM &banco) {
+  EEPROM.get(EEPROM_ADDR_WIFI, banco);
+  if (banco.magic != EEPROM_WIFI_MAGIC || banco.qtd > MAX_WIFI_SALVOS) {
+    memset(&banco, 0, sizeof(banco));
+    banco.magic = EEPROM_WIFI_MAGIC;
+    banco.qtd = 0;
+  }
+}
+
+void salvarRedeWifiEEPROM(const String &ssid, const String &senha) {
+  if (ssid.length() == 0) return;
+  BancoWifiEEPROM banco;
+  carregarBancoWifi(banco);
+
+  // Se ja existe, atualiza a senha
+  for (int i = 0; i < banco.qtd; i++) {
+    if (ssid.equals(banco.redes[i].ssid)) {
+      strncpy(banco.redes[i].senha, senha.c_str(), 64);
+      banco.redes[i].senha[64] = '\0';
+      EEPROM.put(EEPROM_ADDR_WIFI, banco);
+      EEPROM.commit();
+      return;
+    }
+  }
+
+  // Se esta cheio, desloca para manter as mais recentes
+  int idx = banco.qtd;
+  if (idx >= MAX_WIFI_SALVOS) {
+    for (int i = 0; i < MAX_WIFI_SALVOS - 1; i++) banco.redes[i] = banco.redes[i + 1];
+    idx = MAX_WIFI_SALVOS - 1;
+  } else {
+    banco.qtd++;
+  }
+  strncpy(banco.redes[idx].ssid, ssid.c_str(), 32);
+  banco.redes[idx].ssid[32] = '\0';
+  strncpy(banco.redes[idx].senha, senha.c_str(), 64);
+  banco.redes[idx].senha[64] = '\0';
+  EEPROM.put(EEPROM_ADDR_WIFI, banco);
+  EEPROM.commit();
+}
+
+bool buscarSenhaSalvaEEPROM(const String &ssid, String &senhaOut) {
+  BancoWifiEEPROM banco;
+  carregarBancoWifi(banco);
+  for (int i = 0; i < banco.qtd; i++) {
+    if (ssid.equals(banco.redes[i].ssid)) {
+      senhaOut = String(banco.redes[i].senha);
+      return true;
+    }
+  }
+  return false;
+}
+
 void modoAtualizarWiFi() {
   pararMusicaFundo();
 
-  // Menu de escolha de rede Wi-Fi
-  int opWifi = 0;
-  const int totalOp = 4;
   String ssidEscolhido = "";
   String senhaEscolhida = "";
   bool usarModoAP = false;
+  bool conectou = false;
+  IPAddress ip;
 
-  while (true) {
-    int dir = lerDirecaoJoystick();
-    if (dir == 2) { opWifi = (opWifi + 1) % totalOp; tocarSom(pinoBuzzer, 560, 20); esperarVoltarAoCentro(); }
-    if (dir == 0) { opWifi = (opWifi - 1 + totalOp) % totalOp; tocarSom(pinoBuzzer, 620, 20); esperarVoltarAoCentro(); }
-    if (botaoBPressionado()) {
-      tocarSom(pinoBuzzer, 380, 40);
-      while (botaoBPressionado()) delay(10);
-      return;
-    }
+  // 1. Escaneia redes disponiveis imediatamente
+  display.clearDisplay();
+  display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+  display.setCursor(10, 26); display.print(F("BUSCANDO REDES..."));
+  display.display();
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("ESCOLHA O WI-FI"));
-    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
-    display.setCursor(2, 14); display.print(opWifi == 0 ? F("> dark (Jogos)") : F("  dark (Jogos)"));
-    display.setCursor(2, 26); display.print(opWifi == 1 ? F("> groot (Diario)") : F("  groot (Diario)"));
-    display.setCursor(2, 38); display.print(opWifi == 2 ? F("> Buscar redes...") : F("  Buscar redes..."));
-    display.setCursor(2, 50); display.print(opWifi == 3 ? F("> Modo AP (Direto)") : F("  Modo AP (Direto)"));
-    display.display();
+  WiFi.mode(WIFI_STA);
+  WiFi.disconnect();
+  delay(100);
+  int n = WiFi.scanNetworks();
 
-    if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
-      while (botaoAPressionado() || botao8Pressionado() || p2BotaoA) delay(10);
-      tocarSom(pinoBuzzer, 860, 45);
-      if (opWifi == 0) {
-        ssidEscolhido = "dark";
-        senhaEscolhida = "S05011995";
-        break;
-      } else if (opWifi == 1) {
-        ssidEscolhido = "groot";
-        senhaEscolhida = "S05011995";
-        break;
-      } else if (opWifi == 3) {
-        usarModoAP = true;
-        break;
-      } else {
-        // Buscar redes Wi-Fi por perto
+  // 2. Verifica se alguma rede encontrada ja esta salva na EEPROM
+  if (n > 0) {
+    for (int i = 0; i < n; i++) {
+      String s = WiFi.SSID(i);
+      String p = "";
+      if (buscarSenhaSalvaEEPROM(s, p)) {
+        ssidEscolhido = s;
+        senhaEscolhida = p;
         display.clearDisplay();
         display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-        display.setCursor(10, 26); display.print(F("BUSCANDO REDES..."));
+        display.setCursor(4, 10); display.print(F("REDE SALVA ACHADA!"));
+        display.setCursor(4, 24); display.print(ssidEscolhido);
+        display.setCursor(4, 44); display.print(F("Conectando... [B]Sair"));
         display.display();
 
-        WiFi.mode(WIFI_STA);
-        WiFi.disconnect();
-        delay(100);
-        int n = WiFi.scanNetworks();
-        if (n <= 0) {
-          display.clearDisplay();
-          display.setCursor(8, 26); display.print(F("Nenhuma rede achada"));
-          display.display();
-          delay(1200);
-          WiFi.mode(WIFI_OFF);
-          continue;
-        }
-
-        int selRede = 0, primVis = 0;
-        bool escolheu = false;
-        while (true) {
-          int d2 = lerDirecaoJoystick();
-          if (d2 == 2) { selRede = (selRede + 1) % n; tocarSom(pinoBuzzer, 560, 15); esperarVoltarAoCentro(); }
-          if (d2 == 0) { selRede = (selRede - 1 + n) % n; tocarSom(pinoBuzzer, 620, 15); esperarVoltarAoCentro(); }
-          if (botaoBPressionado()) {
-            while (botaoBPressionado()) delay(10);
+        WiFi.begin(ssidEscolhido.c_str(), senhaEscolhida.c_str());
+        unsigned long tIni = millis();
+        while (millis() - tIni < 10000) {
+          if (WiFi.status() == WL_CONNECTED) { conectou = true; break; }
+          if (botaoBPressionado() || p2BotaoB) {
+            while (botaoBPressionado() || p2BotaoB) delay(10);
             break;
           }
-          if (selRede < primVis) primVis = selRede;
-          if (selRede >= primVis + 4) primVis = selRede - 3;
-
-          display.clearDisplay();
-          display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-          display.setCursor(0, 0); display.print(F("REDES (")); display.print(n); display.print(F(") [B]Volta"));
-          display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
-          for (int k = 0; k < 4; k++) {
-            int rIdx = primVis + k;
-            if (rIdx >= n) break;
-            display.setCursor(2, 13 + k * 12);
-            display.print(selRede == rIdx ? F(">") : F(" "));
-            String nm = WiFi.SSID(rIdx);
-            if (nm.length() > 17) nm = nm.substring(0, 17);
-            display.print(nm);
-          }
-          display.display();
-
-          if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
-            while (botaoAPressionado() || botao8Pressionado() || p2BotaoA) delay(10);
-            ssidEscolhido = WiFi.SSID(selRede);
-            if (ssidEscolhido == "dark" || ssidEscolhido == "groot") {
-              senhaEscolhida = "S05011995";
-              escolheu = true;
-            } else {
-              senhaEscolhida = "";
-              if (digitarTextoOLED("SENHA DO WI-FI:", senhaEscolhida)) {
-                escolheu = true;
-              }
-            }
-            break;
-          }
-          delay(20);
+          delay(100);
         }
-        WiFi.scanDelete();
-        if (escolheu) break;
-        WiFi.mode(WIFI_OFF);
+        if (conectou) break;
+        WiFi.disconnect(true);
       }
     }
-    delay(20);
   }
 
-  IPAddress ip;
+  // 3. Se nao conectou automaticamente em nenhuma rede salva, mostra as redes disponiveis
+  if (!conectou) {
+    int totalOp = (n > 0 ? n : 0) + 1; // redes encontradas + Modo AP (Direto) no final
+    int selRede = 0, primVis = 0;
+    bool escolheu = false;
+
+    while (true) {
+      processarControleP2();
+      int d2 = lerDirecaoJoystick();
+      if (d2 == 2 || p2Baixo) { selRede = (selRede + 1) % totalOp; tocarSom(pinoBuzzer, 560, 15); esperarVoltarAoCentro(); }
+      if (d2 == 0 || p2Cima) { selRede = (selRede - 1 + totalOp) % totalOp; tocarSom(pinoBuzzer, 620, 15); esperarVoltarAoCentro(); }
+      if (botaoBPressionado() || p2BotaoB) {
+        tocarSom(pinoBuzzer, 380, 40);
+        while (botaoBPressionado() || p2BotaoB) delay(10);
+        WiFi.scanDelete();
+        WiFi.mode(WIFI_OFF);
+        return;
+      }
+      if (selRede < primVis) primVis = selRede;
+      if (selRede >= primVis + 4) primVis = selRede - 3;
+
+      display.clearDisplay();
+      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      display.setCursor(0, 0); display.print(F("REDES (")); display.print(n > 0 ? n : 0); display.print(F(") [B]Volta"));
+      display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+      for (int k = 0; k < 4; k++) {
+        int rIdx = primVis + k;
+        if (rIdx >= totalOp) break;
+        display.setCursor(2, 13 + k * 12);
+        display.print(selRede == rIdx ? F(">") : F(" "));
+        if (rIdx == totalOp - 1) {
+          display.print(F("Modo AP (Direto)"));
+        } else {
+          String nm = WiFi.SSID(rIdx);
+          if (nm.length() > 17) nm = nm.substring(0, 17);
+          display.print(nm);
+        }
+      }
+      display.display();
+
+      if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
+        while (botaoAPressionado() || botao8Pressionado() || p2BotaoA) delay(10);
+        tocarSom(pinoBuzzer, 860, 45);
+        if (selRede == totalOp - 1) {
+          usarModoAP = true;
+          escolheu = true;
+        } else {
+          ssidEscolhido = WiFi.SSID(selRede);
+          senhaEscolhida = "";
+          if (digitarTextoOLED("SENHA DO WI-FI:", senhaEscolhida)) {
+            escolheu = true;
+          }
+        }
+        break;
+      }
+      delay(20);
+    }
+    WiFi.scanDelete();
+    if (!escolheu) {
+      WiFi.mode(WIFI_OFF);
+      return;
+    }
+  } else {
+    WiFi.scanDelete();
+  }
+
+  // 4. Conecta (se ainda nao estiver conectado) e salva na EEPROM ao conectar
   if (usarModoAP) {
     display.clearDisplay();
     display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
@@ -1449,35 +1517,38 @@ void modoAtualizarWiFi() {
     WiFi.softAP("BoltConsole_OTA", "12345678");
     ip = WiFi.softAPIP();
   } else {
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(4, 16); display.print(F("CONECTANDO EM:"));
-    display.setCursor(4, 28); display.print(ssidEscolhido);
-    display.setCursor(4, 46); display.print(F("[B] Cancelar"));
-    display.display();
-
-    WiFi.mode(WIFI_STA);
-    WiFi.begin(ssidEscolhido.c_str(), senhaEscolhida.c_str());
-    unsigned long tIni = millis();
-    bool conectou = false;
-    while (millis() - tIni < 12000) {
-      if (WiFi.status() == WL_CONNECTED) { conectou = true; break; }
-      if (botaoBPressionado()) {
-        while (botaoBPressionado()) delay(10);
-        break;
-      }
-      delay(100);
-    }
     if (!conectou) {
-      WiFi.disconnect(true);
-      WiFi.mode(WIFI_OFF);
       display.clearDisplay();
-      display.setCursor(8, 22); display.print(F("FALHA AO CONECTAR!"));
-      display.setCursor(8, 36); display.print(F("Verifique a senha."));
+      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      display.setCursor(4, 16); display.print(F("CONECTANDO EM:"));
+      display.setCursor(4, 28); display.print(ssidEscolhido);
+      display.setCursor(4, 46); display.print(F("[B] Cancelar"));
       display.display();
-      tocarSom(pinoBuzzer, 200, 250);
-      delay(1400);
-      return;
+
+      WiFi.mode(WIFI_STA);
+      WiFi.begin(ssidEscolhido.c_str(), senhaEscolhida.c_str());
+      unsigned long tIni = millis();
+      while (millis() - tIni < 12000) {
+        if (WiFi.status() == WL_CONNECTED) { conectou = true; break; }
+        if (botaoBPressionado() || p2BotaoB) {
+          while (botaoBPressionado() || p2BotaoB) delay(10);
+          break;
+        }
+        delay(100);
+      }
+      if (!conectou) {
+        WiFi.disconnect(true);
+        WiFi.mode(WIFI_OFF);
+        display.clearDisplay();
+        display.setCursor(8, 22); display.print(F("FALHA AO CONECTAR!"));
+        display.setCursor(8, 36); display.print(F("Verifique a senha."));
+        display.display();
+        tocarSom(pinoBuzzer, 200, 250);
+        delay(1400);
+        return;
+      }
+      // Conectou com sucesso -> salva nome da rede e senha na EEPROM!
+      salvarRedeWifiEEPROM(ssidEscolhido, senhaEscolhida);
     }
     ip = WiFi.localIP();
     tocarSom(pinoBuzzer, 1000, 80);
@@ -6266,218 +6337,199 @@ void jogarZumbisInterior() {
 // JOGO 31 (ACAO): UNDERTALE BOSSES (8 Bosses + FIGHT / ACT / ITEM / MERCY)
 // Bosses: Toriel, Papyrus, Undyne, Mettaton, Asgore, Omega Flowey, Asriel, Sans
 // =========================================================================
+struct NotaUT { uint16_t freq; uint16_t durMs; };
+
 void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxNota) {
   if (!somLigado) return;
   unsigned long agora = millis();
   if (agora < sfxAte || agora < proxNota) return;
 
-  // =====================================================================
-  // MELODIAS COMPLETAS DOS BOSSES DE UNDERTALE (Partes A + B + Refrao)
-  // =====================================================================
-
-  // --- TORIEL: Fallen Down (64 passos - melodia completa A + B) ---
-  static const uint16_t mFallenDown[64] = {
-    // Parte A
-    370,277,370,277, 370,277,370,277, 330,277,330,277, 294,247,294,0,
-    370,277,370,277, 370,277,440,370, 330,277,330,277, 294,0,247,0,
-    // Parte B (subida emocional)
-    494,0,440,370,   330,0,294,277,   294,330,370,440, 370,0,330,0,
-    494,0,440,370,   554,0,494,440,   370,330,294,277, 247,0,0,0
+  static const NotaUT mFallenDown[45] PROGMEM = {
+    {370,280}, {277,280}, {370,280}, {277,280}, {370,280}, {277,280}, {330,280}, {277,280},
+    {330,280}, {294,280}, {247,280}, {294,280}, {370,280}, {277,280}, {370,280}, {277,280},
+    {440,280}, {370,280}, {330,280}, {277,280}, {330,280}, {294,560}, {247,280}, {494,420},
+    {440,140}, {370,280}, {330,420}, {294,140}, {277,280}, {294,280}, {330,280}, {370,280},
+    {440,560}, {370,280}, {494,420}, {440,140}, {370,280}, {554,420}, {494,140}, {440,280},
+    {370,280}, {330,280}, {294,280}, {247,560}, {0,280}
   };
 
-  // --- TORIEL: Heartache (64 passos - melodia completa de batalha) ---
-  static const uint16_t mHeartache[64] = {
-    // Tema principal
-    294,349,440,349, 466,440,392,349, 330,392,440,392, 349,330,294,0,
-    294,349,440,523, 587,523,466,440, 392,440,466,440, 392,349,330,0,
-    // Desenvolvimento dramatico
-    587,0,523,466,   440,0,392,349,   466,0,440,392,   349,0,330,294,
-    349,392,440,466, 523,466,440,392, 440,392,349,330, 294,0,0,0
+  static const NotaUT mHeartache[46] PROGMEM = {
+    {466,240}, {349,120}, {466,120}, {523,240}, {554,240}, {523,120}, {466,120}, {440,240},
+    {466,240}, {349,120}, {466,120}, {523,240}, {554,480}, {698,240}, {622,240}, {554,120},
+    {523,120}, {466,240}, {523,240}, {466,120}, {440,120}, {349,240}, {466,240}, {523,120},
+    {554,120}, {622,240}, {698,480}, {0,240}, {698,240}, {622,240}, {554,240}, {523,240},
+    {466,240}, {440,240}, {466,240}, {554,240}, {698,240}, {622,480}, {523,240}, {554,240},
+    {523,240}, {466,240}, {440,240}, {349,240}, {440,240}, {466,720}
   };
 
-  // --- PAPYRUS: Nyeh Heh Heh! (64 passos - encontro completo) ---
-  static const uint16_t mNyeh[64] = {
-    294,349,440,349, 294,349,440,523, 466,440,392,349, 330,392,440,0,
-    294,349,440,349, 523,466,440,392, 349,392,440,349, 330,294,294,0,
-    // Ponte saltitante
-    440,0,440,466,   523,0,466,440,   392,0,392,440,   466,0,440,392,
-    349,392,440,523, 587,523,466,440, 392,349,330,277, 294,0,0,0
+  static const NotaUT mNyeh[38] PROGMEM = {
+    {294,115}, {349,115}, {440,230}, {349,115}, {294,115}, {349,115}, {440,115}, {523,230},
+    {466,230}, {440,230}, {392,230}, {349,115}, {392,115}, {440,230}, {349,115}, {294,115},
+    {330,230}, {220,230}, {294,460}, {0,230}, {440,115}, {440,115}, {466,230}, {523,230},
+    {466,230}, {440,115}, {392,115}, {349,230}, {392,230}, {440,230}, {587,230}, {523,230},
+    {466,230}, {440,230}, {392,115}, {349,115}, {330,230}, {294,460}
   };
 
-  // --- PAPYRUS: Bonetrousle (64 passos - batalha completa acelerada) ---
-  static const uint16_t mBonetrousle[64] = {
-    // Parte A (energia maxima)
-    294,440,349,440, 294,440,587,523, 466,440,392,349, 330,440,587,440,
-    294,440,349,440, 523,466,440,392, 349,440,523,466, 440,392,349,330,
-    // Parte B (solo agudo)
-    587,0,587,659,   698,659,587,523, 466,0,466,523,   587,523,466,440,
-    392,440,466,523, 587,659,698,587, 523,466,440,392, 349,330,294,0
+  static const NotaUT mBonetrousle[53] PROGMEM = {
+    {294,100}, {440,100}, {349,100}, {440,100}, {294,100}, {440,100}, {523,200}, {466,100},
+    {440,100}, {392,100}, {349,100}, {330,100}, {392,100}, {440,200}, {294,100}, {440,100},
+    {349,100}, {440,100}, {587,100}, {523,100}, {466,100}, {440,100}, {392,100}, {349,100},
+    {330,100}, {294,100}, {330,100}, {440,100}, {294,200}, {587,200}, {587,100}, {659,100},
+    {698,200}, {659,100}, {587,100}, {523,200}, {523,100}, {587,100}, {659,200}, {587,100},
+    {523,100}, {466,100}, {523,100}, {587,100}, {659,100}, {698,200}, {587,200}, {523,100},
+    {466,100}, {440,100}, {392,100}, {440,200}, {587,200}
   };
 
-  // --- UNDYNE: Spear of Justice (64 passos - tema heroico completo) ---
-  static const uint16_t mSpear[64] = {
-    // Parte A
-    330,330,392,440, 494,440,392,330, 294,330,392,440, 494,587,659,0,
-    659,587,494,440, 392,440,494,587, 659,0,587,494,   440,392,330,0,
-    // Parte B (refrao guerreiro)
-    494,0,587,0,     659,659,784,659, 587,494,440,494, 587,0,494,0,
-    392,440,494,587, 659,784,880,784, 659,587,494,440, 392,330,330,0
+  static const NotaUT mSpear[33] PROGMEM = {
+    {330,115}, {330,115}, {392,230}, {440,230}, {494,230}, {440,115}, {392,115}, {330,230},
+    {294,230}, {330,230}, {392,230}, {440,230}, {494,230}, {587,230}, {659,460}, {587,230},
+    {494,230}, {440,230}, {392,230}, {440,230}, {494,230}, {659,230}, {587,230}, {494,230},
+    {440,230}, {392,115}, {440,115}, {494,230}, {587,230}, {659,230}, {784,230}, {740,230},
+    {659,460}
   };
 
-  // --- UNDYNE: Battle Against a True Hero (64 passos - Undying) ---
-  static const uint16_t mTrueHero[64] = {
-    // Intro epica + melodia principal
-    294,349,440,587, 523,466,440,392, 349,440,523,659, 587,523,440,0,
-    294,349,440,587, 659,587,523,466, 440,523,587,659, 698,659,587,0,
-    // Climax dramatico
-    698,0,659,587,   523,0,466,440,   523,587,659,698, 784,0,698,659,
-    587,523,466,440, 466,523,587,659, 587,523,440,392, 349,330,294,0
+  static const NotaUT mTrueHero[30] PROGMEM = {
+    {392,200}, {466,200}, {587,200}, {784,200}, {698,200}, {622,200}, {587,200}, {523,200},
+    {466,200}, {587,200}, {698,200}, {880,200}, {784,400}, {698,200}, {587,200}, {622,200},
+    {587,200}, {523,200}, {466,200}, {523,200}, {587,200}, {622,200}, {698,200}, {784,200},
+    {698,200}, {622,200}, {587,200}, {523,200}, {466,200}, {392,400}
   };
 
-  // --- METTATON: Metal Crusher (64 passos - forma de caixa) ---
-  static const uint16_t mMetalCrusher[64] = {
-    330,330,440,330, 494,330,523,494, 330,330,440,330, 392,349,330,0,
-    330,330,440,330, 523,494,440,392, 440,494,523,587, 659,587,523,0,
-    // Parte B robotica
-    659,0,587,523,   494,0,440,392,   440,440,494,523, 587,0,523,494,
-    330,392,440,494, 523,494,440,392, 440,392,349,330, 330,0,0,0
+  static const NotaUT mMetalCrusher[36] PROGMEM = {
+    {330,115}, {330,115}, {440,230}, {330,115}, {494,230}, {330,115}, {523,230}, {494,230},
+    {440,230}, {392,230}, {330,115}, {330,115}, {440,230}, {330,115}, {494,230}, {330,115},
+    {523,230}, {587,230}, {659,460}, {659,115}, {587,115}, {523,230}, {494,115}, {440,115},
+    {392,230}, {440,115}, {494,115}, {523,230}, {494,230}, {440,230}, {330,230}, {392,230},
+    {440,230}, {494,230}, {330,460}, {0,230}
   };
 
-  // --- METTATON: Death by Glamour (64 passos - forma EX completa) ---
-  static const uint16_t mGlamour[64] = {
-    // Groove principal
-    523,587,659,784, 659,587,523,440, 494,523,587,659, 784,880,784,659,
-    523,587,659,784, 880,784,659,587, 659,587,523,494, 440,494,523,0,
-    // Solo de sax / showtime
-    880,0,784,659,   784,0,659,587,   659,659,784,880, 1046,0,880,784,
-    659,784,880,1046,880,784,659,587, 523,587,659,784, 523,0,0,0
+  static const NotaUT mGlamour[38] PROGMEM = {
+    {659,108}, {740,108}, {784,216}, {988,216}, {880,108}, {784,108}, {740,216}, {659,216},
+    {587,216}, {494,216}, {659,108}, {740,108}, {784,216}, {988,216}, {1175,216}, {1047,216},
+    {988,216}, {880,216}, {784,216}, {988,216}, {880,108}, {784,108}, {880,216}, {784,108},
+    {740,108}, {784,216}, {740,108}, {659,108}, {587,216}, {494,216}, {659,108}, {784,108},
+    {988,216}, {1175,216}, {1047,216}, {988,216}, {880,216}, {659,432}
   };
 
-  // --- METTATON: Power of "NEO" (64 passos - forma NEO) ---
-  static const uint16_t mNeo[64] = {
-    440,440,523,587, 659,587,523,440, 392,440,523,587, 659,784,880,0,
-    440,440,523,587, 784,659,587,523, 587,659,784,880, 1046,880,784,0,
-    // Refrao eletrico
-    880,880,784,659, 784,659,587,523, 659,659,587,523, 587,523,440,392,
-    440,523,587,659, 784,880,1046,880,784,659,587,523, 440,0,0,0
+  static const NotaUT mNeo[33] PROGMEM = {
+    {440,105}, {440,105}, {523,210}, {587,210}, {659,210}, {587,105}, {523,105}, {440,210},
+    {392,210}, {440,210}, {523,210}, {587,210}, {659,210}, {784,210}, {880,420}, {784,210},
+    {659,210}, {880,105}, {880,105}, {784,210}, {659,210}, {587,210}, {523,105}, {587,105},
+    {659,210}, {784,210}, {659,210}, {587,210}, {523,210}, {440,210}, {392,210}, {440,420},
+    {0,210}
   };
 
-  // --- ASGORE: Bergentruckung (32 passos - introducao real completa) ---
-  static const uint16_t mBergen[32] = {
-    294,0,349,0, 440,0,392,0, 349,0,330,0, 294,0,220,0,
-    294,0,349,0, 440,0,523,0, 466,0,440,0, 392,0,330,0
+  static const NotaUT mBergen[31] PROGMEM = {
+    {698,310}, {880,310}, {784,620}, {659,310}, {784,310}, {698,620}, {587,310}, {698,310},
+    {659,620}, {523,310}, {587,310}, {440,620}, {349,310}, {440,310}, {392,620}, {523,310},
+    {392,310}, {440,620}, {440,155}, {392,155}, {440,155}, {523,155}, {587,310}, {698,310},
+    {659,155}, {698,155}, {659,155}, {587,155}, {523,155}, {659,155}, {587,620}
   };
 
-  // --- ASGORE: ASGORE (64 passos - batalha completa) ---
-  static const uint16_t mAsgore[64] = {
-    // Parte A (forte e acelerada)
-    294,349,440,392, 349,330,294,262, 294,349,440,523, 466,440,392,349,
-    294,349,440,587, 523,466,440,392, 440,466,523,466, 440,392,349,330,
-    // Parte B (tema de Heartache/Determination no clímax)
-    587,0,523,466,   440,0,392,349,   466,440,392,349, 330,392,440,0,
-    587,523,466,440, 523,466,440,392, 349,392,440,523, 440,349,294,0
+  static const NotaUT mAsgore[74] PROGMEM = {
+    {349,115}, {440,115}, {392,230}, {440,115}, {294,115}, {330,115}, {349,115}, {440,230},
+    {349,115}, {440,115}, {392,230}, {440,115}, {294,115}, {330,115}, {523,115}, {440,230},
+    {440,115}, {466,115}, {523,230}, {587,230}, {349,115}, {392,115}, {440,115}, {523,115},
+    {587,115}, {698,115}, {659,115}, {523,115}, {440,115}, {392,115}, {349,115}, {440,115},
+    {392,230}, {440,115}, {294,115}, {330,115}, {349,115}, {440,230}, {349,115}, {440,115},
+    {392,230}, {440,115}, {294,115}, {330,115}, {523,115}, {440,230}, {587,115}, {698,115},
+    {659,115}, {698,115}, {587,230}, {587,115}, {659,115}, {698,115}, {1047,230}, {880,230},
+    {587,115}, {698,115}, {659,115}, {698,115}, {587,230}, {587,115}, {659,115}, {698,115},
+    {1047,230}, {880,230}, {523,115}, {784,115}, {698,115}, {659,115}, {587,115}, {523,115},
+    {659,230}, {587,460}
   };
 
-  // --- OMEGA FLOWEY: Your Best Nightmare (64 passos - caotica completa) ---
-  static const uint16_t mNightmare[64] = {
-    147,587,156,622, 139,554,185,740, 131,523,196,784, 123,494,165,659,
-    294,147,311,156, 277,139,370,185, 262,131,392,196, 247,123,330,165,
-    // Quebra distorcida
-    587,622,587,554, 494,523,494,466, 440,466,440,415, 392,370,349,330,
-    147,294,587,294, 156,311,622,311, 139,277,554,277, 131,262,523,0
+  static const NotaUT mNightmare[42] PROGMEM = {
+    {147,95}, {587,95}, {156,95}, {622,95}, {139,95}, {554,95}, {185,95}, {740,95},
+    {131,95}, {523,95}, {196,95}, {784,95}, {247,95}, {988,95}, {165,95}, {659,95},
+    {294,95}, {349,95}, {415,95}, {494,95}, {587,95}, {494,95}, {415,95}, {349,95},
+    {311,95}, {370,95}, {440,95}, {523,95}, {622,95}, {523,95}, {440,95}, {370,95},
+    {587,190}, {554,95}, {523,95}, {494,190}, {466,95}, {440,95}, {415,190}, {392,95},
+    {370,95}, {349,380}
   };
 
-  // --- OMEGA FLOWEY: Finale (64 passos - fase final epica) ---
-  static const uint16_t mFinale[64] = {
-    523,587,659,784, 880,784,659,587, 523,659,784,1046, 880,784,659,784,
-    523,587,659,784, 880,1046,1175,1046, 880,784,659,587, 659,784,880,0,
-    // Refrao das 6 Almas
-    1046,0,880,784,  880,0,784,659,   784,659,587,659,  784,880,1046,0,
-    1175,1046,880,784, 880,784,659,587, 523,659,784,880, 1046,0,0,0
+  static const NotaUT mFinale[50] PROGMEM = {
+    {415,230}, {415,115}, {466,115}, {523,230}, {415,230}, {466,230}, {466,115}, {523,115},
+    {392,230}, {311,230}, {415,230}, {415,115}, {466,115}, {523,230}, {698,230}, {622,230},
+    {523,115}, {466,115}, {523,460}, {415,230}, {415,115}, {466,115}, {523,230}, {415,230},
+    {466,230}, {466,115}, {523,115}, {392,230}, {311,230}, {698,230}, {622,230}, {523,230},
+    {466,230}, {415,230}, {466,230}, {523,460}, {831,230}, {784,230}, {698,230}, {622,230},
+    {698,230}, {622,230}, {523,460}, {831,230}, {784,230}, {698,230}, {622,230}, {784,230},
+    {831,230}, {932,460}
   };
 
-  // --- ASRIEL DREEMURR: Hopes and Dreams (64 passos - fase 1 completa) ---
-  static const uint16_t mHopes[64] = {
-    587,659,784,880, 784,659,587,440, 523,587,659,784, 880,784,659,587,
-    587,659,784,880, 1046,880,784,659, 784,880,1046,880, 784,659,587,0,
-    // Parte B (tema de Once Upon a Time)
-    587,0,880,0,     784,0,587,0,     659,659,784,880, 784,659,587,0,
-    523,587,659,784, 880,1046,1175,1046, 880,784,659,587, 587,0,0,0
+  static const NotaUT mHopes[31] PROGMEM = {
+    {587,230}, {880,230}, {784,230}, {587,230}, {659,115}, {659,115}, {784,230}, {587,460},
+    {587,230}, {880,230}, {784,230}, {698,230}, {659,230}, {698,230}, {784,460}, {587,115},
+    {659,115}, {698,230}, {784,230}, {880,230}, {1047,230}, {932,230}, {880,230}, {784,230},
+    {698,230}, {784,230}, {880,230}, {1175,230}, {1047,230}, {880,230}, {784,460}
   };
 
-  // --- ASRIEL DREEMURR: SAVE the World (64 passos - fase 2 completa) ---
-  static const uint16_t mSaveWorld[64] = {
-    659,784,880,1046, 880,784,659,587, 659,784,880,1175, 1046,880,784,659,
-    784,880,1046,1175,1318,1175,1046,880, 1046,880,784,659, 784,880,1046,0,
-    // Subida final heroica
-    1175,0,1046,880, 1046,0,880,784,  880,784,659,784,  880,1046,1175,0,
-    1318,1175,1046,880, 1046,880,784,659, 659,784,880,1046, 1175,0,0,0
+  static const NotaUT mSaveWorld[31] PROGMEM = {
+    {659,210}, {988,210}, {880,210}, {659,210}, {740,105}, {740,105}, {880,210}, {659,420},
+    {659,210}, {988,210}, {880,210}, {784,210}, {740,210}, {784,210}, {880,420}, {659,105},
+    {740,105}, {784,210}, {880,210}, {988,210}, {1175,210}, {1047,210}, {988,210}, {880,210},
+    {784,210}, {880,210}, {988,210}, {1319,210}, {1175,210}, {988,210}, {880,420}
   };
 
-  // --- ASRIEL DREEMURR: His Theme (64 passos - tema emocional completo) ---
-  static const uint16_t mHisTheme[64] = {
-    587,0,880,0, 784,0,587,0, 659,0,659,0, 784,0,587,0,
-    587,0,880,0, 784,0,587,0, 659,0,784,0, 880,0,0,0,
-    // Segunda parte mais aguda e suave
-    1046,0,880,0, 784,0,659,0, 784,0,880,0, 784,0,587,0,
-    659,0,784,0,  880,0,784,0, 659,0,587,0, 587,0,0,0
+  static const NotaUT mHisTheme[49] PROGMEM = {
+    {392,330}, {587,330}, {523,330}, {392,330}, {494,165}, {494,165}, {523,330}, {392,330},
+    {392,330}, {523,330}, {392,330}, {494,165}, {494,165}, {523,330}, {392,330}, {587,330},
+    {523,330}, {392,330}, {494,165}, {494,165}, {523,330}, {262,330}, {392,330}, {523,330},
+    {659,330}, {587,330}, {523,330}, {587,660}, {784,330}, {1175,330}, {1047,330}, {784,330},
+    {988,165}, {988,165}, {1047,330}, {784,330}, {784,330}, {1047,330}, {784,330}, {988,165},
+    {988,165}, {1047,330}, {523,330}, {784,330}, {1047,330}, {1319,330}, {1175,330}, {1047,330},
+    {1175,660}
   };
 
-  // --- SANS: Megalovania (128 passos - Riff completo D-C-B-Bb + Solo agudo!) ---
-  static const uint16_t mSans[128] = {
-    // Compasso 1 (D)
-    294,294,587,0, 440,0,0,415, 0,392,0,349, 294,349,392,0,
-    // Compasso 2 (C)
-    262,262,587,0, 440,0,0,415, 0,392,0,349, 294,349,392,0,
-    // Compasso 3 (B)
-    247,247,587,0, 440,0,0,415, 0,392,0,349, 294,349,392,0,
-    // Compasso 4 (Bb)
-    233,233,587,0, 440,0,0,415, 0,392,0,349, 294,349,392,0,
-    // Parte B (Solo agudo principal)
-    349,349,349,0, 349,0,349,0, 294,0,294,0, 0,0,0,0,
-    349,349,349,0, 392,0,415,0, 392,349,294,349, 392,0,0,0,
-    349,349,349,0, 392,0,415,0, 440,0,523,0, 440,0,0,0,
-    587,587,587,0, 587,440,587,0, 523,0,440,392, 349,392,440,0
+  static const NotaUT mSans[78] PROGMEM = {
+    {294,125}, {294,125}, {587,250}, {440,375}, {415,250}, {392,250}, {349,250}, {294,125},
+    {349,125}, {392,125}, {262,125}, {262,125}, {587,250}, {440,375}, {415,250}, {392,250},
+    {349,250}, {294,125}, {349,125}, {392,125}, {247,125}, {247,125}, {587,250}, {440,375},
+    {415,250}, {392,250}, {349,250}, {294,125}, {349,125}, {392,125}, {233,125}, {233,125},
+    {587,250}, {440,375}, {415,250}, {392,250}, {349,250}, {294,125}, {349,125}, {392,125},
+    {349,125}, {349,125}, {349,250}, {349,250}, {349,250}, {294,250}, {294,500}, {0,250},
+    {349,125}, {349,125}, {349,250}, {392,250}, {415,250}, {392,125}, {349,125}, {294,125},
+    {349,125}, {392,500}, {349,125}, {349,125}, {349,250}, {392,250}, {415,250}, {440,250},
+    {523,250}, {440,500}, {587,125}, {587,125}, {587,250}, {587,125}, {440,125}, {587,250},
+    {523,250}, {440,125}, {392,125}, {349,125}, {392,125}, {440,250}
   };
 
-  uint16_t freq = 0;
-  int dur = 125;
+  const NotaUT* tab = mHeartache;
+  int tam = 46;
 
-  if (bossId == 7) {
-    freq = mSans[passo % 128]; dur = 120;
-    passo = (passo + 1) % 128;
-  } else {
-    const uint16_t* tab = mHeartache;
-    int tam = 64;
-    if (bossId == 0) { // Toriel
-      if (faseMus == 1) { tab = mFallenDown; dur = 170; }
-      else { tab = mHeartache; dur = 130; }
-    } else if (bossId == 1) { // Papyrus
-      if (faseMus == 0) { tab = mNyeh; dur = 130; }
-      else { tab = mBonetrousle; dur = 105; }
-    } else if (bossId == 2) { // Undyne
-      if (faseMus == 1) { tab = mTrueHero; dur = 115; }
-      else { tab = mSpear; dur = 115; }
-    } else if (bossId == 3) { // Mettaton
-      if (faseMus == 0) { tab = mMetalCrusher; dur = 115; }
-      else if (faseMus == 1) { tab = mGlamour; dur = 110; }
-      else { tab = mNeo; dur = 105; }
-    } else if (bossId == 4) { // Asgore
-      if (faseMus == 0) { tab = mBergen; tam = 32; dur = 165; }
-      else { tab = mAsgore; dur = 115; }
-    } else if (bossId == 5) { // Omega Flowey
-      if (faseMus == 1) { tab = mFinale; dur = 105; }
-      else { tab = mNightmare; dur = 95; }
-    } else if (bossId == 6) { // Asriel Dreemurr
-      if (faseMus == 0) { tab = mHopes; dur = 115; }
-      else if (faseMus == 1) { tab = mSaveWorld; dur = 105; }
-      else { tab = mHisTheme; dur = 180; }
-    }
-    freq = tab[passo % tam];
-    passo = (passo + 1) % tam;
+  if (bossId == 7) { tab = mSans; tam = 78; }
+  else if (bossId == 0) {
+    if (faseMus == 1) { tab = mFallenDown; tam = 45; }
+    else { tab = mHeartache; tam = 46; }
+  } else if (bossId == 1) {
+    if (faseMus == 0) { tab = mNyeh; tam = 38; }
+    else { tab = mBonetrousle; tam = 53; }
+  } else if (bossId == 2) {
+    if (faseMus == 1) { tab = mTrueHero; tam = 30; }
+    else { tab = mSpear; tam = 33; }
+  } else if (bossId == 3) {
+    if (faseMus == 0) { tab = mMetalCrusher; tam = 36; }
+    else if (faseMus == 1) { tab = mGlamour; tam = 38; }
+    else { tab = mNeo; tam = 33; }
+  } else if (bossId == 4) {
+    if (faseMus == 0) { tab = mBergen; tam = 31; }
+    else { tab = mAsgore; tam = 74; }
+  } else if (bossId == 5) {
+    if (faseMus == 1) { tab = mFinale; tam = 50; }
+    else { tab = mNightmare; tam = 42; }
+  } else if (bossId == 6) {
+    if (faseMus == 0) { tab = mHopes; tam = 31; }
+    else if (faseMus == 1) { tab = mSaveWorld; tam = 31; }
+    else { tab = mHisTheme; tam = 49; }
   }
 
-  if (freq > 0) tone(pinoBuzzer, freq, dur - 20);
+  int idx = passo % tam;
+  uint16_t freq = pgm_read_word(&tab[idx].freq);
+  uint16_t dur  = pgm_read_word(&tab[idx].durMs);
+  passo = (idx + 1) % tam;
+
+  if (freq > 0) tone(pinoBuzzer, freq, (dur > 25) ? (dur - 18) : dur);
   else noTone(pinoBuzzer);
   proxNota = agora + dur;
 }

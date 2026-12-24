@@ -41,12 +41,19 @@ jobs:
             --output-dir build_out \
             build_sketch/bolt_build
 
-      - name: Salvar .bin na pasta builds/
+      - name: Salvar .bin e version.txt na pasta builds/
         run: |
           mkdir -p builds
           cp build_out/bolt_build.ino.bin builds/latest.bin
+          INO_FILE=$(find sketch -maxdepth 2 -name "*.ino" | head -n 1)
+          VER=$(grep -m1 '#define BOLT_VERSAO' "$INO_FILE" | sed -E 's/.*"([^"]+)".*/\1/' || true)
+          if [ -z "$VER" ]; then
+            VER="v$(date +%Y%m%d%H%M)"
+          fi
+          echo "$VER" > builds/version.txt
+          echo "Versao publicada: $VER"
           git config user.name "Bolt Compiler Bot"
           git config user.email "bot@boltconsole.local"
-          git add builds/latest.bin
-          git commit -m "Build .bin pronto [skip ci]" || echo "Sem mudancas no .bin"
+          git add builds/latest.bin builds/version.txt
+          git commit -m "Build $VER pronto [skip ci]" || echo "Sem mudancas no .bin"
           git push

@@ -220,7 +220,7 @@ TutorialJogo tutoriaisAcao[] = {
   {"Battle Royale", "REGRA: Seja o ultimo vivo! Fuja da tempestade!\nCONTROLES:\n- Joy: Mover | A/8: Atirar"},
   {"Submarino", "REGRA: Pegue tesouros e destrua minas!\nCONTROLES:\n- Joy: Nadar | A/8: Torpedo"},
   {"Minicraft 3D", "REGRA: Mundo 3D com texturas!\nCONTROLES:\n- Joy: Camera | A: Andar\n- 8: Pular | B: Colocar\n- Seg. B (0.4s): Quebrar\n- Seg. B (1.3s): Sair"},
-  {"DOOM 3D", "REGRA: FPS Wireframe com 2 fases!\nCONTROLES:\n- Joy: Mover/Girar | A: Atirar\n- 8: Recarregar | B: Sair"},
+  {"DOOM 3D", "REGRA: FPS 3D com 6 fases, 3 Bosses e Minimapa!\nCONTROLES:\n- Joy: Mover/Girar | A: Atirar\n- 8: Recarregar | B: Sair"},
   {"Helicoptero", "REGRA: Voe pela caverna sem bater!\nCONTROLES:\n- A/Cima/8: Subir"},
   {"Defesa Torre", "REGRA: Proteja sua base das ondas!\nCONTROLES:\n- Joy: Mirar | A/8: Atirar"},
   {"Esquiva Laser", "REGRA: Desvie dos lasers na arena!\nCONTROLES:\n- Joystick: Mover"},
@@ -4764,8 +4764,8 @@ void jogarMinicraft3D() {
 
 // --- DOOM 3D WIREFRAME (1a PESSOA COM LINHAS SEM PREENCHIMENTO, 2 FASES) ---
 void jogarDoom3D() {
-  const uint8_t mapas[2][8][8] = {
-    { // Fase 1
+  const uint8_t mapas[6][8][8] = {
+    { // Fase 1: Base Lunar
       {1,1,1,1,1,1,1,1},
       {1,0,0,0,0,0,0,1},
       {1,0,1,1,0,1,0,1},
@@ -4775,7 +4775,17 @@ void jogarDoom3D() {
       {1,0,0,0,0,0,0,1},
       {1,1,1,1,1,1,1,1}
     },
-    { // Fase 2
+    { // Fase 2: BOSS 1 - CYBERDEMON (Arena com pilares)
+      {1,1,1,1,1,1,1,1},
+      {1,0,0,0,0,0,0,1},
+      {1,0,1,0,0,1,0,1},
+      {1,0,0,0,0,0,0,1},
+      {1,0,0,0,0,0,0,1},
+      {1,0,1,0,0,1,0,1},
+      {1,0,0,0,0,0,0,1},
+      {1,1,1,1,1,1,1,1}
+    },
+    { // Fase 3: Labirinto Infernal
       {1,1,1,1,1,1,1,1},
       {1,0,0,1,0,0,0,1},
       {1,0,0,0,0,1,0,1},
@@ -4784,40 +4794,108 @@ void jogarDoom3D() {
       {1,0,1,1,1,0,0,1},
       {1,0,0,0,0,0,0,1},
       {1,1,1,1,1,1,1,1}
+    },
+    { // Fase 4: BOSS 2 - CACODEMON LORD (Arena em cruz)
+      {1,1,1,1,1,1,1,1},
+      {1,0,0,0,0,0,0,1},
+      {1,0,1,0,0,1,0,1},
+      {1,0,0,0,0,0,0,1},
+      {1,0,0,1,1,0,0,1},
+      {1,0,0,0,0,0,0,1},
+      {1,0,0,0,0,0,0,1},
+      {1,1,1,1,1,1,1,1}
+    },
+    { // Fase 5: Fortaleza de Sangue
+      {1,1,1,1,1,1,1,1},
+      {1,0,0,0,1,0,0,1},
+      {1,0,1,0,1,0,1,1},
+      {1,0,1,0,0,0,0,1},
+      {1,0,0,0,1,1,0,1},
+      {1,1,0,1,1,0,0,1},
+      {1,0,0,0,0,0,0,1},
+      {1,1,1,1,1,1,1,1}
+    },
+    { // Fase 6: BOSS 3 - ICON OF SIN (Arena Final)
+      {1,1,1,1,1,1,1,1},
+      {1,0,0,0,0,0,0,1},
+      {1,0,0,1,1,0,0,1},
+      {1,0,0,0,0,0,0,1},
+      {1,0,0,0,0,0,0,1},
+      {1,0,1,0,0,1,0,1},
+      {1,0,0,0,0,0,0,1},
+      {1,1,1,1,1,1,1,1}
     }
   };
 
+  const char* nomesFase[6] = {
+    "FASE 1: BASE",
+    "BOSS 1: CYBERDEMON",
+    "FASE 3: LABIRINTO",
+    "BOSS 2: CACODEMON",
+    "FASE 5: FORTALEZA",
+    "BOSS 3: ICON OF SIN"
+  };
+
   int hp = 100;
-  for (int fase = 0; fase < 2; fase++) {
+  for (int fase = 0; fase < 6; fase++) {
+    if (fase > 0) hp = min(100, hp + 25); // Cura parcial entre fases
     float px = 1.5f, py = 1.5f, ang = 0.0f;
     int municao = 8, flash = 0;
-    struct Demon { float x, y; int hp; bool vivo; };
-    Demon d[3];
+
+    struct Demon { float x, y; int hp; int maxHp; bool vivo; bool boss; float vel; int dano; };
+    Demon d[4];
+    for (int i = 0; i < 4; i++) d[i] = {0, 0, 0, 1, false, false, 0.03f, 12};
+
     if (fase == 0) {
-      d[0] = {5.5f, 1.5f, 2, true};
-      d[1] = {4.5f, 4.5f, 2, true};
-      d[2] = {6.5f, 6.5f, 3, true};
+      d[0] = {5.5f, 1.5f, 2, 2, true, false, 0.030f, 10};
+      d[1] = {4.5f, 4.5f, 2, 2, true, false, 0.030f, 10};
+      d[2] = {6.5f, 6.5f, 3, 3, true, false, 0.032f, 12};
+    } else if (fase == 1) {
+      // BOSS 1: Cyberdemon
+      d[0] = {5.5f, 5.5f, 14, 14, true, true, 0.036f, 18};
+      d[1] = {6.5f, 1.5f, 3, 3, true, false, 0.032f, 10};
+      d[2] = {1.5f, 6.5f, 3, 3, true, false, 0.032f, 10};
+    } else if (fase == 2) {
+      d[0] = {2.5f, 4.5f, 3, 3, true, false, 0.034f, 12};
+      d[1] = {5.5f, 2.5f, 3, 3, true, false, 0.034f, 12};
+      d[2] = {6.5f, 6.5f, 4, 4, true, false, 0.036f, 14};
+      d[3] = {1.5f, 6.5f, 3, 3, true, false, 0.034f, 12};
+    } else if (fase == 3) {
+      // BOSS 2: Cacodemon Lord (mais rapido)
+      d[0] = {5.5f, 5.5f, 18, 18, true, true, 0.044f, 20};
+      d[1] = {6.5f, 1.5f, 3, 3, true, false, 0.036f, 12};
+      d[2] = {1.5f, 5.5f, 4, 4, true, false, 0.036f, 12};
+    } else if (fase == 4) {
+      d[0] = {3.5f, 1.5f, 4, 4, true, false, 0.038f, 14};
+      d[1] = {6.5f, 3.5f, 4, 4, true, false, 0.038f, 14};
+      d[2] = {2.5f, 6.5f, 4, 4, true, false, 0.040f, 14};
+      d[3] = {6.5f, 6.5f, 5, 5, true, false, 0.040f, 15};
     } else {
-      d[0] = {2.5f, 4.5f, 3, true};
-      d[1] = {5.5f, 2.5f, 3, true};
-      d[2] = {6.5f, 6.5f, 4, true};
+      // BOSS 3: Icon of Sin (Chefão Final)
+      d[0] = {5.5f, 4.5f, 24, 24, true, true, 0.042f, 24};
+      d[1] = {6.5f, 1.5f, 4, 4, true, false, 0.038f, 14};
+      d[2] = {1.5f, 6.5f, 4, 4, true, false, 0.038f, 14};
+      d[3] = {6.5f, 6.5f, 4, 4, true, false, 0.038f, 14};
     }
 
     display.clearDisplay();
     display.setTextSize(2); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(16, 16); display.print(F("DOOM 3D"));
+    display.setCursor(16, 10); display.print(F("DOOM 3D"));
     display.setTextSize(1);
-    display.setCursor(36, 40); display.print(F("FASE ")); display.print(fase + 1); display.print(F(" / 2"));
+    display.setCursor(8, 34); display.print(nomesFase[fase]);
+    display.setCursor(32, 48); display.print(F("FASE ")); display.print(fase + 1); display.print(F(" / 6"));
     display.display();
-    tocarSom(pinoBuzzer, 220, 120); tocarSom(pinoBuzzer, 330, 140);
-    delay(900);
+    tocarSom(pinoBuzzer, 220, 100);
+    if (d[0].boss) { tocarSom(pinoBuzzer, 165, 160); tocarSom(pinoBuzzer, 130, 220); }
+    else { tocarSom(pinoBuzzer, 330, 120); }
+    delay(1100);
 
     unsigned long lastHit = 0;
     while (true) {
       atualizarMusicaFundo(false);
       processarControleP2();
       unsigned long agora = millis();
-      if (botaoBPressionado()) { pararMusicaFundo(); return; }
+      if (botaoBPressionado() || p2BotaoB) { pararMusicaFundo(); return; }
 
       int dir = lerDirecaoJoystick();
       if (dir == 3 || p2Esq) ang -= 0.11f;
@@ -4833,27 +4911,31 @@ void jogarDoom3D() {
         if (mapas[fase][(int)ny][(int)nx] == 0) { px = nx; py = ny; }
       }
 
-      if (botao8Pressionado() && municao < 8) {
+      if ((botao8Pressionado() || p2Botao8) && municao < 8) {
         municao = 8; tocarSom(pinoBuzzer, 520, 60);
-        while (botao8Pressionado()) delay(10);
+        while (botao8Pressionado() || p2Botao8) { processarControleP2(); delay(10); }
       }
 
       if ((botaoAPressionado() || p2BotaoA) && municao > 0) {
-        while (botaoAPressionado() || p2BotaoA) delay(10);
+        while (botaoAPressionado() || p2BotaoA) { processarControleP2(); delay(10); }
         municao--; flash = 3;
         tocarSom(pinoBuzzer, 980, 25); tocarSom(pinoBuzzer, 240, 35);
         // Checa se acertou algum inimigo na mira central
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
           if (!d[i].vivo) continue;
           float dx = d[i].x - px, dy = d[i].y - py;
           float dist = hypot(dx, dy);
           float diff = atan2f(dy, dx) - ang;
           while (diff > 3.14159f) diff -= 6.28318f;
           while (diff < -3.14159f) diff += 6.28318f;
-          if (fabsf(diff) < 0.22f && dist < 5.5f) {
+          float hitAng = d[i].boss ? 0.30f : 0.22f;
+          if (fabsf(diff) < hitAng && dist < 6.0f) {
             d[i].hp--;
-            tocarSom(pinoBuzzer, 1380, 40);
-            if (d[i].hp <= 0) d[i].vivo = false;
+            tocarSom(pinoBuzzer, d[i].boss ? 880 : 1380, 40);
+            if (d[i].hp <= 0) {
+              d[i].vivo = false;
+              if (d[i].boss) { tocarSom(pinoBuzzer, 110, 180); tocarSom(pinoBuzzer, 80, 220); }
+            }
             break;
           }
         }
@@ -4861,27 +4943,31 @@ void jogarDoom3D() {
 
       // Movimento dos inimigos e checagem de vitoria da fase
       int vivos = 0;
-      for (int i = 0; i < 3; i++) {
+      int bossIdx = -1;
+      for (int i = 0; i < 4; i++) {
         if (!d[i].vivo) continue;
         vivos++;
+        if (d[i].boss) bossIdx = i;
         float dx = px - d[i].x, dy = py - d[i].y;
         float dist = hypot(dx, dy);
-        if (dist > 0.7f && dist < 4.5f) {
-          float nx = d[i].x + (dx / dist) * 0.03f;
-          float ny = d[i].y + (dy / dist) * 0.03f;
-          if (mapas[fase][(int)ny][(int)nx] == 0) { d[i].x = nx; d[i].y = ny; }
-        } else if (dist <= 0.75f && agora - lastHit > 700) {
+        float alcance = d[i].boss ? 6.8f : 4.8f;
+        if (dist > 0.72f && dist < alcance) {
+          float nx = d[i].x + (dx / dist) * d[i].vel;
+          float ny = d[i].y + (dy / dist) * d[i].vel;
+          if (mapas[fase][(int)d[i].y][(int)nx] == 0) d[i].x = nx;
+          if (mapas[fase][(int)ny][(int)d[i].x] == 0) d[i].y = ny;
+        } else if (dist <= 0.78f && agora - lastHit > 700) {
           lastHit = agora;
-          hp -= 12;
+          hp -= d[i].dano;
           tocarSom(pinoBuzzer, 150, 90);
-          if (hp <= 0) { darCoins(5 + fase * 10, "MORREU NO DOOM!"); return; }
+          if (hp <= 0) { darCoins(5 + fase * 8, "MORREU NO DOOM!"); return; }
         }
       }
       if (vivos == 0) break; // Passou de fase!
 
       if (flash > 0) flash--;
 
-      // Renderizacao Wireframe (apenas linhas sem preenchimento!)
+      // Renderizacao Wireframe
       display.clearDisplay();
       display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
       display.setCursor(0, 0); display.print(F("F")); display.print(fase + 1);
@@ -4889,6 +4975,13 @@ void jogarDoom3D() {
       display.print(F(" B:")); display.print(municao);
       display.print(F(" E:")); display.print(vivos);
       display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+
+      // Barra de vida do Boss (se houver Boss vivo na fase)
+      if (bossIdx != -1) {
+        int bw = map(d[bossIdx].hp, 0, d[bossIdx].maxHp, 0, 96);
+        display.drawRect(4, 11, 98, 4, SSD1306_WHITE);
+        if (bw > 0) display.fillRect(5, 12, bw, 2, SSD1306_WHITE);
+      }
 
       const int RAYS = 32;
       int prevTop = -1, prevBot = -1, prevX = 0;
@@ -4912,7 +5005,6 @@ void jogarDoom3D() {
         int bot = min(63, 36 + h / 2);
         int sx = r * 4;
 
-        // Desenha apenas linhas de contorno (teto, chao e arestas verticais)
         if (prevTop != -1) {
           display.drawLine(prevX, prevTop, sx, top, SSD1306_WHITE);
           display.drawLine(prevX, prevBot, sx, bot, SSD1306_WHITE);
@@ -4923,8 +5015,8 @@ void jogarDoom3D() {
         prevTop = top; prevBot = bot; prevX = sx;
       }
 
-      // Desenha inimigos em wireframe (losango/caixa sem preenchimento)
-      for (int i = 0; i < 3; i++) {
+      // Desenha inimigos e Bosses em 3D
+      for (int i = 0; i < 4; i++) {
         if (!d[i].vivo) continue;
         float dx = d[i].x - px, dy = d[i].y - py;
         float dist = hypot(dx, dy);
@@ -4935,15 +5027,50 @@ void jogarDoom3D() {
           int sx = 64 + (int)((diff / 0.55f) * 64.0f);
           int rIdx = constrain(sx / 4, 0, 31);
           if (dist < zBuf[rIdx] + 0.3f) {
-            int sz = constrain((int)(22.0f / dist), 4, 22);
-            display.drawRect(sx - sz / 2, 36 - sz / 2, sz, sz, SSD1306_WHITE);
-            display.drawLine(sx - sz / 2, 36 - sz / 2, sx + sz / 2, 36 + sz / 2, SSD1306_WHITE);
-            display.drawLine(sx + sz / 2, 36 - sz / 2, sx - sz / 2, 36 + sz / 2, SSD1306_WHITE);
+            int sz = d[i].boss ? constrain((int)(32.0f / dist), 8, 34) : constrain((int)(22.0f / dist), 4, 22);
+            int topY = 36 - sz / 2;
+            display.drawRect(sx - sz / 2, topY, sz, sz, SSD1306_WHITE);
+            display.drawLine(sx - sz / 2, topY, sx + sz / 2, topY + sz, SSD1306_WHITE);
+            display.drawLine(sx + sz / 2, topY, sx - sz / 2, topY + sz, SSD1306_WHITE);
+            if (d[i].boss) {
+              // Borda dupla + chifres para destacar o Boss!
+              display.drawRect(sx - sz / 2 + 2, topY + 2, max(2, sz - 4), max(2, sz - 4), SSD1306_WHITE);
+              display.drawLine(sx - sz / 2, topY, sx - sz / 2 - 3, topY - 4, SSD1306_WHITE);
+              display.drawLine(sx + sz / 2, topY, sx + sz / 2 + 3, topY - 4, SSD1306_WHITE);
+            }
           }
         }
       }
 
-      // Mira e arma wireframe (sem preenchimento)
+      // MINI-MAPA 8x8 no canto superior direito (2px por celula = 16x16 + borda)
+      const int mmX = 110, mmY = 11;
+      display.fillRect(mmX - 1, mmY - 1, 18, 18, SSD1306_BLACK);
+      display.drawRect(mmX - 1, mmY - 1, 18, 18, SSD1306_WHITE);
+      for (int my = 0; my < 8; my++) {
+        for (int mx = 0; mx < 8; mx++) {
+          if (mapas[fase][my][mx] == 1) {
+            display.drawPixel(mmX + mx * 2, mmY + my * 2, SSD1306_WHITE);
+          }
+        }
+      }
+      // Inimigos no mini-mapa (comuns piscam rapido, Boss fica em bloco 2x2)
+      for (int i = 0; i < 4; i++) {
+        if (!d[i].vivo) continue;
+        int ex = mmX + (int)(d[i].x * 2.0f);
+        int ey = mmY + (int)(d[i].y * 2.0f);
+        if (d[i].boss) {
+          display.fillRect(ex, ey, 2, 2, SSD1306_WHITE);
+        } else if ((agora / 140) & 1) {
+          display.drawPixel(ex, ey, SSD1306_WHITE);
+        }
+      }
+      // Jogador + direcao da mira no mini-mapa
+      int jx = mmX + (int)(px * 2.0f);
+      int jy = mmY + (int)(py * 2.0f);
+      display.fillRect(jx, jy, 2, 2, SSD1306_WHITE);
+      display.drawPixel(jx + (int)(cosf(ang) * 2.5f), jy + (int)(sinf(ang) * 2.5f), SSD1306_WHITE);
+
+      // Mira e arma wireframe
       display.drawFastHLine(61, 36, 7, SSD1306_WHITE);
       display.drawFastVLine(64, 33, 7, SSD1306_WHITE);
       int gy = 50 + flash * 2;
@@ -4959,7 +5086,7 @@ void jogarDoom3D() {
       esperarFrameMillis(25);
     }
   }
-  darCoins(45, "DOOM ZERADO!");
+  darCoins(80, "DOOM ZERADO!");
 }
 
 // --- +5 JOGOS DE ACAO ---

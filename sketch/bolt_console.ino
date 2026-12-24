@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v29"
+#define BOLT_VERSAO "v31"
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
 #include <IRremote.hpp>
@@ -6086,54 +6086,215 @@ void jogarZumbisInterior() {
 // JOGO 31 (ACAO): UNDERTALE BOSSES (8 Bosses + FIGHT / ACT / ITEM / MERCY)
 // Bosses: Toriel, Papyrus, Undyne, Mettaton, Asgore, Omega Flowey, Asriel, Sans
 // =========================================================================
-void utAtualizarMusica(int bossId, int &passo, unsigned long &proxNota) {
+void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxNota) {
   if (!somLigado) return;
   unsigned long agora = millis();
   if (agora < sfxAte || agora < proxNota) return;
 
-  // Riffs compactos de 16 ou 32 passos para cada boss
-  static const uint16_t mSans[32] = {
+  // =====================================================================
+  // MELODIAS COMPLETAS DOS BOSSES DE UNDERTALE (Partes A + B + Refrao)
+  // =====================================================================
+
+  // --- TORIEL: Fallen Down (64 passos - melodia completa A + B) ---
+  static const uint16_t mFallenDown[64] = {
+    // Parte A
+    370,277,370,277, 370,277,370,277, 330,277,330,277, 294,247,294,0,
+    370,277,370,277, 370,277,440,370, 330,277,330,277, 294,0,247,0,
+    // Parte B (subida emocional)
+    494,0,440,370,   330,0,294,277,   294,330,370,440, 370,0,330,0,
+    494,0,440,370,   554,0,494,440,   370,330,294,277, 247,0,0,0
+  };
+
+  // --- TORIEL: Heartache (64 passos - melodia completa de batalha) ---
+  static const uint16_t mHeartache[64] = {
+    // Tema principal
+    294,349,440,349, 466,440,392,349, 330,392,440,392, 349,330,294,0,
+    294,349,440,523, 587,523,466,440, 392,440,466,440, 392,349,330,0,
+    // Desenvolvimento dramatico
+    587,0,523,466,   440,0,392,349,   466,0,440,392,   349,0,330,294,
+    349,392,440,466, 523,466,440,392, 440,392,349,330, 294,0,0,0
+  };
+
+  // --- PAPYRUS: Nyeh Heh Heh! (64 passos - encontro completo) ---
+  static const uint16_t mNyeh[64] = {
+    294,349,440,349, 294,349,440,523, 466,440,392,349, 330,392,440,0,
+    294,349,440,349, 523,466,440,392, 349,392,440,349, 330,294,294,0,
+    // Ponte saltitante
+    440,0,440,466,   523,0,466,440,   392,0,392,440,   466,0,440,392,
+    349,392,440,523, 587,523,466,440, 392,349,330,277, 294,0,0,0
+  };
+
+  // --- PAPYRUS: Bonetrousle (64 passos - batalha completa acelerada) ---
+  static const uint16_t mBonetrousle[64] = {
+    // Parte A (energia maxima)
+    294,440,349,440, 294,440,587,523, 466,440,392,349, 330,440,587,440,
+    294,440,349,440, 523,466,440,392, 349,440,523,466, 440,392,349,330,
+    // Parte B (solo agudo)
+    587,0,587,659,   698,659,587,523, 466,0,466,523,   587,523,466,440,
+    392,440,466,523, 587,659,698,587, 523,466,440,392, 349,330,294,0
+  };
+
+  // --- UNDYNE: Spear of Justice (64 passos - tema heroico completo) ---
+  static const uint16_t mSpear[64] = {
+    // Parte A
+    330,330,392,440, 494,440,392,330, 294,330,392,440, 494,587,659,0,
+    659,587,494,440, 392,440,494,587, 659,0,587,494,   440,392,330,0,
+    // Parte B (refrao guerreiro)
+    494,0,587,0,     659,659,784,659, 587,494,440,494, 587,0,494,0,
+    392,440,494,587, 659,784,880,784, 659,587,494,440, 392,330,330,0
+  };
+
+  // --- UNDYNE: Battle Against a True Hero (64 passos - Undying) ---
+  static const uint16_t mTrueHero[64] = {
+    // Intro epica + melodia principal
+    294,349,440,587, 523,466,440,392, 349,440,523,659, 587,523,440,0,
+    294,349,440,587, 659,587,523,466, 440,523,587,659, 698,659,587,0,
+    // Climax dramatico
+    698,0,659,587,   523,0,466,440,   523,587,659,698, 784,0,698,659,
+    587,523,466,440, 466,523,587,659, 587,523,440,392, 349,330,294,0
+  };
+
+  // --- METTATON: Metal Crusher (64 passos - forma de caixa) ---
+  static const uint16_t mMetalCrusher[64] = {
+    330,330,440,330, 494,330,523,494, 330,330,440,330, 392,349,330,0,
+    330,330,440,330, 523,494,440,392, 440,494,523,587, 659,587,523,0,
+    // Parte B robotica
+    659,0,587,523,   494,0,440,392,   440,440,494,523, 587,0,523,494,
+    330,392,440,494, 523,494,440,392, 440,392,349,330, 330,0,0,0
+  };
+
+  // --- METTATON: Death by Glamour (64 passos - forma EX completa) ---
+  static const uint16_t mGlamour[64] = {
+    // Groove principal
+    523,587,659,784, 659,587,523,440, 494,523,587,659, 784,880,784,659,
+    523,587,659,784, 880,784,659,587, 659,587,523,494, 440,494,523,0,
+    // Solo de sax / showtime
+    880,0,784,659,   784,0,659,587,   659,659,784,880, 1046,0,880,784,
+    659,784,880,1046,880,784,659,587, 523,587,659,784, 523,0,0,0
+  };
+
+  // --- METTATON: Power of "NEO" (64 passos - forma NEO) ---
+  static const uint16_t mNeo[64] = {
+    440,440,523,587, 659,587,523,440, 392,440,523,587, 659,784,880,0,
+    440,440,523,587, 784,659,587,523, 587,659,784,880, 1046,880,784,0,
+    // Refrao eletrico
+    880,880,784,659, 784,659,587,523, 659,659,587,523, 587,523,440,392,
+    440,523,587,659, 784,880,1046,880,784,659,587,523, 440,0,0,0
+  };
+
+  // --- ASGORE: Bergentruckung (32 passos - introducao real completa) ---
+  static const uint16_t mBergen[32] = {
+    294,0,349,0, 440,0,392,0, 349,0,330,0, 294,0,220,0,
+    294,0,349,0, 440,0,523,0, 466,0,440,0, 392,0,330,0
+  };
+
+  // --- ASGORE: ASGORE (64 passos - batalha completa) ---
+  static const uint16_t mAsgore[64] = {
+    // Parte A (forte e acelerada)
+    294,349,440,392, 349,330,294,262, 294,349,440,523, 466,440,392,349,
+    294,349,440,587, 523,466,440,392, 440,466,523,466, 440,392,349,330,
+    // Parte B (tema de Heartache/Determination no clímax)
+    587,0,523,466,   440,0,392,349,   466,440,392,349, 330,392,440,0,
+    587,523,466,440, 523,466,440,392, 349,392,440,523, 440,349,294,0
+  };
+
+  // --- OMEGA FLOWEY: Your Best Nightmare (64 passos - caotica completa) ---
+  static const uint16_t mNightmare[64] = {
+    147,587,156,622, 139,554,185,740, 131,523,196,784, 123,494,165,659,
+    294,147,311,156, 277,139,370,185, 262,131,392,196, 247,123,330,165,
+    // Quebra distorcida
+    587,622,587,554, 494,523,494,466, 440,466,440,415, 392,370,349,330,
+    147,294,587,294, 156,311,622,311, 139,277,554,277, 131,262,523,0
+  };
+
+  // --- OMEGA FLOWEY: Finale (64 passos - fase final epica) ---
+  static const uint16_t mFinale[64] = {
+    523,587,659,784, 880,784,659,587, 523,659,784,1046, 880,784,659,784,
+    523,587,659,784, 880,1046,1175,1046, 880,784,659,587, 659,784,880,0,
+    // Refrao das 6 Almas
+    1046,0,880,784,  880,0,784,659,   784,659,587,659,  784,880,1046,0,
+    1175,1046,880,784, 880,784,659,587, 523,659,784,880, 1046,0,0,0
+  };
+
+  // --- ASRIEL DREEMURR: Hopes and Dreams (64 passos - fase 1 completa) ---
+  static const uint16_t mHopes[64] = {
+    587,659,784,880, 784,659,587,440, 523,587,659,784, 880,784,659,587,
+    587,659,784,880, 1046,880,784,659, 784,880,1046,880, 784,659,587,0,
+    // Parte B (tema de Once Upon a Time)
+    587,0,880,0,     784,0,587,0,     659,659,784,880, 784,659,587,0,
+    523,587,659,784, 880,1046,1175,1046, 880,784,659,587, 587,0,0,0
+  };
+
+  // --- ASRIEL DREEMURR: SAVE the World (64 passos - fase 2 completa) ---
+  static const uint16_t mSaveWorld[64] = {
+    659,784,880,1046, 880,784,659,587, 659,784,880,1175, 1046,880,784,659,
+    784,880,1046,1175,1318,1175,1046,880, 1046,880,784,659, 784,880,1046,0,
+    // Subida final heroica
+    1175,0,1046,880, 1046,0,880,784,  880,784,659,784,  880,1046,1175,0,
+    1318,1175,1046,880, 1046,880,784,659, 659,784,880,1046, 1175,0,0,0
+  };
+
+  // --- ASRIEL DREEMURR: His Theme (64 passos - tema emocional completo) ---
+  static const uint16_t mHisTheme[64] = {
+    587,0,880,0, 784,0,587,0, 659,0,659,0, 784,0,587,0,
+    587,0,880,0, 784,0,587,0, 659,0,784,0, 880,0,0,0,
+    // Segunda parte mais aguda e suave
+    1046,0,880,0, 784,0,659,0, 784,0,880,0, 784,0,587,0,
+    659,0,784,0,  880,0,784,0, 659,0,587,0, 587,0,0,0
+  };
+
+  // --- SANS: Megalovania (128 passos - Riff completo D-C-B-Bb + Solo agudo!) ---
+  static const uint16_t mSans[128] = {
+    // Compasso 1 (D)
     294,294,587,0, 440,0,0,415, 0,392,0,349, 294,349,392,0,
-    262,262,587,0, 440,0,0,415, 0,392,0,349, 294,349,392,0
-  };
-  static const uint16_t mToriel[16] = {
-    392,0,440,0, 494,0,392,0, 330,0,392,0, 440,0,330,0
-  };
-  static const uint16_t mPapyrus[16] = {
-    294,349,440,349, 294,349,523,440, 392,349,330,349, 392,440,587,0
-  };
-  static const uint16_t mUndyne[16] = {
-    330,330,392,440, 494,0,440,392, 330,294,330,392, 440,494,587,0
-  };
-  static const uint16_t mMettaton[16] = {
-    523,0,659,587, 523,440,392,0, 440,523,587,659, 784,0,659,0
-  };
-  static const uint16_t mAsgore[16] = {
-    220,0,262,294, 330,0,294,262, 247,0,220,196, 220,0,330,0
-  };
-  static const uint16_t mFlowey[16] = {
-    147,587,156,622, 139,554,185,740, 131,523,196,784, 123,494,165,659
-  };
-  static const uint16_t mAsriel[16] = {
-    587,659,784,880, 784,659,587,440, 523,587,659,784, 880,784,659,0
+    // Compasso 2 (C)
+    262,262,587,0, 440,0,0,415, 0,392,0,349, 294,349,392,0,
+    // Compasso 3 (B)
+    247,247,587,0, 440,0,0,415, 0,392,0,349, 294,349,392,0,
+    // Compasso 4 (Bb)
+    233,233,587,0, 440,0,0,415, 0,392,0,349, 294,349,392,0,
+    // Parte B (Solo agudo principal)
+    349,349,349,0, 349,0,349,0, 294,0,294,0, 0,0,0,0,
+    349,349,349,0, 392,0,415,0, 392,349,294,349, 392,0,0,0,
+    349,349,349,0, 392,0,415,0, 440,0,523,0, 440,0,0,0,
+    587,587,587,0, 587,440,587,0, 523,0,440,392, 349,392,440,0
   };
 
   uint16_t freq = 0;
-  int dur = 135;
-  if (bossId == 7) { // Sans (Megalovania)
-    freq = mSans[passo % 32];
-    dur = 125;
-    passo = (passo + 1) % 32;
+  int dur = 125;
+
+  if (bossId == 7) {
+    freq = mSans[passo % 128]; dur = 120;
+    passo = (passo + 1) % 128;
   } else {
-    const uint16_t* tab = mToriel;
-    if (bossId == 1) { tab = mPapyrus; dur = 115; }
-    else if (bossId == 2) { tab = mUndyne; dur = 110; }
-    else if (bossId == 3) { tab = mMettaton; dur = 120; }
-    else if (bossId == 4) { tab = mAsgore; dur = 165; }
-    else if (bossId == 5) { tab = mFlowey; dur = 95; }
-    else if (bossId == 6) { tab = mAsriel; dur = 115; }
-    freq = tab[passo % 16];
-    passo = (passo + 1) % 16;
+    const uint16_t* tab = mHeartache;
+    int tam = 64;
+    if (bossId == 0) { // Toriel
+      if (faseMus == 1) { tab = mFallenDown; dur = 170; }
+      else { tab = mHeartache; dur = 130; }
+    } else if (bossId == 1) { // Papyrus
+      if (faseMus == 0) { tab = mNyeh; dur = 130; }
+      else { tab = mBonetrousle; dur = 105; }
+    } else if (bossId == 2) { // Undyne
+      if (faseMus == 1) { tab = mTrueHero; dur = 115; }
+      else { tab = mSpear; dur = 115; }
+    } else if (bossId == 3) { // Mettaton
+      if (faseMus == 0) { tab = mMetalCrusher; dur = 115; }
+      else if (faseMus == 1) { tab = mGlamour; dur = 110; }
+      else { tab = mNeo; dur = 105; }
+    } else if (bossId == 4) { // Asgore
+      if (faseMus == 0) { tab = mBergen; tam = 32; dur = 165; }
+      else { tab = mAsgore; dur = 115; }
+    } else if (bossId == 5) { // Omega Flowey
+      if (faseMus == 1) { tab = mFinale; dur = 105; }
+      else { tab = mNightmare; dur = 95; }
+    } else if (bossId == 6) { // Asriel Dreemurr
+      if (faseMus == 0) { tab = mHopes; dur = 115; }
+      else if (faseMus == 1) { tab = mSaveWorld; dur = 105; }
+      else { tab = mHisTheme; dur = 180; }
+    }
+    freq = tab[passo % tam];
+    passo = (passo + 1) % tam;
   }
 
   if (freq > 0) tone(pinoBuzzer, freq, dur - 20);
@@ -6283,6 +6444,7 @@ void jogarSansBoss() {
   int actFeitos = 0;
   int actNeces = actNecesTab[bossSel];
   int turno = 0;
+  int faseMus = 0;
   bool podePoupar = false;
   const char* msgCaixa = nomesBoss[bossSel];
 
@@ -6290,13 +6452,29 @@ void jogarSansBoss() {
   const int BX = 24, BY = 20, BW = 80, BH = 31;
 
   while (true) {
+    // Define a fase musical correta de cada boss (intro, fase 2, genocida, pacifista)
+    if (bossSel == 0) faseMus = podePoupar ? 1 : 0;                          // Toriel: Heartache -> Fallen Down
+    else if (bossSel == 1) faseMus = (turno >= 1) ? 1 : 0;                   // Papyrus: Nyeh Heh Heh! -> Bonetrousle
+    else if (bossSel == 2) faseMus = (bossHp <= bossMaxHp / 2) ? 1 : 0;      // Undyne: Spear of Justice -> True Hero
+    else if (bossSel == 3) {                                                  // Mettaton: Metal Crusher -> Glamour -> NEO
+      if (bossHp <= bossMaxHp / 2 && actFeitos == 0) faseMus = 2;
+      else if (turno >= 1) faseMus = 1;
+      else faseMus = 0;
+    } else if (bossSel == 4) faseMus = (turno >= 1) ? 1 : 0;                 // Asgore: Bergentruckung -> ASGORE
+    else if (bossSel == 5) faseMus = (actFeitos >= 3 || bossHp <= bossMaxHp / 2) ? 1 : 0; // Flowey: Nightmare -> Finale
+    else if (bossSel == 6) {                                                  // Asriel: Hopes & Dreams -> SAVE -> His Theme
+      if (podePoupar) faseMus = 2;
+      else if (turno >= 2 || actFeitos >= 2) faseMus = 1;
+      else faseMus = 0;
+    } else faseMus = 0;                                                       // Sans: Megalovania
+
     // =====================================================
     // TURNO 1: MENU DO JOGADOR (FIGHT / ACT / ITEM / MERCY)
     // =====================================================
     int opMenu = 0; // 0=FIGHT, 1=ACT, 2=ITEM, 3=MERCY
     while (true) {
       processarControleP2();
-      utAtualizarMusica(bossSel, musPasso, musProx);
+      utAtualizarMusica(bossSel, faseMus, musPasso, musProx);
       if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
 
       int d = lerDirecaoJoystick();
@@ -6304,7 +6482,7 @@ void jogarSansBoss() {
       if (d == 3 || p2Esq) { opMenu = (opMenu + 3) % 4; esperarVoltarAoCentro(); delay(130); }
       if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
         while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
-          processarControleP2(); utAtualizarMusica(bossSel, musPasso, musProx); delay(10);
+          processarControleP2(); utAtualizarMusica(bossSel, faseMus, musPasso, musProx); delay(10);
         }
         break;
       }
@@ -6356,13 +6534,13 @@ void jogarSansBoss() {
       int barX = BX + 4, dirB = 3;
       while (true) {
         processarControleP2();
-        utAtualizarMusica(bossSel, musPasso, musProx);
+        utAtualizarMusica(bossSel, faseMus, musPasso, musProx);
         if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
         barX += dirB;
         if (barX >= BX + BW - 5 || barX <= BX + 3) dirB = -dirB;
         if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
           while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
-            processarControleP2(); utAtualizarMusica(bossSel, musPasso, musProx); delay(10);
+            processarControleP2(); utAtualizarMusica(bossSel, faseMus, musPasso, musProx); delay(10);
           }
           break;
         }
@@ -6395,7 +6573,7 @@ void jogarSansBoss() {
           return;
         } else {
           for (int f = 0; f < 12; f++) {
-            utAtualizarMusica(bossSel, musPasso, musProx);
+            utAtualizarMusica(bossSel, faseMus, musPasso, musProx);
             display.clearDisplay();
             utDesenharBoss(7, 57, 2, true, (f < 6) ? (f * 2) : ((12 - f) * 2));
             display.setCursor(52, 28); display.print(F("MISS"));
@@ -6492,7 +6670,7 @@ void jogarSansBoss() {
 
     while (millis() - turnoInicio < duracaoTurno) {
       processarControleP2();
-      utAtualizarMusica(bossSel, musPasso, musProx);
+      utAtualizarMusica(bossSel, faseMus, musPasso, musProx);
       unsigned long agora = millis();
       if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
 

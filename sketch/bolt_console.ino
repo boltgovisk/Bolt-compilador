@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v31"
+#define BOLT_VERSAO "v32"
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
 #include <IRremote.hpp>
@@ -20,7 +20,7 @@ const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-
 #define OLED_RESET -1
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 
-#define EEPROM_SIZE 3584
+#define EEPROM_SIZE 3648
 #define EEPROM_ADDR_MAGIC 0
 #define EEPROM_ADDR_SYS 3500
 #define EEPROM_MAGIC_VAL 0x42
@@ -93,6 +93,16 @@ int skinSelecionada = 0;
 
 bool itemInimigoEditorDesbloqueado = false;
 bool jukeboxDesbloqueada = false;
+bool jukeboxUndertaleDesbloqueada = false;
+bool temaInvertidoDesbloqueado = false;
+bool temaInvertidoAtivo = false;
+bool mira3DDesbloqueada = false;
+uint8_t mira3DSelecionada = 0; // 0=Cruz, 1=Ponto, 2=Quadrado
+uint8_t upgDoom = 0;
+uint8_t upgUndertale = 0;
+uint8_t upgBedWars = 0;
+int playerXP = 0;
+int playerLevel = 1;
 bool somRetroExtraDesbloqueado = false;
 bool codigoSecretoUsado = false;
 bool controlePrincipalP2 = false;
@@ -282,6 +292,8 @@ void verificarInatividade();
 void mostrarTutorialComScroll(const char* titulo, const char* texto);
 void jogarEditorDeMusica();
 void menuJukebox();
+void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxNota);
+void abrirJukeboxUndertale();
 void abrirLojaItens();
 void confirmarResetEEPROM();
 void modoAtualizarWiFi();
@@ -554,6 +566,13 @@ struct DadosSistema {
   uint32_t irBotao2;
   uint32_t irBotao3;
   uint32_t irBotao4;
+  int xp;
+  int level;
+  uint8_t upgDoom;
+  uint8_t upgUndertale;
+  uint8_t upgBedWars;
+  uint8_t mira3D;
+  uint8_t flags3;
 };
 
 void salvarDadosSistemaEEPROM() {
@@ -586,6 +605,16 @@ void salvarDadosSistemaEEPROM() {
   d.irBotao2 = irBotao2;
   d.irBotao3 = irBotao3;
   d.irBotao4 = irBotao4;
+  d.xp = playerXP;
+  d.level = playerLevel;
+  d.upgDoom = upgDoom;
+  d.upgUndertale = upgUndertale;
+  d.upgBedWars = upgBedWars;
+  d.mira3D = mira3DSelecionada;
+  d.flags3 = (jukeboxUndertaleDesbloqueada ? 1 : 0) |
+             (temaInvertidoDesbloqueado ? 2 : 0) |
+             (temaInvertidoAtivo ? 4 : 0) |
+             (mira3DDesbloqueada ? 8 : 0);
   EEPROM.write(EEPROM_ADDR_MAGIC, EEPROM_MAGIC_VAL);
   EEPROM.put(EEPROM_ADDR_SYS, d);
   EEPROM.commit();
@@ -627,6 +656,17 @@ void carregarDadosSistemaEEPROM() {
   irBotao2 = d.irBotao2;
   irBotao3 = d.irBotao3;
   irBotao4 = d.irBotao4;
+  playerXP = (d.xp >= 0 && d.xp < 100000) ? d.xp : 0;
+  playerLevel = (d.level >= 1 && d.level < 999) ? d.level : 1;
+  upgDoom = (d.upgDoom <= 50) ? d.upgDoom : 0;
+  upgUndertale = (d.upgUndertale <= 50) ? d.upgUndertale : 0;
+  upgBedWars = (d.upgBedWars <= 50) ? d.upgBedWars : 0;
+  mira3DSelecionada = (d.mira3D <= 2) ? d.mira3D : 0;
+  jukeboxUndertaleDesbloqueada = (d.flags3 & 1) != 0;
+  temaInvertidoDesbloqueado = (d.flags3 & 2) != 0;
+  temaInvertidoAtivo = (d.flags3 & 4) != 0;
+  mira3DDesbloqueada = (d.flags3 & 8) != 0;
+  display.invertDisplay(temaInvertidoAtivo);
 }
 
 void formatarEEPROM() {
@@ -676,21 +716,35 @@ bool slotEstaOcupado(int slot) {
 void darCoins(int qtd, const char* titulo) {
   pararMusicaFundo();
   sairParaMenu = false; // Por padrao, reinicia o jogo ao acabar!
-  if (qtd > 0) {
-    boltCoins += qtd;
-    salvarDadosSistemaEEPROM();
+  int xpGanho = (qtd > 0) ? max(10, qtd * 2) : 5;
+  bool subiuNivel = false;
+  if (qtd > 0) boltCoins += qtd;
+  playerXP += xpGanho;
+  while (playerXP >= playerLevel * 50) {
+    playerXP -= playerLevel * 50;
+    playerLevel++;
+    subiuNivel = true;
   }
+  salvarDadosSistemaEEPROM();
+
   display.clearDisplay();
   display.setTextSize(1);
   display.setTextColor(SSD1306_WHITE);
-  display.setCursor(10, 14); display.print(titulo);
-  display.setCursor(14, 30);
+  display.setCursor(8, 6); display.print(titulo);
+  display.setCursor(10, 20);
   if (qtd > 0) {
-    display.print(F("+")); display.print(qtd); display.print(F(" BOLT COINS!"));
+    display.print(F("+")); display.print(qtd); display.print(F(" Coins  +")); display.print(xpGanho); display.print(F(" XP"));
   } else {
-    display.print(F("Sem coins desta vez"));
+    display.print(F("+")); display.print(xpGanho); display.print(F(" XP (Treino)"));
   }
-  display.setCursor(8, 50); display.print(F("Reiniciando... [B]Menu"));
+  if (subiuNivel) {
+    display.setCursor(18, 34); display.print(F("LEVEL UP! LV ")); display.print(playerLevel);
+    tocarSom(pinoBuzzer, 880, 70); tocarSom(pinoBuzzer, 1175, 90); tocarSom(pinoBuzzer, 1568, 120);
+  } else {
+    display.setCursor(10, 34); display.print(F("LV ")); display.print(playerLevel);
+    display.print(F(" (")); display.print(playerXP); display.print(F("/")); display.print(playerLevel * 50); display.print(F(")"));
+  }
+  display.setCursor(8, 52); display.print(F("Reiniciando... [B]Menu"));
   display.display();
 
   unsigned long t0 = millis();
@@ -868,21 +922,96 @@ void menuJukebox() {
   }
 }
 
+void abrirJukeboxUndertale() {
+  struct FaixaUT { const char* nome; uint8_t bossId; uint8_t faseMus; };
+  static const FaixaUT faixas[17] = {
+    {"Megalovania", 7, 0},
+    {"Bonetrousle", 1, 1},
+    {"Nyeh Heh Heh!", 1, 0},
+    {"Hopes & Dreams", 6, 0},
+    {"SAVE the World", 6, 1},
+    {"His Theme", 6, 2},
+    {"Death Glamour", 3, 1},
+    {"Metal Crusher", 3, 0},
+    {"Power of NEO", 3, 2},
+    {"Spear Justice", 2, 0},
+    {"True Hero", 2, 1},
+    {"Bergentruckung", 4, 0},
+    {"ASGORE", 4, 1},
+    {"Best Nightmare", 5, 0},
+    {"Finale", 5, 1},
+    {"Heartache", 0, 0},
+    {"Fallen Down", 0, 1}
+  };
+  int sel = 0, top = 0;
+  while (true) {
+    processarControleP2();
+    int d = lerDirecaoJoystick();
+    if (d == 2 || p2Baixo) { sel = (sel + 1) % 17; tocarSom(pinoBuzzer, 580, 20); esperarVoltarAoCentro(); }
+    if (d == 0 || p2Cima) { sel = (sel + 16) % 17; tocarSom(pinoBuzzer, 640, 20); esperarVoltarAoCentro(); }
+    if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); while (botaoBPressionado() || p2BotaoB) delay(10); return; }
+    if (sel < top) top = sel;
+    if (sel >= top + 4) top = sel - 3;
+
+    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+      while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
+      int passo = 0;
+      unsigned long proxNota = millis();
+      display.clearDisplay();
+      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      display.setCursor(0, 2); display.print(F("JUKEBOX UNDERTALE:"));
+      display.drawFastHLine(0, 12, 128, SSD1306_WHITE);
+      display.setCursor(6, 28); display.print(faixas[sel].nome);
+      display.setCursor(16, 50); display.print(F("[B] Parar musica"));
+      display.display();
+      while (true) {
+        processarControleP2();
+        utAtualizarMusica(faixas[sel].bossId, faixas[sel].faseMus, passo, proxNota);
+        if (botaoBPressionado() || p2BotaoB) {
+          noTone(pinoBuzzer);
+          while (botaoBPressionado() || p2BotaoB) delay(10);
+          break;
+        }
+        delay(8);
+      }
+    }
+
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 0); display.print(F("JUKEBOX UNDERTALE"));
+    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    for (int k = 0; k < 4; k++) {
+      int idx = top + k;
+      if (idx >= 17) break;
+      display.setCursor(2, 14 + k * 11);
+      display.print(sel == idx ? F(">") : F(" "));
+      display.print(faixas[idx].nome);
+    }
+    display.setCursor(0, 56); display.print(F("[A] Tocar  [B] Voltar"));
+    display.display();
+    delay(15);
+  }
+}
+
 void abrirLojaItens() {
   int itemSelecionado = 0;
   int primeiroVisivel = 0;
-  const int totalItens = 11;
+  const int totalItens = 17;
   const int visiveis = 4;
 
   while (true) {
     processarControleP2();
     int direcao = lerDirecaoJoystick();
-    if (direcao == 2) { itemSelecionado = (itemSelecionado + 1) % totalItens; tocarSom(pinoBuzzer, 560, 20); esperarVoltarAoCentro(); }
-    if (direcao == 0) { itemSelecionado = (itemSelecionado - 1 + totalItens) % totalItens; tocarSom(pinoBuzzer, 620, 20); esperarVoltarAoCentro(); }
-    if (botaoBPressionado()) { tocarSom(pinoBuzzer, 380, 40); delay(200); return; }
+    if (direcao == 2 || p2Baixo) { itemSelecionado = (itemSelecionado + 1) % totalItens; tocarSom(pinoBuzzer, 560, 20); esperarVoltarAoCentro(); }
+    if (direcao == 0 || p2Cima) { itemSelecionado = (itemSelecionado - 1 + totalItens) % totalItens; tocarSom(pinoBuzzer, 620, 20); esperarVoltarAoCentro(); }
+    if (botaoBPressionado() || p2BotaoB) { tocarSom(pinoBuzzer, 380, 40); delay(200); return; }
 
     if (itemSelecionado < primeiroVisivel) primeiroVisivel = itemSelecionado;
     if (itemSelecionado >= primeiroVisivel + visiveis) primeiroVisivel = itemSelecionado - visiveis + 1;
+
+    int precoDoom = 25 + upgDoom * 25;
+    int precoUT = 30 + upgUndertale * 30;
+    int precoBW = 25 + upgBedWars * 25;
 
     display.clearDisplay();
     display.setTextSize(1);
@@ -897,32 +1026,59 @@ void abrirLojaItens() {
       display.setCursor(2, 14 + k * 12);
       display.print(itemSelecionado == i ? F(">") : F(" "));
       if (i == 0) { display.print(F("Jukebox ")); display.print(jukeboxDesbloqueada ? F("[OK]") : F("35c")); }
-      else if (i == 1) { display.print(F("Skin @  ")); display.print(skinArrobaDesbloqueada ? (skinSelecionada == 1 ? F("[USO]") : F("[OK]")) : F("10c")); }
-      else if (i == 2) { display.print(F("Skin #  ")); display.print(skinJogoDaVelhaDesbloqueada ? (skinSelecionada == 2 ? F("[USO]") : F("[OK]")) : F("20c")); }
-      else if (i == 3) { display.print(F("Skin *  ")); display.print(skinEstrelaDesbloqueada ? (skinSelecionada == 3 ? F("[USO]") : F("[OK]")) : F("30c")); }
-      else if (i == 4) { display.print(F("Skin 3x3 ")); display.print(skinBloco3x3Desbloqueada ? (skinSelecionada == 4 ? F("[USO]") : F("[OK]")) : F("50c")); }
-      else if (i == 5) { display.print(F("Skin >  ")); display.print(skinSetaDesbloqueada ? (skinSelecionada == 5 ? F("[USO]") : F("[OK]")) : F("40c")); }
-      else if (i == 6) { display.print(F("Skin X  ")); display.print(skinXDesbloqueada ? (skinSelecionada == 6 ? F("[USO]") : F("[OK]")) : F("60c")); }
-      else if (i == 7) { display.print(F("InimigoEd ")); display.print(itemInimigoEditorDesbloqueado ? F("[OK]") : F("15c")); }
-      else if (i == 8) { display.print(F("Som Retro ")); display.print(somRetroExtraDesbloqueado ? F("[OK]") : F("90c")); }
-      else if (i == 9) { display.print(F("+3 Mapas  ")); display.print(limiteMapasAtivo >= 12 ? F("[MAX]") : F("120c")); }
-      else if (i == 10) { display.print(F("Voltar")); }
+      else if (i == 1) { display.print(F("Juk.UT  ")); display.print(jukeboxUndertaleDesbloqueada ? F("[ABRIR]") : F("50c")); }
+      else if (i == 2) { display.print(F("UpgDOOM L")); display.print(upgDoom); display.print(F(" ")); display.print(precoDoom); display.print(F("c")); }
+      else if (i == 3) { display.print(F("UpgUT   L")); display.print(upgUndertale); display.print(F(" ")); display.print(precoUT); display.print(F("c")); }
+      else if (i == 4) { display.print(F("UpgBW   L")); display.print(upgBedWars); display.print(F(" ")); display.print(precoBW); display.print(F("c")); }
+      else if (i == 5) { display.print(F("TelaInv ")); display.print(temaInvertidoDesbloqueado ? (temaInvertidoAtivo ? F("[ON]") : F("[OFF]")) : F("45c")); }
+      else if (i == 6) {
+        display.print(F("Mira 3D "));
+        if (!mira3DDesbloqueada) display.print(F("40c"));
+        else if (mira3DSelecionada == 0) display.print(F("[+]"));
+        else if (mira3DSelecionada == 1) display.print(F("[.]"));
+        else display.print(F("[#]"));
+      }
+      else if (i == 7) { display.print(F("Skin @  ")); display.print(skinArrobaDesbloqueada ? (skinSelecionada == 1 ? F("[USO]") : F("[OK]")) : F("10c")); }
+      else if (i == 8) { display.print(F("Skin #  ")); display.print(skinJogoDaVelhaDesbloqueada ? (skinSelecionada == 2 ? F("[USO]") : F("[OK]")) : F("20c")); }
+      else if (i == 9) { display.print(F("Skin *  ")); display.print(skinEstrelaDesbloqueada ? (skinSelecionada == 3 ? F("[USO]") : F("[OK]")) : F("30c")); }
+      else if (i == 10) { display.print(F("Skin 3x3 ")); display.print(skinBloco3x3Desbloqueada ? (skinSelecionada == 4 ? F("[USO]") : F("[OK]")) : F("50c")); }
+      else if (i == 11) { display.print(F("Skin >  ")); display.print(skinSetaDesbloqueada ? (skinSelecionada == 5 ? F("[USO]") : F("[OK]")) : F("40c")); }
+      else if (i == 12) { display.print(F("Skin X  ")); display.print(skinXDesbloqueada ? (skinSelecionada == 6 ? F("[USO]") : F("[OK]")) : F("60c")); }
+      else if (i == 13) { display.print(F("InimigoEd ")); display.print(itemInimigoEditorDesbloqueado ? F("[OK]") : F("15c")); }
+      else if (i == 14) { display.print(F("Som Retro ")); display.print(somRetroExtraDesbloqueado ? F("[OK]") : F("90c")); }
+      else if (i == 15) { display.print(F("+3 Mapas  ")); display.print(limiteMapasAtivo >= 12 ? F("[MAX]") : F("120c")); }
+      else if (i == 16) { display.print(F("Voltar")); }
     }
     display.display();
 
     if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
-      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+      while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
       if (itemSelecionado == 0 && !jukeboxDesbloqueada && boltCoins >= 35) { boltCoins -= 35; jukeboxDesbloqueada = true; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 80); }
-      else if (itemSelecionado == 1) { if (!skinArrobaDesbloqueada && boltCoins >= 10) { boltCoins -= 10; skinArrobaDesbloqueada = true; skinSelecionada = 1; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinArrobaDesbloqueada) { skinSelecionada = (skinSelecionada == 1) ? 0 : 1; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
-      else if (itemSelecionado == 2) { if (!skinJogoDaVelhaDesbloqueada && boltCoins >= 20) { boltCoins -= 20; skinJogoDaVelhaDesbloqueada = true; skinSelecionada = 2; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinJogoDaVelhaDesbloqueada) { skinSelecionada = (skinSelecionada == 2) ? 0 : 2; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
-      else if (itemSelecionado == 3) { if (!skinEstrelaDesbloqueada && boltCoins >= 30) { boltCoins -= 30; skinEstrelaDesbloqueada = true; skinSelecionada = 3; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinEstrelaDesbloqueada) { skinSelecionada = (skinSelecionada == 3) ? 0 : 3; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
-      else if (itemSelecionado == 4) { if (!skinBloco3x3Desbloqueada && boltCoins >= 50) { boltCoins -= 50; skinBloco3x3Desbloqueada = true; skinSelecionada = 4; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinBloco3x3Desbloqueada) { skinSelecionada = (skinSelecionada == 4) ? 0 : 4; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
-      else if (itemSelecionado == 5) { if (!skinSetaDesbloqueada && boltCoins >= 40) { boltCoins -= 40; skinSetaDesbloqueada = true; skinSelecionada = 5; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinSetaDesbloqueada) { skinSelecionada = (skinSelecionada == 5) ? 0 : 5; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
-      else if (itemSelecionado == 6) { if (!skinXDesbloqueada && boltCoins >= 60) { boltCoins -= 60; skinXDesbloqueada = true; skinSelecionada = 6; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinXDesbloqueada) { skinSelecionada = (skinSelecionada == 6) ? 0 : 6; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
-      else if (itemSelecionado == 7 && !itemInimigoEditorDesbloqueado && boltCoins >= 15) { boltCoins -= 15; itemInimigoEditorDesbloqueado = true; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); }
-      else if (itemSelecionado == 8 && !somRetroExtraDesbloqueado && boltCoins >= 90) { boltCoins -= 90; somRetroExtraDesbloqueado = true; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); }
-      else if (itemSelecionado == 9 && limiteMapasAtivo < 12 && boltCoins >= 120) { boltCoins -= 120; limiteMapasAtivo = min(12, limiteMapasAtivo + 3); salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); }
-      else if (itemSelecionado == 10) { tocarSom(pinoBuzzer, 380, 40); return; }
+      else if (itemSelecionado == 1) {
+        if (!jukeboxUndertaleDesbloqueada && boltCoins >= 50) { boltCoins -= 50; jukeboxUndertaleDesbloqueada = true; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1100, 80); }
+        else if (jukeboxUndertaleDesbloqueada) { abrirJukeboxUndertale(); }
+      }
+      else if (itemSelecionado == 2 && upgDoom < 50 && boltCoins >= precoDoom) { boltCoins -= precoDoom; upgDoom++; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1150, 80); }
+      else if (itemSelecionado == 3 && upgUndertale < 50 && boltCoins >= precoUT) { boltCoins -= precoUT; upgUndertale++; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1150, 80); }
+      else if (itemSelecionado == 4 && upgBedWars < 50 && boltCoins >= precoBW) { boltCoins -= precoBW; upgBedWars++; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1150, 80); }
+      else if (itemSelecionado == 5) {
+        if (!temaInvertidoDesbloqueado && boltCoins >= 45) { boltCoins -= 45; temaInvertidoDesbloqueado = true; temaInvertidoAtivo = true; display.invertDisplay(true); salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 80); }
+        else if (temaInvertidoDesbloqueado) { temaInvertidoAtivo = !temaInvertidoAtivo; display.invertDisplay(temaInvertidoAtivo); salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); }
+      }
+      else if (itemSelecionado == 6) {
+        if (!mira3DDesbloqueada && boltCoins >= 40) { boltCoins -= 40; mira3DDesbloqueada = true; mira3DSelecionada = 1; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 80); }
+        else if (mira3DDesbloqueada) { mira3DSelecionada = (mira3DSelecionada + 1) % 3; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); }
+      }
+      else if (itemSelecionado == 7) { if (!skinArrobaDesbloqueada && boltCoins >= 10) { boltCoins -= 10; skinArrobaDesbloqueada = true; skinSelecionada = 1; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinArrobaDesbloqueada) { skinSelecionada = (skinSelecionada == 1) ? 0 : 1; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
+      else if (itemSelecionado == 8) { if (!skinJogoDaVelhaDesbloqueada && boltCoins >= 20) { boltCoins -= 20; skinJogoDaVelhaDesbloqueada = true; skinSelecionada = 2; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinJogoDaVelhaDesbloqueada) { skinSelecionada = (skinSelecionada == 2) ? 0 : 2; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
+      else if (itemSelecionado == 9) { if (!skinEstrelaDesbloqueada && boltCoins >= 30) { boltCoins -= 30; skinEstrelaDesbloqueada = true; skinSelecionada = 3; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinEstrelaDesbloqueada) { skinSelecionada = (skinSelecionada == 3) ? 0 : 3; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
+      else if (itemSelecionado == 10) { if (!skinBloco3x3Desbloqueada && boltCoins >= 50) { boltCoins -= 50; skinBloco3x3Desbloqueada = true; skinSelecionada = 4; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinBloco3x3Desbloqueada) { skinSelecionada = (skinSelecionada == 4) ? 0 : 4; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
+      else if (itemSelecionado == 11) { if (!skinSetaDesbloqueada && boltCoins >= 40) { boltCoins -= 40; skinSetaDesbloqueada = true; skinSelecionada = 5; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinSetaDesbloqueada) { skinSelecionada = (skinSelecionada == 5) ? 0 : 5; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
+      else if (itemSelecionado == 12) { if (!skinXDesbloqueada && boltCoins >= 60) { boltCoins -= 60; skinXDesbloqueada = true; skinSelecionada = 6; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinXDesbloqueada) { skinSelecionada = (skinSelecionada == 6) ? 0 : 6; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
+      else if (itemSelecionado == 13 && !itemInimigoEditorDesbloqueado && boltCoins >= 15) { boltCoins -= 15; itemInimigoEditorDesbloqueado = true; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); }
+      else if (itemSelecionado == 14 && !somRetroExtraDesbloqueado && boltCoins >= 90) { boltCoins -= 90; somRetroExtraDesbloqueado = true; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); }
+      else if (itemSelecionado == 15 && limiteMapasAtivo < 12 && boltCoins >= 120) { boltCoins -= 120; limiteMapasAtivo = min(12, limiteMapasAtivo + 3); salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); }
+      else if (itemSelecionado == 16) { tocarSom(pinoBuzzer, 380, 40); return; }
     }
     delay(10);
   }
@@ -1591,13 +1747,22 @@ void rodarMenuNaTela() {
 
       if (!telaDesligadaPorInatividade) {
         display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-        display.setCursor(0, 4); display.print(F("MENU | Coins: ")); display.print(boltCoins);
-        display.drawFastHLine(0, 15, 128, SSD1306_WHITE);
-        display.setTextSize(2); display.setCursor(0, 28);
+        display.setCursor(0, 2); display.print(F("LV:")); display.print(playerLevel);
+        display.print(F(" | Coins:")); display.print(boltCoins);
+        display.drawFastHLine(0, 12, 128, SSD1306_WHITE);
+        display.setTextSize(2); display.setCursor(0, 24);
         const char* cats[6] = {"> ACAO", "> LOGICA", "> MAPAS", "> ARMAZ.", "> LOJA", "> AJUSTES"};
         display.print(cats[categoriaSelecionada]);
+        display.setTextSize(1);
         if (millis() - tempoBoot <= 5000 && somLigado) {
-          display.setTextSize(1); display.setCursor(14, 54); display.print(F("[B] Mudo rapido"));
+          display.setCursor(14, 54); display.print(F("[B] Mudo rapido"));
+        } else {
+          int xpNec = playerLevel * 50;
+          int barW = constrain((playerXP * 72) / max(1, xpNec), 0, 72);
+          display.setCursor(0, 54); display.print(F("XP"));
+          display.drawRect(16, 55, 74, 7, SSD1306_WHITE);
+          if (barW > 0) display.fillRect(17, 56, barW, 5, SSD1306_WHITE);
+          display.setCursor(93, 54); display.print(playerXP); display.print(F("/")); display.print(xpNec);
         }
         display.display();
       }
@@ -3603,7 +3768,7 @@ void jogarBedWars3D() {
   // Estado do Jogador
   float px = 11.5f, py = 20.2f, pang = -1.57f;
   int hp = 20, maxHp = 20;
-  int ferro = 16, diamante = 0, esmeralda = 0, blocos = 16;
+  int ferro = 16 + upgBedWars * 8, diamante = 0, esmeralda = 0, blocos = 16;
   int nivelEspada = 0; // 0=Madeira(4), 1=Pedra(6), 2=Ferro(8), 3=Diamante(11)
   int nivelArmadura = 0; // 0=Couro, 1=Ferro(-2 dano), 2=Diamante(-4 dano)
   bool suaCamaViva = true;
@@ -4062,9 +4227,16 @@ void jogarBedWars3D() {
     int frY = (int)(py + sin(pang) * 0.95f);
     bool pertoDoVoid = (frX < 0 || frX >= 24 || frY < 0 || frY >= 24 || mapa[frY][frX] == 0);
 
-    // Mira central + Espada na mao direita
-    display.drawFastHLine(62, 33, 5, SSD1306_WHITE);
-    display.drawFastVLine(64, 31, 5, SSD1306_WHITE);
+    // Mira personalizada + Espada na mao direita
+    if (mira3DSelecionada == 1) {
+      display.fillRect(63, 32, 3, 3, SSD1306_WHITE);
+    } else if (mira3DSelecionada == 2) {
+      display.drawRect(61, 30, 7, 7, SSD1306_WHITE);
+      display.drawPixel(64, 33, SSD1306_WHITE);
+    } else {
+      display.drawFastHLine(62, 33, 5, SSD1306_WHITE);
+      display.drawFastVLine(64, 31, 5, SSD1306_WHITE);
+    }
     display.drawLine(104, 54, 118, 40, SSD1306_WHITE);
 
     // HUD superior
@@ -4983,7 +5155,8 @@ void jogarDoom3D() {
   for (int fase = 0; fase < 6; fase++) {
     if (fase > 0) hp = min(100, hp + 25); // Cura parcial entre fases
     float px = 1.5f, py = 1.5f, ang = 0.0f;
-    int municao = 8, flash = 0;
+    int maxMun = 8 + upgDoom * 2;
+    int municao = maxMun, flash = 0;
 
     struct Demon { float x, y; int hp; int maxHp; bool vivo; bool boss; float vel; int dano; };
     Demon d[4];
@@ -5054,8 +5227,8 @@ void jogarDoom3D() {
         if (mapas[fase][(int)ny][(int)nx] == 0) { px = nx; py = ny; }
       }
 
-      if ((botao8Pressionado() || p2Botao8) && municao < 8) {
-        municao = 8; tocarSom(pinoBuzzer, 520, 60);
+      if ((botao8Pressionado() || p2Botao8) && municao < maxMun) {
+        municao = maxMun; tocarSom(pinoBuzzer, 520, 60);
         while (botao8Pressionado() || p2Botao8) { processarControleP2(); delay(10); }
       }
 
@@ -5213,9 +5386,16 @@ void jogarDoom3D() {
       display.fillRect(jx, jy, 2, 2, SSD1306_WHITE);
       display.drawPixel(jx + (int)(cosf(ang) * 2.5f), jy + (int)(sinf(ang) * 2.5f), SSD1306_WHITE);
 
-      // Mira e arma wireframe
-      display.drawFastHLine(61, 36, 7, SSD1306_WHITE);
-      display.drawFastVLine(64, 33, 7, SSD1306_WHITE);
+      // Mira personalizada e arma wireframe
+      if (mira3DSelecionada == 1) {
+        display.fillRect(63, 35, 3, 3, SSD1306_WHITE);
+      } else if (mira3DSelecionada == 2) {
+        display.drawRect(61, 33, 7, 7, SSD1306_WHITE);
+        display.drawPixel(64, 36, SSD1306_WHITE);
+      } else {
+        display.drawFastHLine(61, 36, 7, SSD1306_WHITE);
+        display.drawFastVLine(64, 33, 7, SSD1306_WHITE);
+      }
       int gy = 50 + flash * 2;
       display.drawLine(56, 63, 61, gy, SSD1306_WHITE);
       display.drawLine(72, 63, 67, gy, SSD1306_WHITE);
@@ -6438,7 +6618,7 @@ void jogarSansBoss() {
   int musPasso = 0;
   unsigned long musProx = millis();
   int hp = 92, maxHp = 92;
-  int comidas = 3;
+  int comidas = 3 + upgUndertale;
   int bossHp = bossMaxHpTab[bossSel];
   int bossMaxHp = bossMaxHpTab[bossSel];
   int actFeitos = 0;

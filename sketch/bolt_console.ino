@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v38"
+#define BOLT_VERSAO "v39"
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
 #include <IRremote.hpp>
@@ -24,6 +24,17 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 #define EEPROM_ADDR_WIFI 3660
 #define EEPROM_WIFI_MAGIC 0x57
 #define MAX_WIFI_SALVOS 4
+
+struct RedeWifiSalva {
+  char ssid[33];
+  char senha[65];
+};
+
+struct BancoWifiEEPROM {
+  uint8_t magic;
+  uint8_t qtd;
+  RedeWifiSalva redes[MAX_WIFI_SALVOS];
+};
 #define EEPROM_ADDR_MAGIC 0
 #define EEPROM_ADDR_SYS 3500
 #define EEPROM_MAGIC_VAL 0x42
@@ -298,6 +309,7 @@ void mostrarTutorialComScroll(const char* titulo, const char* texto);
 void jogarEditorDeMusica();
 void menuJukebox();
 void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxNota);
+void utDesenharBoss(int bossId, int x, int y, bool brilho, int dx);
 void abrirJukeboxUndertale();
 void abrirLojaItens();
 void confirmarResetEEPROM();
@@ -1334,17 +1346,6 @@ void verificarEAtualizarGitHub() {
     delay(1500);
   }
 }
-
-struct RedeWifiSalva {
-  char ssid[33];
-  char senha[65];
-};
-
-struct BancoWifiEEPROM {
-  uint8_t magic;
-  uint8_t qtd;
-  RedeWifiSalva redes[MAX_WIFI_SALVOS];
-};
 
 void carregarBancoWifi(BancoWifiEEPROM &banco) {
   EEPROM.get(EEPROM_ADDR_WIFI, banco);

@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v39"
+#define BOLT_VERSAO "v40"
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
 #include <IRremote.hpp>
@@ -6243,13 +6243,15 @@ void jogarJetpackBolt() {
 // =========================================================================
 void reproduzirMiniVideo(int vidId, const char* titulo) {
   pararMusicaFundo();
-  const int TOTAL_FRAMES = 140;
+  const int TOTAL_FRAMES = 150;
   int musPasso = 0;
   unsigned long proxNota = millis();
 
-  // Melodia curta para Nyan Cat (video 3)
   static const uint16_t nyanNotas[16] = {
     622,659,740,988, 622,659,740,988, 1109,1245,1109,932, 988,740,622,659
+  };
+  static const uint16_t funkNotas[8] = {
+    220, 220, 330, 262, 220, 392, 330, 294
   };
 
   for (int f = 0; f < TOTAL_FRAMES; f++) {
@@ -6262,25 +6264,22 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
 
     display.clearDisplay();
     display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    // Cabecalho estilo YouTube
     display.fillRect(0, 0, 128, 10, SSD1306_WHITE);
     display.setTextColor(SSD1306_BLACK);
     display.setCursor(2, 1); display.print(F("[>] ")); display.print(titulo);
     display.setTextColor(SSD1306_WHITE);
 
     if (vidId == 0) {
-      // VIDEO 1: Stickman Luta Epica (socos, pulo e Kamehameha!)
+      // 1. Stickman: Luta Epica
       display.drawFastHLine(0, 52, 128, SSD1306_WHITE);
       int x1 = (f < 40) ? (14 + f / 2) : (f < 90 ? 34 : 26);
       int x2 = (f < 40) ? (110 - f / 2) : (f < 110 ? 90 : 90 + (f - 110));
       int y1 = (f >= 45 && f < 65) ? 28 : 38;
-      // Stickman 1
       display.drawCircle(x1, y1, 3, SSD1306_WHITE);
       display.drawFastVLine(x1, y1 + 3, 7, SSD1306_WHITE);
       display.drawLine(x1, y1 + 10, x1 - 3, y1 + 14, SSD1306_WHITE);
       display.drawLine(x1, y1 + 10, x1 + 3, y1 + 14, SSD1306_WHITE);
       display.drawLine(x1, y1 + 5, x1 + 6, y1 + 4, SSD1306_WHITE);
-      // Stickman 2
       if (x2 < 126) {
         display.drawCircle(x2, 38, 3, SSD1306_WHITE);
         display.drawFastVLine(x2, 41, 7, SSD1306_WHITE);
@@ -6288,8 +6287,7 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
         display.drawLine(x2, 48, x2 + 3, 52, SSD1306_WHITE);
         display.drawLine(x2, 43, x2 - 6, 42, SSD1306_WHITE);
       }
-      if (f >= 75 && f < 125) {
-        // Raio Kamehameha!
+      if (f >= 75 && f < 130) {
         int beamW = min(90, (f - 75) * 4);
         display.fillRect(x1 + 7, 40, beamW, 5, SSD1306_WHITE);
         if (somLigado && f % 3 == 0) tone(pinoBuzzer, 320 + (f % 15) * 45, 35);
@@ -6297,29 +6295,23 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
         tone(pinoBuzzer, 180, 60);
       }
     } else if (vidId == 1) {
-      // VIDEO 2: Sans vs Frisk (Megalovania + Gaster Blaster!)
+      // 2. Sans vs Frisk
       utAtualizarMusica(7, 0, musPasso, proxNota);
       utDesenharBoss(7, 57, 13, true, (f % 20 < 10) ? -2 : 2);
       display.drawRect(26, 26, 76, 26, SSD1306_WHITE);
       int hx = 64 + (int)(sinf(f * 0.2f) * 24.0f);
       int hy = 38 + (int)(cosf(f * 0.25f) * 7.0f);
-      // Alma
       display.fillRect(hx, hy, 3, 3, SSD1306_WHITE);
-      // Ossos passando
       int ox = 28 + ((f * 3) % 70);
       display.fillRect(ox, 42, 3, 9, SSD1306_WHITE);
-      if (f % 35 > 22) {
-        display.fillRect(27, 32, 74, 5, SSD1306_WHITE); // Blaster!
-      }
+      if (f % 35 > 22) display.fillRect(27, 32, 74, 5, SSD1306_WHITE);
     } else if (vidId == 2) {
-      // VIDEO 3: Foguete ate a Lua
+      // 3. Foguete ate a Lua
       if (f < 36) {
         int cnt = 3 - (f / 12);
-        display.setTextSize(2);
-        display.setCursor(58, 22); display.print(cnt);
-        display.setTextSize(1);
+        display.setTextSize(2); display.setCursor(58, 22); display.print(cnt); display.setTextSize(1);
         if (somLigado && f % 12 == 0) tone(pinoBuzzer, 660, 80);
-      } else if (f < 100) {
+      } else if (f < 105) {
         int ry = 52 - (f - 36);
         display.fillTriangle(64, ry - 10, 58, ry, 70, ry, SSD1306_WHITE);
         display.fillRect(60, ry, 8, 8, SSD1306_WHITE);
@@ -6328,53 +6320,46 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
         for (int s = 0; s < 8; s++) display.drawPixel((s * 19 + f) % 128, (s * 13 + f * 2) % 44 + 11, SSD1306_WHITE);
         if (somLigado && f % 4 == 0) tone(pinoBuzzer, 160 + (f - 36) * 12, 35);
       } else {
-        // Pouso na Lua com bandeira!
         display.drawCircle(64, 78, 34, SSD1306_WHITE);
         display.drawFastVLine(64, 28, 16, SSD1306_WHITE);
         display.fillRect(64, 28, 12, 7, SSD1306_WHITE);
         display.setCursor(28, 16); display.print(F("POUSO NA LUA!"));
-        if (somLigado && f == 100) tone(pinoBuzzer, 1046, 180);
+        if (somLigado && f == 105) tone(pinoBuzzer, 1046, 180);
       }
     } else if (vidId == 3) {
-      // VIDEO 4: Gatinho Nyan Cat
+      // 4. Gatinho Nyan Cat
       if (somLigado && millis() >= proxNota) {
         tone(pinoBuzzer, nyanNotas[musPasso % 16], 90);
         musPasso = (musPasso + 1) % 16;
         proxNota = millis() + 110;
       }
       int cy = 28 + ((f / 4) % 2) * 3;
-      // Rastro de arco-iris ondulado
       for (int rx = 0; rx < 56; rx += 4) {
         int wy = cy + ((rx / 4 + f / 3) % 2) * 2;
         display.drawFastHLine(rx, wy, 4, SSD1306_WHITE);
         display.drawFastHLine(rx, wy + 4, 4, SSD1306_WHITE);
         display.drawFastHLine(rx, wy + 8, 4, SSD1306_WHITE);
       }
-      // Corpo Pop-Tart + cabeca do gato
       display.fillRect(56, cy - 1, 16, 12, SSD1306_WHITE);
       display.fillRect(70, cy + 1, 9, 8, SSD1306_WHITE);
-      display.drawPixel(71, cy, SSD1306_WHITE); display.drawPixel(77, cy, SSD1306_WHITE); // orelhas
+      display.drawPixel(71, cy, SSD1306_WHITE); display.drawPixel(77, cy, SSD1306_WHITE);
       display.drawPixel(73, cy + 4, SSD1306_BLACK); display.drawPixel(77, cy + 4, SSD1306_BLACK);
       for (int s = 0; s < 6; s++) display.drawPixel((128 - (f * 3 + s * 23) % 128), 14 + (s * 7), SSD1306_WHITE);
     } else if (vidId == 4) {
-      // VIDEO 5: Corrida F1 Turbo
+      // 5. Corrida F1 Turbo
       display.drawFastHLine(0, 24, 128, SSD1306_WHITE);
       display.drawFastHLine(0, 48, 128, SSD1306_WHITE);
       for (int lx = -(f * 6) % 20; lx < 128; lx += 20) display.drawFastHLine(lx, 36, 10, SSD1306_WHITE);
-      int c1 = (f * 2) % 120;
-      int c2 = (f * 3) % 120;
-      display.fillRect(c1, 27, 14, 6, SSD1306_WHITE);
-      display.fillRect(c2, 40, 14, 6, SSD1306_WHITE);
+      display.fillRect((f * 2) % 120, 27, 14, 6, SSD1306_WHITE);
+      display.fillRect((f * 3) % 120, 40, 14, 6, SSD1306_WHITE);
       if (somLigado && f % 3 == 0) tone(pinoBuzzer, 180 + (f % 25) * 20, 30);
-    } else {
-      // VIDEO 6: Chuva de Meteoros na Cidade
-      // Predios
+    } else if (vidId == 5) {
+      // 6. Chuva de Meteoros
       display.fillRect(6, 40, 14, 14, SSD1306_WHITE);
       display.fillRect(26, 34, 16, 20, SSD1306_WHITE);
       display.fillRect(50, 38, 18, 16, SSD1306_WHITE);
       display.fillRect(76, 32, 16, 22, SSD1306_WHITE);
       display.fillRect(100, 39, 20, 15, SSD1306_WHITE);
-      // Meteoros caindo + laser defensor
       for (int m = 0; m < 3; m++) {
         int mx = (m * 42 + f * 2) % 120 + 4;
         int my = 12 + ((f * 3 + m * 17) % 24);
@@ -6385,63 +6370,421 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
           if (somLigado && f % 4 == 0) tone(pinoBuzzer, 950 - my * 15, 25);
         }
       }
+    } else if (vidId == 6) {
+      // 7. Pac-Man Perseguicao
+      int px = (f * 2) % 140 - 10;
+      int gx = px - 22;
+      for (int d = 8; d < 124; d += 12) if (d > px + 6) display.fillCircle(d, 33, 1, SSD1306_WHITE);
+      display.fillCircle(px, 33, 7, SSD1306_WHITE);
+      if ((f / 3) % 2 == 0) display.fillTriangle(px, 33, px + 8, 27, px + 8, 39, SSD1306_BLACK);
+      if (gx > -8) {
+        display.fillCircle(gx, 31, 6, SSD1306_WHITE);
+        display.fillRect(gx - 6, 31, 13, 7, SSD1306_WHITE);
+        display.drawPixel(gx - 2, 30, SSD1306_BLACK); display.drawPixel(gx + 2, 30, SSD1306_BLACK);
+      }
+      if (somLigado && f % 6 == 0) tone(pinoBuzzer, ((f / 6) % 2 == 0) ? 440 : 587, 35);
+    } else if (vidId == 7) {
+      // 8. Matrix: Chuva de Codigo
+      for (int c = 0; c < 16; c++) {
+        int cy = 12 + ((f * (2 + (c % 3)) + c * 17) % 44);
+        display.setCursor(c * 8, cy);
+        display.print((char)('0' + ((f + c * 7) % 10)));
+        if (cy > 20) { display.setCursor(c * 8, cy - 8); display.print((char)('A' + ((f + c * 3) % 26))); }
+      }
+      if (somLigado && f % 5 == 0) tone(pinoBuzzer, 700 + ((f * 73) % 600), 18);
+    } else if (vidId == 8) {
+      // 9. Duelo Sabre de Luz
+      display.drawFastHLine(0, 52, 128, SSD1306_WHITE);
+      int sway = (int)(sinf(f * 0.25f) * 10.0f);
+      // Jedi 1
+      display.drawCircle(36, 34, 3, SSD1306_WHITE); display.drawFastVLine(36, 37, 9, SSD1306_WHITE);
+      display.drawLine(36, 46, 32, 52, SSD1306_WHITE); display.drawLine(36, 46, 40, 52, SSD1306_WHITE);
+      display.drawLine(40, 40, 62, 24 + sway, SSD1306_WHITE);
+      display.drawLine(40, 41, 62, 25 + sway, SSD1306_WHITE);
+      // Sith 2
+      display.drawCircle(92, 34, 3, SSD1306_WHITE); display.drawFastVLine(92, 37, 9, SSD1306_WHITE);
+      display.drawLine(92, 46, 88, 52, SSD1306_WHITE); display.drawLine(92, 46, 96, 52, SSD1306_WHITE);
+      display.drawLine(88, 40, 64, 24 + sway, SSD1306_WHITE);
+      if (abs(sway) < 3) {
+        display.drawCircle(63, 25 + sway, 4, SSD1306_WHITE);
+        if (somLigado) tone(pinoBuzzer, 1100, 25);
+      } else if (somLigado && f % 4 == 0) tone(pinoBuzzer, 140 + abs(sway) * 12, 30);
+    } else if (vidId == 9) {
+      // 10. Dino vs Meteoro
+      display.drawFastHLine(0, 52, 128, SSD1306_WHITE);
+      int dx = 20 + (f / 2) % 85;
+      int dy = (f % 24 < 8) ? 32 : 40;
+      display.fillRect(dx, dy, 8, 10, SSD1306_WHITE);
+      display.fillRect(dx + 5, dy - 4, 6, 5, SSD1306_WHITE);
+      int mx = 120 - (f % 50) * 2;
+      int my = 12 + (f % 50);
+      display.fillCircle(mx, my, 4, SSD1306_WHITE);
+      display.drawLine(mx, my, mx + 10, my - 10, SSD1306_WHITE);
+      if (somLigado && f % 8 == 0) tone(pinoBuzzer, 300 + (my * 8), 25);
+    } else if (vidId == 10) {
+      // 11. Aquario de Peixes
+      for (int p = 0; p < 4; p++) {
+        int px = ((p % 2 == 0) ? (f * 2 + p * 30) : (128 - (f * 2 + p * 25) % 128)) % 128;
+        int py = 18 + p * 9 + (int)(sinf(f * 0.15f + p) * 2.0f);
+        display.drawCircle(px, py, 3, SSD1306_WHITE);
+        display.drawLine(px - 3, py, px - 7, py - 3, SSD1306_WHITE);
+        display.drawLine(px - 3, py, px - 7, py + 3, SSD1306_WHITE);
+      }
+      // Bolhas
+      for (int b = 0; b < 5; b++) display.drawCircle(20 + b * 22, 54 - ((f + b * 11) % 40), 1, SSD1306_WHITE);
+      if (somLigado && f % 14 == 0) tone(pinoBuzzer, 800 + (f % 5) * 120, 20);
+    } else if (vidId == 11) {
+      // 12. Futebol: Golaco!
+      display.drawFastHLine(0, 52, 128, SSD1306_WHITE);
+      display.drawRect(102, 26, 22, 26, SSD1306_WHITE); // Trave
+      int bx = (f < 25) ? 24 : min(114, 24 + (f - 25) * 3);
+      int by = (f < 25) ? 48 : (int)(48 - sinf(min(3.14f, (f - 25) * 0.1f)) * 24.0f);
+      display.fillCircle(bx, by, 3, SSD1306_WHITE);
+      display.drawCircle(18, 38, 3, SSD1306_WHITE); display.drawFastVLine(18, 41, 11, SSD1306_WHITE);
+      if (bx >= 102) {
+        display.setCursor(38, 16); display.print(F("GOOOOOL!!!"));
+        if (somLigado && f % 5 == 0) tone(pinoBuzzer, 988 + (f % 3) * 150, 35);
+      } else if (somLigado && f == 25) tone(pinoBuzzer, 260, 50);
+    } else if (vidId == 12) {
+      // 13. Invasao OVNI
+      int ux = 64 + (int)(sinf(f * 0.12f) * 38.0f);
+      display.drawCircle(ux, 20, 6, SSD1306_WHITE);
+      display.fillRect(ux - 12, 20, 25, 4, SSD1306_WHITE);
+      if ((f / 10) % 2 == 0) {
+        display.drawTriangle(ux, 24, ux - 14, 54, ux + 14, 54, SSD1306_WHITE);
+        display.fillCircle(ux, 52 - (f % 24), 2, SSD1306_WHITE); // abducao
+        if (somLigado && f % 3 == 0) tone(pinoBuzzer, 500 + (f % 10) * 60, 25);
+      }
+      display.drawFastHLine(0, 54, 128, SSD1306_WHITE);
+    } else if (vidId == 13) {
+      // 14. Vulcao em Erupcao
+      display.fillTriangle(64, 24, 34, 54, 94, 54, SSD1306_WHITE);
+      display.fillRect(58, 24, 12, 4, SSD1306_BLACK);
+      for (int p = 0; p < 8; p++) {
+        int t = (f + p * 7) % 24;
+        int px = 64 + ((p % 2 == 0) ? 1 : -1) * (t * (1 + p % 3) / 2);
+        int py = 24 - t + (t * t) / 14;
+        if (py > 10 && py < 55) display.fillCircle(px, py, 2, SSD1306_WHITE);
+      }
+      if (somLigado && f % 4 == 0) tone(pinoBuzzer, 110 + (f % 7) * 25, 35);
+    } else if (vidId == 14) {
+      // 15. Robo Dancando Funk
+      if (somLigado && millis() >= proxNota) {
+        tone(pinoBuzzer, funkNotas[musPasso % 8], 80);
+        musPasso = (musPasso + 1) % 8;
+        proxNota = millis() + 140;
+      }
+      int step = (f / 5) % 2;
+      int rx = 56 + (step ? 4 : -4);
+      display.drawRect(rx, 16, 16, 12, SSD1306_WHITE);
+      display.fillRect(rx + 3, 20, 3, 3, SSD1306_WHITE); display.fillRect(rx + 10, 20, 3, 3, SSD1306_WHITE);
+      display.drawRect(rx - 2, 29, 20, 14, SSD1306_WHITE);
+      display.drawLine(rx - 2, 32, rx - 10, step ? 24 : 40, SSD1306_WHITE);
+      display.drawLine(rx + 18, 32, rx + 26, step ? 40 : 24, SSD1306_WHITE);
+      display.drawLine(rx + 3, 43, rx + (step ? 0 : 5), 54, SSD1306_WHITE);
+      display.drawLine(rx + 13, 43, rx + (step ? 16 : 11), 54, SSD1306_WHITE);
+    } else if (vidId == 15) {
+      // 16. Ninja das Shurikens
+      display.drawFastHLine(0, 52, 128, SSD1306_WHITE);
+      display.fillCircle(20, 38, 3, SSD1306_WHITE); display.drawFastVLine(20, 41, 11, SSD1306_WHITE);
+      int sx = 28 + (f * 5) % 92;
+      int sy = 36 + (int)(sinf(f * 0.3f) * 6.0f);
+      display.drawLine(sx - 4, sy, sx + 4, sy, SSD1306_WHITE);
+      display.drawLine(sx, sy - 4, sx, sy + 4, SSD1306_WHITE);
+      display.drawRect(114, 30, 8, 22, SSD1306_WHITE);
+      if (somLigado && f % 6 == 0) tone(pinoBuzzer, 1200 - (sx * 4), 18);
+    } else if (vidId == 16) {
+      // 17. Trem Bala Expresso
+      display.drawFastHLine(0, 48, 128, SSD1306_WHITE);
+      for (int p = 0; p < 6; p++) display.drawFastVLine((128 - (f * 6 + p * 24) % 128), 14, 34, SSD1306_WHITE);
+      display.fillRect(18, 34, 82, 13, SSD1306_WHITE);
+      display.fillTriangle(100, 34, 100, 47, 116, 47, SSD1306_WHITE);
+      for (int w = 24; w < 94; w += 12) display.fillRect(w, 37, 7, 4, SSD1306_BLACK);
+      if (somLigado && f % 8 == 0) tone(pinoBuzzer, 220, 25);
+    } else if (vidId == 17) {
+      // 18. Batalha Espacial 3D
+      for (int s = 0; s < 14; s++) {
+        int dist = (f * 3 + s * 11) % 60;
+        float a = s * 0.45f;
+        display.drawPixel(64 + (int)(cosf(a) * dist), 33 + (int)(sinf(a) * dist * 0.5f), SSD1306_WHITE);
+      }
+      int tx = 64 + (int)(sinf(f * 0.1f) * 28.0f);
+      display.drawCircle(tx, 28, 7, SSD1306_WHITE);
+      if (f % 10 < 4) {
+        display.drawLine(10, 54, tx, 28, SSD1306_WHITE);
+        display.drawLine(118, 54, tx, 28, SSD1306_WHITE);
+        if (somLigado) tone(pinoBuzzer, 900 - (f % 4) * 150, 20);
+      }
+    } else if (vidId == 18) {
+      // 19. Pinguim no Gelo
+      display.drawFastHLine(0, 50, 128, SSD1306_WHITE);
+      int px = (f * 2) % 130 - 6;
+      int py = 42 - abs((int)(sinf(f * 0.25f) * 10.0f));
+      display.fillCircle(px, py, 5, SSD1306_WHITE);
+      display.fillCircle(px, py - 6, 3, SSD1306_WHITE);
+      display.drawLine(px + 3, py - 6, px + 6, py - 5, SSD1306_WHITE);
+      if (somLigado && f % 10 == 0) tone(pinoBuzzer, 660 + (py % 5) * 40, 25);
+    } else {
+      // 20. Fogos de Artificio
+      int ciclo = f % 30;
+      int fx = 24 + ((f / 30) * 37) % 80;
+      int fy = 18 + ((f / 30) * 19) % 20;
+      if (ciclo < 12) {
+        display.drawPixel(fx, 54 - ciclo * 3, SSD1306_WHITE);
+        if (somLigado && ciclo % 3 == 0) tone(pinoBuzzer, 400 + ciclo * 40, 18);
+      } else {
+        int r = (ciclo - 12) * 2;
+        for (int k = 0; k < 8; k++) {
+          float a = k * 0.785f;
+          display.drawPixel(fx + (int)(cosf(a) * r), fy + (int)(sinf(a) * r), SSD1306_WHITE);
+        }
+        if (somLigado && ciclo == 12) tone(pinoBuzzer, 160, 70);
+      }
     }
 
-    // Barra de progresso estilo YouTube no rodape
     display.drawFastHLine(0, 56, 128, SSD1306_WHITE);
     int progW = (f * 124) / TOTAL_FRAMES;
     display.fillRect(2, 59, progW, 3, SSD1306_WHITE);
     display.display();
-    delay(45);
+    delay(42);
   }
   noTone(pinoBuzzer);
 }
 
+// =========================================================================
+// YOUTUBE SHORTS INFINITO (Cima/Baixo troca Short, A da Like, B sai!)
+// =========================================================================
+void abrirYouTubeShorts() {
+  pararMusicaFundo();
+  unsigned long shortNum = 1;
+  int frame = 0;
+  bool curtiu = false;
+  unsigned long likesBase = 1240;
+
+  const char* prefixos[8] = {"POV:", "OMG!", "TESTE", "MEGA", "TOP", "WOW!", "MODO", "TURBO"};
+  const char* temas[12] = {
+    "Parkour", "Satisfat", "Espiral", "Dodge", "Neon", "Foguete",
+    "Batida", "Meme", "Cubo 3D", "Portal", "Drift", "Slime"
+  };
+
+  while (true) {
+    processarControleP2();
+    if (botaoBPressionado() || p2BotaoB) {
+      noTone(pinoBuzzer);
+      while (botaoBPressionado() || p2BotaoB) delay(10);
+      return;
+    }
+
+    int d = lerDirecaoJoystick();
+    if (d == 2 || p2Baixo) {
+      shortNum++;
+      frame = 0; curtiu = false;
+      likesBase = 500 + ((shortNum * 7919UL) % 95000UL);
+      tocarSom(pinoBuzzer, 760, 20);
+      esperarVoltarAoCentro();
+    } else if ((d == 0 || p2Cima) && shortNum > 1) {
+      shortNum--;
+      frame = 0; curtiu = false;
+      likesBase = 500 + ((shortNum * 7919UL) % 95000UL);
+      tocarSom(pinoBuzzer, 520, 20);
+      esperarVoltarAoCentro();
+    }
+
+    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+      curtiu = !curtiu;
+      tocarSom(pinoBuzzer, curtiu ? 1320 : 420, 35);
+      while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
+    }
+
+    // Semente procedural unica para cada Short (infinito!)
+    unsigned long seed = shortNum * 2654435761UL;
+    int estilo = (int)(seed % 12);
+    int vel = 1 + (int)((seed >> 4) % 3);
+    int f = frame * vel;
+
+    display.clearDisplay();
+    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+
+    // Moldura vertical de Short no centro + barra lateral estilo YouTube Shorts
+    display.drawFastVLine(96, 0, 64, SSD1306_WHITE);
+    display.setCursor(99, 2); display.print(F("SHRT"));
+    display.setCursor(99, 12); display.print(F("#")); display.print(shortNum);
+    display.setCursor(99, 26); display.print(curtiu ? F("<3*") : F("<3 "));
+    display.setCursor(99, 36); display.print((likesBase + (curtiu ? 1 : 0)) / 1000); display.print(F("K"));
+    display.setCursor(99, 50); display.print(F("^v"));
+
+    // Area da animacao (0..94, 0..52)
+    if (estilo == 0) {
+      // Parkour infinito
+      display.drawFastHLine(0, 46, 94, SSD1306_WHITE);
+      int ox = 94 - (f * 3) % 96;
+      display.fillRect(ox, 38, 6, 8, SSD1306_WHITE);
+      int py = (ox > 16 && ox < 40) ? 26 : 36;
+      display.drawCircle(24, py, 3, SSD1306_WHITE); display.drawFastVLine(24, py + 3, 7, SSD1306_WHITE);
+    } else if (estilo == 1) {
+      // Bola Quicando Satisfatoria
+      int bx = 10 + abs(((f * 3) % 148) - 74);
+      int by = 8 + abs(((f * 2) % 72) - 36);
+      display.drawRect(6, 4, 82, 44, SSD1306_WHITE);
+      display.fillCircle(bx, by, 4, SSD1306_WHITE);
+    } else if (estilo == 2) {
+      // Espiral Hipnotica
+      for (int i = 0; i < 16; i++) {
+        float a = (f * 0.12f) + i * 0.45f;
+        int r = 2 + i * 2;
+        display.drawPixel(48 + (int)(cosf(a) * r), 26 + (int)(sinf(a) * r * 0.65f), SSD1306_WHITE);
+      }
+    } else if (estilo == 3) {
+      // Mini Dodge
+      display.drawRect(14, 8, 66, 36, SSD1306_WHITE);
+      int hx = 47 + (int)(sinf(f * 0.15f) * 20.0f);
+      int hy = 26 + (int)(cosf(f * 0.2f) * 10.0f);
+      display.fillRect(hx, hy, 3, 3, SSD1306_WHITE);
+      display.fillRect(16 + (f * 3) % 60, 32, 3, 10, SSD1306_WHITE);
+    } else if (estilo == 4) {
+      // Chuva Neon
+      for (int c = 0; c < 11; c++) {
+        int y = (f * 2 + c * 13) % 48;
+        display.drawFastVLine(4 + c * 8, y, 6, SSD1306_WHITE);
+      }
+    } else if (estilo == 5) {
+      // Foguetinho Loop
+      int ry = 48 - (f * 2) % 48;
+      display.fillTriangle(48, ry - 8, 43, ry, 53, ry, SSD1306_WHITE);
+      display.drawPixel(48, ry + 3, SSD1306_WHITE);
+    } else if (estilo == 6) {
+      // Equalizador Musical
+      for (int b = 0; b < 9; b++) {
+        int h = 6 + abs((int)(sinf(f * 0.2f + b * 0.8f) * 34.0f));
+        display.fillRect(6 + b * 9, 48 - h, 6, h, SSD1306_WHITE);
+      }
+    } else if (estilo == 7) {
+      // Carinha Meme Piscando
+      display.drawCircle(48, 26, 18, SSD1306_WHITE);
+      display.fillCircle(41, 22, 2, SSD1306_WHITE);
+      if ((frame / 8) % 2 == 0) display.fillCircle(55, 22, 2, SSD1306_WHITE);
+      else display.drawFastHLine(52, 22, 6, SSD1306_WHITE);
+      display.drawLine(40, 33, 56, 33, SSD1306_WHITE);
+    } else if (estilo == 8) {
+      // Cubo 3D Girando
+      int w = 6 + abs((int)(sinf(f * 0.1f) * 16.0f));
+      display.drawRect(48 - w, 12, w * 2, 28, SSD1306_WHITE);
+      display.drawRect(48 - w / 2, 16, w, 20, SSD1306_WHITE);
+    } else if (estilo == 9) {
+      // Portal Dimensional
+      for (int r = (f % 8); r < 24; r += 6) display.drawCircle(48, 26, r, SSD1306_WHITE);
+    } else if (estilo == 10) {
+      // Mini Carro Drift
+      display.drawFastHLine(0, 44, 94, SSD1306_WHITE);
+      int cx = (f * 3) % 82;
+      display.fillRect(cx, 36, 14, 6, SSD1306_WHITE);
+      display.drawCircle(cx - 3, 42, 2, SSD1306_WHITE);
+    } else {
+      // Slime Pulando
+      int sy = 44 - abs((int)(sinf(f * 0.2f) * 20.0f));
+      display.fillCircle(48, sy, 7, SSD1306_WHITE);
+      display.drawPixel(46, sy - 2, SSD1306_BLACK); display.drawPixel(50, sy - 2, SSD1306_BLACK);
+    }
+
+    // Som procedural leve por batida
+    if (somLigado && frame % 5 == 0) {
+      int nota = 260 + ((int)((seed + (frame / 5) * 97) % 8) * 75);
+      tone(pinoBuzzer, nota, 32);
+    }
+
+    // Legenda no rodape do Short
+    display.fillRect(0, 53, 95, 11, SSD1306_BLACK);
+    display.setCursor(1, 55);
+    display.print(prefixos[(seed >> 8) % 8]); display.print(F(" ")); display.print(temas[estilo]);
+
+    display.display();
+    frame++;
+    delay(45);
+  }
+}
+
 void abrirMiniYouTube() {
-  const char* videos[6] = {
+  const int TOTAL_VIDEOS = 20;
+  const char* videos[20] = {
     "Stickman: Luta Epica",
     "Sans vs Frisk (Anim)",
     "Foguete ate a Lua",
     "Gatinho Nyan Cat",
     "Corrida F1 Turbo",
-    "Chuva de Meteoros"
+    "Chuva de Meteoros",
+    "Pac-Man Perseguicao",
+    "Matrix: Chuva Codigo",
+    "Duelo Sabre de Luz",
+    "Dino vs Meteoro",
+    "Aquario de Peixes",
+    "Futebol: Golaco!",
+    "Invasao OVNI Disco",
+    "Vulcao em Erupcao",
+    "Robo Dancando Funk",
+    "Ninja das Shurikens",
+    "Trem Bala Expresso",
+    "Batalha Espacial 3D",
+    "Pinguim no Gelo",
+    "Fogos de Artificio"
   };
+  int aba = 0; // 0 = VIDEOS, 1 = SHORTS
   int sel = 0, top = 0;
 
   while (true) {
     processarControleP2();
     int d = lerDirecaoJoystick();
-    if (d == 2 || p2Baixo) { sel = (sel + 1) % 6; tocarSom(pinoBuzzer, 580, 20); esperarVoltarAoCentro(); }
-    if (d == 0 || p2Cima) { sel = (sel + 5) % 6; tocarSom(pinoBuzzer, 640, 20); esperarVoltarAoCentro(); }
+    if (d == 1 || p2Dir) { aba = 1; tocarSom(pinoBuzzer, 700, 20); esperarVoltarAoCentro(); }
+    if (d == 3 || p2Esq) { aba = 0; tocarSom(pinoBuzzer, 600, 20); esperarVoltarAoCentro(); }
+
+    if (aba == 0) {
+      if (d == 2 || p2Baixo) { sel = (sel + 1) % TOTAL_VIDEOS; tocarSom(pinoBuzzer, 580, 18); esperarVoltarAoCentro(); }
+      if (d == 0 || p2Cima) { sel = (sel + TOTAL_VIDEOS - 1) % TOTAL_VIDEOS; tocarSom(pinoBuzzer, 640, 18); esperarVoltarAoCentro(); }
+      if (sel < top) top = sel;
+      if (sel >= top + 4) top = sel - 3;
+    }
+
     if (botaoBPressionado() || p2BotaoB) {
       tocarSom(pinoBuzzer, 380, 40);
       while (botaoBPressionado() || p2BotaoB) delay(10);
       return;
     }
-    if (sel < top) top = sel;
-    if (sel >= top + 4) top = sel - 3;
 
     if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
       while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
       tocarSom(pinoBuzzer, 920, 40);
-      reproduzirMiniVideo(sel, videos[sel]);
+      if (aba == 1) {
+        abrirYouTubeShorts();
+      } else {
+        reproduzirMiniVideo(sel, videos[sel]);
+        // Avanca selecao automaticamente para facilitar maratonar!
+        sel = (sel + 1) % TOTAL_VIDEOS;
+      }
     }
 
     display.clearDisplay();
     display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    // Cabecalho com abas [VIDEOS] e [SHORTS]
     display.fillRect(0, 0, 128, 10, SSD1306_WHITE);
     display.setTextColor(SSD1306_BLACK);
-    display.setCursor(14, 1); display.print(F("[>] MINI YOUTUBE"));
+    display.setCursor(2, 1);
+    display.print(aba == 0 ? F("[VIDEOS]  SHORTS ") : F(" VIDEOS  [SHORTS]"));
     display.setTextColor(SSD1306_WHITE);
 
-    for (int k = 0; k < 4; k++) {
-      int idx = top + k;
-      if (idx >= 6) break;
-      display.setCursor(2, 14 + k * 10);
-      display.print(sel == idx ? F(">") : F(" "));
-      display.print(videos[idx]);
+    if (aba == 0) {
+      for (int k = 0; k < 4; k++) {
+        int idx = top + k;
+        if (idx >= TOTAL_VIDEOS) break;
+        display.setCursor(2, 14 + k * 10);
+        display.print(sel == idx ? F(">") : F(" "));
+        display.print(videos[idx]);
+      }
+      display.setCursor(0, 56); display.print(F("[A]Ver  <Esq/Dir>Aba"));
+    } else {
+      display.setCursor(18, 18); display.print(F("YOUTUBE SHORTS"));
+      display.setCursor(10, 30); display.print(F("Feed INFINITO de"));
+      display.setCursor(10, 40); display.print(F("animacoes + som!"));
+      display.setCursor(0, 56); display.print(F("[A]Abrir Shorts [B]Sair"));
     }
-    display.setCursor(0, 56); display.print(F("[A] Assistir [B] Sair"));
     display.display();
     delay(20);
   }

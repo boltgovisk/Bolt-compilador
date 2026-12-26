@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v41"
+#define BOLT_VERSAO "v42"
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
 #include <IRremote.hpp>
@@ -309,7 +309,7 @@ void mostrarTutorialComScroll(const char* titulo, const char* texto);
 void jogarEditorDeMusica();
 void menuJukebox();
 void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxNota);
-void utDesenharBoss(int bossId, int x, int y, bool brilho, int dx);
+void utDesenharBoss(int bossId, int x, int y, int expr, int dx);
 void abrirJukeboxUndertale();
 void abrirLojaItens();
 void confirmarResetEEPROM();
@@ -6298,7 +6298,7 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
     } else if (vidId == 1) {
       // 2. Sans vs Frisk
       utAtualizarMusica(7, 0, musPasso, proxNota);
-      utDesenharBoss(7, 57, 13, true, (f % 20 < 10) ? -2 : 2);
+      utDesenharBoss(7, 57, 13, 1, (f % 20 < 10) ? -2 : 2);
       display.drawRect(26, 26, 76, 26, SSD1306_WHITE);
       int hx = 64 + (int)(sinf(f * 0.2f) * 24.0f);
       int hy = 38 + (int)(cosf(f * 0.25f) * 7.0f);
@@ -6802,177 +6802,161 @@ void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxN
   unsigned long agora = millis();
   if (agora < sfxAte || agora < proxNota) return;
 
-  static const NotaUT mFallenDown[14] PROGMEM = {
-    {740,545}, {554,273}, {740,545}, {554,273}, {740,545}, {554,273}, {740,545}, {554,273},
-    {740,545}, {659,273}, {587,545}, {554,273}, {494,818}, {440,818}
+  static const NotaUT mFallenDown[25] PROGMEM = {
+    {740,360}, {554,180}, {740,360}, {554,180}, {740,360}, {554,180}, {494,360}, {440,180},
+    {415,360}, {440,180}, {494,360}, {554,180}, {440,540}, {0,180}, {740,360}, {554,180},
+    {740,360}, {554,180}, {740,360}, {659,180}, {587,360}, {554,180}, {494,540}, {440,540},
+    {0,180}
   };
 
-  static const NotaUT mHeartache[13] PROGMEM = {
-    {415,227}, {554,227}, {622,227}, {659,227}, {740,455}, {659,227}, {622,227}, {554,455},
-    {494,455}, {415,909}, {440,455}, {494,455}, {554,909}
+  static const NotaUT mHeartache[26] PROGMEM = {
+    {415,220}, {554,220}, {622,220}, {659,220}, {740,440}, {659,220}, {622,220}, {554,440},
+    {0,110}, {494,440}, {415,660}, {0,110}, {440,440}, {494,440}, {554,660}, {0,220},
+    {415,220}, {554,220}, {622,220}, {659,220}, {831,440}, {740,220}, {659,220}, {622,440},
+    {554,660}, {0,220}
   };
 
-  static const NotaUT mNyeh[57] PROGMEM = {
-    {262,200}, {294,200}, {311,200}, {262,200}, {294,200}, {311,200}, {392,400}, {370,400},
-    {392,400}, {370,200}, {392,200}, {415,200}, {392,200}, {349,200}, {311,200}, {294,400},
-    {262,200}, {294,200}, {311,200}, {262,200}, {294,200}, {311,200}, {415,400}, {392,400},
-    {415,400}, {392,200}, {415,200}, {466,200}, {415,200}, {392,200}, {349,200}, {392,400},
-    {523,200}, {392,200}, {415,200}, {466,200}, {415,200}, {392,200}, {349,200}, {311,200},
-    {294,200}, {311,200}, {349,200}, {392,200}, {311,400}, {262,400}, {415,200}, {392,200},
-    {349,200}, {311,200}, {294,200}, {311,200}, {349,200}, {294,200}, {392,400}, {247,400},
-    {262,800}
+  static const NotaUT mNyeh[38] PROGMEM = {
+    {262,180}, {294,180}, {311,180}, {262,180}, {294,180}, {311,180}, {392,340}, {0,60},
+    {370,340}, {0,60}, {392,360}, {370,180}, {392,180}, {415,180}, {392,180}, {349,180},
+    {311,180}, {294,360}, {0,120}, {262,180}, {294,180}, {311,180}, {262,180}, {294,180},
+    {311,180}, {415,340}, {0,60}, {392,340}, {0,60}, {415,360}, {392,180}, {415,180},
+    {466,180}, {415,180}, {392,180}, {349,180}, {392,360}, {0,120}
   };
 
-  static const NotaUT mBonetrousle[61] PROGMEM = {
-    {262,200}, {392,200}, {523,200}, {622,200}, {932,300}, {880,100}, {784,200}, {880,100},
-    {932,100}, {784,200}, {622,200}, {523,200}, {494,100}, {523,100}, {587,100}, {622,100},
-    {523,200}, {392,200}, {311,200}, {247,100}, {220,100}, {247,100}, {262,200}, {311,200},
-    {262,400}, {523,200}, {622,200}, {831,300}, {784,100}, {740,200}, {784,200}, {523,200},
-    {392,200}, {311,200}, {262,200}, {294,100}, {311,100}, {349,100}, {392,100}, {311,200},
-    {262,200}, {392,100}, {370,100}, {392,100}, {523,400}, {698,400}, {784,200}, {831,200},
-    {932,400}, {784,400}, {1047,400}, {932,200}, {831,200}, {784,400}, {698,400}, {622,400},
-    {587,200}, {523,200}, {587,400}, {494,400}, {523,600}
+  static const NotaUT mBonetrousle[44] PROGMEM = {
+    {262,180}, {392,180}, {523,180}, {622,180}, {932,280}, {880,100}, {784,180}, {880,100},
+    {932,100}, {784,180}, {622,180}, {523,180}, {0,100}, {494,100}, {523,100}, {587,100},
+    {622,100}, {523,180}, {392,180}, {311,180}, {247,100}, {220,100}, {247,100}, {262,180},
+    {311,180}, {262,360}, {0,120}, {698,360}, {784,180}, {831,180}, {932,360}, {784,360},
+    {1047,360}, {932,180}, {831,180}, {784,360}, {698,360}, {622,360}, {587,180}, {523,180},
+    {587,360}, {494,360}, {523,520}, {0,120}
   };
 
-  static const NotaUT mSpear[14] PROGMEM = {
-    {392,682}, {587,341}, {523,682}, {494,341}, {523,682}, {587,341}, {440,1023}, {392,682},
-    {587,341}, {698,682}, {659,341}, {523,682}, {587,341}, {440,1023}
+  static const NotaUT mSpear[26] PROGMEM = {
+    {392,220}, {587,110}, {523,220}, {494,110}, {523,220}, {587,110}, {440,330}, {0,110},
+    {392,220}, {587,110}, {698,220}, {659,110}, {523,220}, {587,110}, {440,330}, {0,110},
+    {392,165}, {440,165}, {466,165}, {523,165}, {587,330}, {784,330}, {698,220}, {622,110},
+    {587,330}, {0,110}
   };
 
-  static const NotaUT mTrueHero[14] PROGMEM = {
-    {349,400}, {523,400}, {466,400}, {349,400}, {415,600}, {415,200}, {466,400}, {523,400},
-    {554,400}, {622,400}, {523,400}, {415,400}, {466,800}, {392,800}
+  static const NotaUT mTrueHero[16] PROGMEM = {
+    {349,360}, {523,360}, {466,360}, {349,360}, {415,520}, {415,180}, {466,360}, {523,360},
+    {0,120}, {554,360}, {622,360}, {523,360}, {415,360}, {466,680}, {392,680}, {0,160}
   };
 
-  static const NotaUT mMetalCrusher[55] PROGMEM = {
-    {415,259}, {415,259}, {494,259}, {415,259}, {622,517}, {587,259}, {554,259}, {494,259},
-    {466,259}, {494,259}, {415,259}, {370,517}, {415,259}, {415,259}, {494,259}, {415,259},
-    {622,517}, {659,259}, {740,259}, {831,517}, {740,259}, {659,259}, {622,1034}, {659,776},
-    {622,259}, {554,517}, {494,517}, {440,776}, {415,259}, {370,517}, {311,517}, {415,517},
-    {466,259}, {494,259}, {554,517}, {622,517}, {494,1034}, {622,259}, {831,259}, {740,259},
-    {659,259}, {622,517}, {494,517}, {554,259}, {622,259}, {659,259}, {554,259}, {622,1034},
-    {740,259}, {659,259}, {622,259}, {554,259}, {494,517}, {466,517}, {415,1034}
+  static const NotaUT mMetalCrusher[31] PROGMEM = {
+    {415,220}, {0,40}, {415,220}, {0,40}, {494,220}, {415,220}, {622,460}, {0,60},
+    {587,220}, {554,220}, {494,220}, {466,220}, {494,220}, {415,220}, {370,460}, {0,60},
+    {415,220}, {0,40}, {415,220}, {0,40}, {494,220}, {415,220}, {622,460}, {0,60},
+    {659,220}, {740,220}, {831,460}, {740,220}, {659,220}, {622,760}, {0,120}
   };
 
-  static const NotaUT mGlamour[59] PROGMEM = {
-    {494,203}, {659,203}, {740,203}, {784,203}, {740,101}, {784,101}, {740,203}, {659,203},
-    {587,203}, {494,405}, {440,203}, {494,203}, {587,203}, {659,405}, {494,203}, {659,203},
-    {740,203}, {784,203}, {880,203}, {784,203}, {740,203}, {659,203}, {784,405}, {740,405},
-    {659,405}, {587,405}, {523,405}, {494,405}, {466,405}, {494,405}, {659,203}, {740,203},
-    {784,203}, {880,203}, {988,405}, {740,405}, {622,608}, {659,203}, {740,405}, {494,405},
-    {831,608}, {740,203}, {659,405}, {622,405}, {554,405}, {622,203}, {659,203}, {740,405},
-    {622,405}, {494,811}, {831,405}, {740,203}, {659,203}, {622,405}, {554,405}, {494,405},
-    {554,203}, {622,203}, {494,1216}
+  static const NotaUT mGlamour[31] PROGMEM = {
+    {494,190}, {659,190}, {740,190}, {784,190}, {740,95}, {784,95}, {740,190}, {659,190},
+    {587,190}, {494,360}, {0,40}, {440,190}, {494,190}, {587,190}, {659,360}, {0,80},
+    {622,560}, {659,190}, {740,380}, {494,380}, {831,560}, {740,190}, {659,380}, {622,380},
+    {554,380}, {622,190}, {659,190}, {740,380}, {622,380}, {494,720}, {0,120}
   };
 
-  static const NotaUT mNeo[14] PROGMEM = {
-    {554,207}, {831,207}, {740,207}, {554,207}, {659,207}, {659,103}, {740,103}, {554,414},
-    {554,207}, {880,207}, {831,207}, {740,207}, {659,207}, {554,621}
+  static const NotaUT mNeo[16] PROGMEM = {
+    {554,200}, {831,200}, {740,200}, {554,200}, {659,200}, {659,100}, {740,100}, {554,380},
+    {0,80}, {554,200}, {880,200}, {831,200}, {740,200}, {659,200}, {554,560}, {0,120}
   };
 
-  static const NotaUT mBergen[14] PROGMEM = {
-    {277,531}, {415,531}, {370,531}, {277,531}, {330,796}, {330,265}, {370,531}, {415,531},
-    {440,531}, {415,531}, {370,531}, {330,531}, {311,1062}, {247,1062}
+  static const NotaUT mBergen[16] PROGMEM = {
+    {277,480}, {415,480}, {370,480}, {277,480}, {330,720}, {330,240}, {370,480}, {415,480},
+    {0,120}, {440,480}, {415,480}, {370,480}, {330,480}, {311,900}, {247,900}, {0,180}
   };
 
-  static const NotaUT mAsgore[15] PROGMEM = {
-    {659,783}, {622,261}, {554,522}, {415,522}, {440,522}, {494,261}, {554,261}, {494,522},
-    {415,522}, {659,783}, {622,261}, {554,522}, {622,522}, {659,1043}, {831,1043}
+  static const NotaUT mAsgore[17] PROGMEM = {
+    {659,720}, {622,240}, {554,480}, {415,480}, {440,480}, {494,240}, {554,240}, {494,480},
+    {415,480}, {0,120}, {659,720}, {622,240}, {554,480}, {622,480}, {659,880}, {831,880},
+    {0,160}
   };
 
-  static const NotaUT mNightmare[14] PROGMEM = {
-    {440,158}, {466,158}, {659,158}, {466,158}, {440,158}, {622,158}, {440,158}, {415,158},
-    {440,158}, {698,158}, {659,158}, {622,158}, {587,316}, {466,316}
+  static const NotaUT mNightmare[25] PROGMEM = {
+    {440,210}, {466,210}, {659,210}, {466,210}, {440,210}, {622,210}, {440,210}, {415,210},
+    {0,105}, {440,210}, {698,210}, {659,210}, {622,210}, {587,420}, {466,420}, {0,210},
+    {440,140}, {466,140}, {494,140}, {523,140}, {698,420}, {659,210}, {622,210}, {440,420},
+    {0,210}
   };
 
-  static const NotaUT mFinale[14] PROGMEM = {
-    {698,474}, {659,158}, {698,316}, {784,316}, {831,474}, {784,158}, {698,316}, {622,316},
-    {554,316}, {622,158}, {698,158}, {784,316}, {523,316}, {698,632}
+  static const NotaUT mFinale[25] PROGMEM = {
+    {698,320}, {659,160}, {698,320}, {784,320}, {831,480}, {784,160}, {698,320}, {622,320},
+    {0,100}, {554,320}, {622,160}, {698,160}, {784,320}, {523,320}, {698,640}, {0,160},
+    {523,240}, {698,240}, {784,240}, {831,320}, {932,320}, {831,240}, {784,240}, {698,640},
+    {0,160}
   };
 
-  static const NotaUT mHopes[59] PROGMEM = {
-    {466,350}, {698,350}, {622,350}, {466,350}, {587,525}, {587,175}, {622,350}, {698,350},
-    {466,350}, {698,350}, {622,350}, {466,350}, {784,525}, {698,175}, {622,350}, {587,350},
-    {392,175}, {440,175}, {466,350}, {523,350}, {587,350}, {622,350}, {587,350}, {523,350},
-    {466,350}, {440,175}, {466,175}, {523,350}, {587,350}, {622,350}, {698,700}, {932,525},
-    {880,175}, {784,350}, {698,350}, {622,350}, {587,350}, {523,350}, {587,350}, {622,525},
-    {698,175}, {784,350}, {932,350}, {880,350}, {784,350}, {698,700}, {784,525}, {698,175},
-    {622,350}, {587,350}, {523,350}, {466,350}, {523,350}, {587,350}, {622,350}, {587,350},
-    {523,350}, {440,350}, {466,1050}
+  static const NotaUT mHopes[34] PROGMEM = {
+    {466,320}, {698,320}, {622,320}, {466,320}, {587,480}, {587,160}, {622,320}, {698,320},
+    {0,100}, {466,320}, {698,320}, {622,320}, {466,320}, {784,480}, {698,160}, {622,320},
+    {587,320}, {0,100}, {932,480}, {880,160}, {784,320}, {698,320}, {622,320}, {587,320},
+    {523,320}, {587,320}, {622,480}, {698,160}, {784,320}, {932,320}, {880,320}, {784,320},
+    {698,640}, {0,140}
   };
 
-  static const NotaUT mSaveWorld[73] PROGMEM = {
-    {622,500}, {494,167}, {370,333}, {415,333}, {466,500}, {494,167}, {554,333}, {622,333},
-    {659,500}, {622,167}, {554,333}, {494,333}, {466,500}, {494,167}, {370,667}, {622,500},
-    {494,167}, {370,333}, {415,333}, {466,500}, {494,167}, {554,333}, {622,333}, {831,500},
-    {740,167}, {659,333}, {622,333}, {554,500}, {622,167}, {494,667}, {415,167}, {466,167},
-    {494,333}, {554,333}, {622,333}, {659,333}, {622,333}, {554,333}, {494,333}, {466,167},
-    {494,167}, {554,333}, {622,333}, {659,333}, {740,667}, {988,500}, {932,167}, {831,333},
-    {740,333}, {659,333}, {622,333}, {554,333}, {622,333}, {659,500}, {740,167}, {831,333},
-    {988,333}, {932,333}, {831,333}, {740,667}, {831,500}, {740,167}, {659,333}, {622,333},
-    {554,333}, {494,333}, {554,333}, {622,333}, {659,333}, {622,333}, {554,333}, {466,333},
-    {494,1000}
+  static const NotaUT mSaveWorld[33] PROGMEM = {
+    {622,460}, {494,160}, {370,310}, {415,310}, {466,460}, {494,160}, {554,310}, {622,310},
+    {0,80}, {659,460}, {622,160}, {554,310}, {494,310}, {466,460}, {494,160}, {370,620},
+    {0,120}, {988,460}, {932,160}, {831,310}, {740,310}, {659,310}, {622,310}, {554,310},
+    {622,310}, {659,460}, {740,160}, {831,310}, {988,310}, {932,310}, {831,310}, {740,620},
+    {0,120}
   };
 
-  static const NotaUT mHisTheme[43] PROGMEM = {
-    {494,333}, {740,333}, {659,333}, {494,333}, {622,333}, {622,333}, {659,667}, {494,333},
-    {740,333}, {659,333}, {494,333}, {622,333}, {494,1000}, {494,333}, {740,333}, {659,333},
-    {494,333}, {622,333}, {622,333}, {659,667}, {494,333}, {831,333}, {740,333}, {659,333},
-    {622,333}, {494,1000}, {659,667}, {622,333}, {659,333}, {740,667}, {494,667}, {831,1000},
-    {740,333}, {659,667}, {622,667}, {659,667}, {622,333}, {659,333}, {740,667}, {831,667},
-    {740,1333}, {622,667}, {494,2000}
+  static const NotaUT mHisTheme[22] PROGMEM = {
+    {494,310}, {740,310}, {659,310}, {494,310}, {622,310}, {622,310}, {659,580}, {0,80},
+    {494,310}, {740,310}, {659,310}, {494,310}, {622,310}, {494,780}, {0,120}, {494,310},
+    {831,310}, {740,310}, {659,310}, {622,310}, {494,880}, {0,160}
   };
 
-  static const NotaUT mOnceUpon[14] PROGMEM = {
-    {349,458}, {698,458}, {523,458}, {349,458}, {466,687}, {466,229}, {523,458}, {349,458},
-    {349,458}, {523,458}, {466,458}, {440,458}, {392,916}, {349,916}
+  static const NotaUT mOnceUpon[16] PROGMEM = {
+    {349,420}, {698,420}, {523,420}, {349,420}, {466,620}, {466,210}, {523,420}, {349,420},
+    {0,120}, {349,420}, {523,420}, {466,420}, {440,420}, {392,760}, {349,760}, {0,180}
   };
 
-  static const NotaUT mSans[111] PROGMEM = {
-    {294,125}, {294,125}, {587,250}, {440,375}, {415,250}, {392,250}, {349,250}, {294,125},
-    {349,125}, {392,125}, {262,125}, {262,125}, {587,250}, {440,375}, {415,250}, {392,250},
-    {349,250}, {294,125}, {349,125}, {392,125}, {247,125}, {247,125}, {587,250}, {440,375},
-    {415,250}, {392,250}, {349,250}, {294,125}, {349,125}, {392,125}, {233,125}, {233,125},
-    {587,250}, {440,375}, {415,250}, {392,250}, {349,250}, {294,125}, {349,125}, {392,125},
-    {349,250}, {349,125}, {349,250}, {349,250}, {349,250}, {294,250}, {294,500}, {349,250},
-    {349,125}, {349,250}, {392,250}, {415,250}, {392,125}, {349,125}, {294,125}, {349,125},
-    {392,125}, {349,250}, {349,125}, {349,250}, {392,250}, {415,250}, {440,250}, {523,250},
-    {440,500}, {587,250}, {587,125}, {587,250}, {440,125}, {587,125}, {523,750}, {440,250},
-    {440,125}, {440,250}, {440,250}, {440,250}, {392,250}, {392,500}, {440,250}, {440,125},
-    {440,250}, {440,250}, {392,250}, {440,250}, {523,250}, {440,250}, {392,250}, {587,250},
-    {440,250}, {392,250}, {349,250}, {523,250}, {392,250}, {349,250}, {330,250}, {294,125},
-    {294,125}, {294,125}, {294,125}, {349,250}, {262,250}, {349,250}, {294,125}, {349,125},
-    {392,125}, {415,250}, {392,125}, {349,125}, {294,125}, {349,125}, {392,125}
+  static const NotaUT mSans[78] PROGMEM = {
+    {294,125}, {294,125}, {587,250}, {440,250}, {0,125}, {415,250}, {392,250}, {349,250},
+    {294,125}, {349,125}, {392,125}, {262,125}, {262,125}, {587,250}, {440,250}, {0,125},
+    {415,250}, {392,250}, {349,250}, {294,125}, {349,125}, {392,125}, {247,125}, {247,125},
+    {587,250}, {440,250}, {0,125}, {415,250}, {392,250}, {349,250}, {294,125}, {349,125},
+    {392,125}, {233,125}, {233,125}, {587,250}, {440,250}, {0,125}, {415,250}, {392,250},
+    {349,250}, {294,125}, {349,125}, {392,125}, {349,250}, {349,125}, {349,250}, {349,250},
+    {349,250}, {294,250}, {294,375}, {0,125}, {349,250}, {349,125}, {349,250}, {392,250},
+    {415,250}, {392,125}, {349,125}, {294,125}, {349,125}, {392,125}, {349,250}, {349,125},
+    {349,250}, {392,250}, {415,250}, {440,250}, {523,250}, {440,375}, {0,125}, {587,250},
+    {587,125}, {587,250}, {440,125}, {587,125}, {523,625}, {0,125}
   };
 
   const NotaUT* tab = mHeartache;
-  int tam = 13;
+  int tam = 26;
 
-  if (bossId == 7) { tab = mSans; tam = 111; }
-  else if (bossId == 8) { tab = mOnceUpon; tam = 14; }
+  if (bossId == 7) { tab = mSans; tam = 78; }
+  else if (bossId == 8) { tab = mOnceUpon; tam = 16; }
   else if (bossId == 0) {
-    if (faseMus == 1) { tab = mFallenDown; tam = 14; }
-    else { tab = mHeartache; tam = 13; }
+    if (faseMus == 1) { tab = mFallenDown; tam = 25; }
+    else { tab = mHeartache; tam = 26; }
   } else if (bossId == 1) {
-    if (faseMus == 0) { tab = mNyeh; tam = 57; }
-    else { tab = mBonetrousle; tam = 61; }
+    if (faseMus == 0) { tab = mNyeh; tam = 38; }
+    else { tab = mBonetrousle; tam = 44; }
   } else if (bossId == 2) {
-    if (faseMus == 1) { tab = mTrueHero; tam = 14; }
-    else { tab = mSpear; tam = 14; }
+    if (faseMus == 1) { tab = mTrueHero; tam = 16; }
+    else { tab = mSpear; tam = 26; }
   } else if (bossId == 3) {
-    if (faseMus == 0) { tab = mMetalCrusher; tam = 55; }
-    else if (faseMus == 1) { tab = mGlamour; tam = 59; }
-    else { tab = mNeo; tam = 14; }
+    if (faseMus == 0) { tab = mMetalCrusher; tam = 31; }
+    else if (faseMus == 1) { tab = mGlamour; tam = 31; }
+    else { tab = mNeo; tam = 16; }
   } else if (bossId == 4) {
-    if (faseMus == 0) { tab = mBergen; tam = 14; }
-    else { tab = mAsgore; tam = 15; }
+    if (faseMus == 0) { tab = mBergen; tam = 16; }
+    else { tab = mAsgore; tam = 17; }
   } else if (bossId == 5) {
-    if (faseMus == 1) { tab = mFinale; tam = 14; }
-    else { tab = mNightmare; tam = 14; }
+    if (faseMus == 1) { tab = mFinale; tam = 25; }
+    else { tab = mNightmare; tam = 25; }
   } else if (bossId == 6) {
-    if (faseMus == 0) { tab = mHopes; tam = 59; }
-    else if (faseMus == 1) { tab = mSaveWorld; tam = 73; }
-    else { tab = mHisTheme; tam = 43; }
+    if (faseMus == 0) { tab = mHopes; tam = 34; }
+    else if (faseMus == 1) { tab = mSaveWorld; tam = 33; }
+    else { tab = mHisTheme; tam = 22; }
   }
 
   int idx = passo % tam;
@@ -6980,76 +6964,96 @@ void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxN
   uint16_t dur  = pgm_read_word(&tab[idx].durMs);
   passo = (idx + 1) % tam;
 
-  if (freq > 0) tone(pinoBuzzer, freq, (dur > 25) ? (dur - 18) : dur);
+  if (freq > 0) tone(pinoBuzzer, freq, (dur > 24) ? (dur - 16) : dur);
   else noTone(pinoBuzzer);
   proxNota = agora + dur;
 }
 
-void utDesenharBoss(int bossId, int x, int y, bool brilho, int dx) {
+// Desenha Boss com expressoes dinamicas (expr: 0=Normal, 1=Ataque/Raiva, 2=Dano/Assustado, 3=Feliz/Rindo)
+void utDesenharBoss(int bossId, int x, int y, int expr, int dx) {
   int cx = x + dx;
-  if (bossId == 0) { // Toriel (orelhas caidas + chifrinhos)
-    display.fillRoundRect(cx + 1, y + 1, 12, 10, 3, SSD1306_WHITE);
-    display.fillRect(cx - 2, y + 3, 3, 7, SSD1306_WHITE);
-    display.fillRect(cx + 13, y + 3, 3, 7, SSD1306_WHITE);
-    display.drawPixel(cx + 3, y, SSD1306_WHITE); display.drawPixel(cx + 10, y, SSD1306_WHITE);
-    display.fillRect(cx + 4, y + 4, 2, 2, SSD1306_BLACK);
-    display.fillRect(cx + 8, y + 4, 2, 2, SSD1306_BLACK);
-    display.drawFastHLine(cx + 5, y + 8, 4, SSD1306_BLACK);
-  } else if (bossId == 1) { // Papyrus (cranio comprido + cachecol)
-    display.fillRoundRect(cx + 2, y, 10, 9, 2, SSD1306_WHITE);
-    display.fillRect(cx + 4, y + 7, 6, 4, SSD1306_WHITE);
-    display.fillRect(cx + 3, y + 2, 3, 3, SSD1306_BLACK);
-    display.fillRect(cx + 8, y + 2, 3, 3, SSD1306_BLACK);
+  if (bossId == 0) { // Toriel
+    display.fillRoundRect(cx + 2, y, 10, 10, 3, SSD1306_WHITE);
+    display.fillRect(cx, y + 3, 2, 7, SSD1306_WHITE);
+    display.fillRect(cx + 12, y + 3, 2, 7, SSD1306_WHITE);
+    display.drawPixel(cx + 4, y - 1, SSD1306_WHITE); display.drawPixel(cx + 9, y - 1, SSD1306_WHITE);
+    if (expr == 2) { display.drawFastHLine(cx + 4, y + 4, 2, SSD1306_BLACK); display.drawFastHLine(cx + 8, y + 4, 2, SSD1306_BLACK); }
+    else { display.drawPixel(cx + 5, y + 4, SSD1306_BLACK); display.drawPixel(cx + 8, y + 4, SSD1306_BLACK); }
+    if (expr == 3) display.drawFastHLine(cx + 5, y + 7, 4, SSD1306_BLACK);
+    else display.drawFastHLine(cx + 6, y + 7, 2, SSD1306_BLACK);
+  } else if (bossId == 1) { // Papyrus
+    display.fillRoundRect(cx + 2, y, 10, 8, 2, SSD1306_WHITE);
+    display.fillRect(cx + 4, y + 8, 6, 4, SSD1306_WHITE);
+    display.fillRect(cx + 4, y + 3, 2, 2, SSD1306_BLACK);
+    display.fillRect(cx + 8, y + 3, 2, 2, SSD1306_BLACK);
+    if (expr == 1 || expr == 3) display.drawFastHLine(cx + 4, y + 9, 6, SSD1306_BLACK);
+    else display.drawFastHLine(cx + 5, y + 9, 4, SSD1306_BLACK);
+  } else if (bossId == 2) { // Undyne
+    display.fillRoundRect(cx + 2, y + 1, 10, 10, 2, SSD1306_WHITE);
+    display.drawLine(cx + 7, y, cx + 12, y - 1, SSD1306_WHITE);
+    display.fillRect(cx + 3, y + 4, 3, 2, SSD1306_BLACK); // tapa-olho
+    if (expr == 1) { display.drawLine(cx + 8, y + 3, cx + 10, y + 5, SSD1306_BLACK); }
+    else display.drawPixel(cx + 9, y + 4, SSD1306_BLACK);
     display.drawFastHLine(cx + 4, y + 8, 6, SSD1306_BLACK);
-    display.drawFastHLine(cx + 1, y + 11, 12, SSD1306_WHITE);
-  } else if (bossId == 2) { // Undyne (tapa-olho + barbatanas)
-    display.fillRoundRect(cx + 1, y + 1, 12, 10, 3, SSD1306_WHITE);
-    display.drawLine(cx - 2, y + 2, cx + 1, y + 5, SSD1306_WHITE);
-    display.drawLine(cx + 15, y + 2, cx + 12, y + 5, SSD1306_WHITE);
-    display.fillRect(cx + 3, y + 3, 3, 3, SSD1306_BLACK); // tapa-olho
-    display.drawLine(cx + 2, y + 2, cx + 12, y + 6, SSD1306_BLACK);
-    display.drawPixel(cx + 9, y + 4, SSD1306_BLACK);
-    display.drawFastHLine(cx + 4, y + 8, 6, SSD1306_BLACK);
-  } else if (bossId == 3) { // Mettaton (robo tela quadrada + antena)
-    display.drawRect(cx, y + 1, 14, 10, SSD1306_WHITE);
-    display.drawFastVLine(cx + 7, y - 1, 2, SSD1306_WHITE);
-    for (int i = 0; i < 4; i++) display.drawPixel(cx + 3 + i * 2, y + 4 + ((i + (brilho ? 1 : 0)) % 2), SSD1306_WHITE);
-    display.drawFastHLine(cx + 3, y + 8, 8, SSD1306_WHITE);
-  } else if (bossId == 4) { // Asgore (coroa + chifres + barba)
-    display.drawFastHLine(cx + 2, y, 10, SSD1306_WHITE);
-    display.drawPixel(cx + 3, y - 1, SSD1306_WHITE); display.drawPixel(cx + 7, y - 1, SSD1306_WHITE); display.drawPixel(cx + 11, y - 1, SSD1306_WHITE);
-    display.fillRect(cx + 1, y + 2, 12, 9, SSD1306_WHITE);
-    display.drawLine(cx - 2, y + 1, cx + 1, y + 3, SSD1306_WHITE);
-    display.drawLine(cx + 15, y + 1, cx + 12, y + 3, SSD1306_WHITE);
-    display.fillRect(cx + 3, y + 4, 2, 2, SSD1306_BLACK);
-    display.fillRect(cx + 9, y + 4, 2, 2, SSD1306_BLACK);
-    display.drawFastHLine(cx + 4, y + 8, 6, SSD1306_BLACK);
-  } else if (bossId == 5) { // Omega Flowey (TV gigante + tubos)
-    display.drawRect(cx - 3, y, 20, 11, SSD1306_WHITE);
-    display.fillRect(cx - 1, y + 2, 16, 7, SSD1306_WHITE);
-    display.fillRect(cx + 2, y + 3, 3, 3, SSD1306_BLACK);
-    display.fillRect(cx + 9, y + 3, 3, 3, SSD1306_BLACK);
-    display.drawFastHLine(cx + 1, y + 7, 12, SSD1306_BLACK);
-    if (brilho) { display.drawPixel(cx + 3, y + 4, SSD1306_WHITE); display.drawPixel(cx + 10, y + 4, SSD1306_WHITE); }
-  } else if (bossId == 6) { // Asriel Dreemurr (chifres + listras pretas nos olhos)
+  } else if (bossId == 3) { // Mettaton EX
+    display.drawRect(cx + 1, y + 1, 12, 10, SSD1306_WHITE);
+    display.fillRect(cx + 3, y + 3, 8, 6, SSD1306_WHITE);
+    if (expr == 1 || expr == 3) { display.drawPixel(cx + 5, y + 5, SSD1306_BLACK); display.drawPixel(cx + 8, y + 5, SSD1306_BLACK); display.drawFastHLine(cx + 5, y + 7, 4, SSD1306_BLACK); }
+    else { display.drawFastHLine(cx + 4, y + 5, 6, SSD1306_BLACK); }
+  } else if (bossId == 4) { // Asgore
+    display.drawLine(cx + 2, y, cx + 12, y, SSD1306_WHITE);
+    display.drawPixel(cx + 4, y - 1, SSD1306_WHITE); display.drawPixel(cx + 7, y - 1, SSD1306_WHITE); display.drawPixel(cx + 10, y - 1, SSD1306_WHITE);
+    display.fillRect(cx + 2, y + 1, 10, 10, SSD1306_WHITE);
+    display.drawPixel(cx + 4, y + 4, SSD1306_BLACK); display.drawPixel(cx + 9, y + 4, SSD1306_BLACK);
+    if (expr == 1) { display.drawLine(cx + 14, y, cx + 14, y + 11, SSD1306_WHITE); display.drawPixel(cx + 13, y + 1, SSD1306_WHITE); display.drawPixel(cx + 15, y + 1, SSD1306_WHITE); }
+  } else if (bossId == 5) { // Omega Flowey (TV gigante com expressoes!)
+    display.drawRect(cx - 4, y, 22, 12, SSD1306_WHITE);
+    if (expr == 4) { // Estatica de TV
+      for (int k = 0; k < 18; k++) display.drawPixel(cx - 2 + random(0, 18), y + 2 + random(0, 8), SSD1306_WHITE);
+    } else {
+      display.fillRect(cx - 2, y + 2, 18, 8, SSD1306_WHITE);
+      if (expr == 2) { // Assustado (Almas se revoltaram!)
+        display.drawCircle(cx + 3, y + 5, 2, SSD1306_BLACK);
+        display.drawCircle(cx + 11, y + 5, 2, SSD1306_BLACK);
+        display.drawCircle(cx + 7, y + 8, 1, SSD1306_BLACK);
+      } else if (expr == 3) { // Risada maligna!
+        display.drawLine(cx + 1, y + 3, cx + 4, y + 5, SSD1306_BLACK);
+        display.drawLine(cx + 13, y + 3, cx + 10, y + 5, SSD1306_BLACK);
+        display.fillRect(cx + 2, y + 6, 10, 3, SSD1306_BLACK);
+        display.drawPixel(cx + 4, y + 7, SSD1306_WHITE); display.drawPixel(cx + 7, y + 7, SSD1306_WHITE); display.drawPixel(cx + 10, y + 7, SSD1306_WHITE);
+      } else if (expr == 1) { // Raiva / Ataque
+        display.fillRect(cx + 1, y + 3, 4, 3, SSD1306_BLACK);
+        display.fillRect(cx + 9, y + 3, 4, 3, SSD1306_BLACK);
+        display.drawPixel(cx + 2, y + 4, SSD1306_WHITE); display.drawPixel(cx + 10, y + 4, SSD1306_WHITE);
+        display.drawFastHLine(cx + 2, y + 8, 10, SSD1306_BLACK);
+      } else { // Sorriso normal sinistro
+        display.fillRect(cx + 2, y + 3, 3, 2, SSD1306_BLACK);
+        display.fillRect(cx + 9, y + 3, 3, 2, SSD1306_BLACK);
+        display.drawLine(cx + 2, y + 7, cx + 7, y + 9, SSD1306_BLACK);
+        display.drawLine(cx + 7, y + 9, cx + 12, y + 7, SSD1306_BLACK);
+      }
+    }
+  } else if (bossId == 6) { // Asriel Dreemurr
     display.fillRoundRect(cx + 1, y + 1, 12, 10, 3, SSD1306_WHITE);
     display.drawLine(cx - 1, y, cx + 2, y + 2, SSD1306_WHITE);
-    display.drawLine(cx + 14, y, cx + 11, y + 2, SSD1306_WHITE);
-    display.fillRect(cx + 3, y + 3, 2, 5, SSD1306_BLACK);
-    display.fillRect(cx + 9, y + 3, 2, 5, SSD1306_BLACK);
-    display.drawFastHLine(cx + 5, y + 9, 4, SSD1306_BLACK);
-  } else { // Sans (esqueleto + olho piscando)
-    display.fillRoundRect(cx, y, 14, 10, 3, SSD1306_WHITE);
-    display.fillRect(cx + 2, y + 8, 10, 4, SSD1306_WHITE);
+    display.drawLine(cx + 15, y, cx + 12, y + 2, SSD1306_WHITE);
+    display.fillRect(cx + 3, y + 4, 2, 3, SSD1306_BLACK);
+    display.fillRect(cx + 9, y + 4, 2, 3, SSD1306_BLACK);
+    if (expr == 1) { display.drawPixel(cx + 3, y + 5, SSD1306_WHITE); display.drawPixel(cx + 9, y + 5, SSD1306_WHITE); }
+    if (expr == 3) display.drawFastHLine(cx + 5, y + 8, 4, SSD1306_BLACK);
+  } else { // Sans
+    display.fillRoundRect(cx, y, 14, 11, 3, SSD1306_WHITE);
     display.fillRect(cx + 2, y + 3, 3, 3, SSD1306_BLACK);
     display.fillRect(cx + 9, y + 3, 3, 3, SSD1306_BLACK);
-    if (brilho && ((millis() / 120) & 1)) display.drawPixel(cx + 10, y + 4, SSD1306_WHITE);
-    display.drawPixel(cx + 6, y + 6, SSD1306_BLACK); display.drawPixel(cx + 7, y + 6, SSD1306_BLACK);
-    display.drawFastHLine(cx + 3, y + 9, 8, SSD1306_BLACK);
-    display.drawPixel(cx + 5, y + 10, SSD1306_BLACK); display.drawPixel(cx + 8, y + 10, SSD1306_BLACK);
+    if (expr == 1) display.drawPixel(cx + 10, y + 4, SSD1306_WHITE); // olho azul brilhante
+    if (expr == 2) display.drawPixel(cx + 13, y + 1, SSD1306_BLACK); // suor de cansaco
+    display.drawFastHLine(cx + 3, y + 8, 8, SSD1306_BLACK);
   }
 }
 
+// =========================================================================
+// JOGO 31 (ACAO): UNDERTALE BOSSES (8 BOSSES COM MECANICAS ORIGINAIS!)
+// =========================================================================
 void jogarSansBoss() {
   pararMusicaFundo();
 
@@ -7057,7 +7061,7 @@ void jogarSansBoss() {
     "1. Toriel",
     "2. Papyrus",
     "3. Undyne",
-    "4. Mettaton",
+    "4. Mettaton EX",
     "5. Asgore",
     "6. Omega Flowey",
     "7. Asriel",
@@ -7067,18 +7071,26 @@ void jogarSansBoss() {
     "Conversou c/ Toriel!",
     "Elogiou o espaguete!",
     "Desafiou a Undyne!",
-    "Fez pose dramatica!",
+    "Fez pose! +Audiencia!",
     "Falou com Asgore...",
-    "Pediu ajuda as Almas!",
-    "Chamou seu amigo...",
+    "ALMA HUMANA AJUDOU!",
+    "SALVOU seus amigos!",
     "Sans: heh. boa sorte."
   };
-  const int bossMaxHpTab[8] = {60, 75, 95, 100, 130, 160, 150, 6}; // Sans = 6 ataques para cansar
-  const int actNecesTab[8]  = {3,  3,  4,   4,   5,   6,   5,  99}; // Sans nao pode ser poupado facil!
+  const char* nomesAlmas[6] = {
+    "ALMA 1: PACIENCIA",
+    "ALMA 2: BRAVURA",
+    "ALMA 3: INTEGRIDADE",
+    "ALMA 4: PERSEVERANCA",
+    "ALMA 5: BONDADE",
+    "ALMA 6: JUSTICA"
+  };
+  const int bossMaxHpTab[8] = {60, 75, 95, 100, 140, 180, 150, 6};
+  const int actNecesTab[8]  = {3,  3,  4,   4,  99,   6,   4, 99};
 
-  // 1. Menu de selecao de Boss (com scroll + Once Upon a Time de fundo!)
-  int bossSel = 7; // Comeca no Sans, mas pode subir pra todos os outros!
-  int topScroll = 3;
+  // 1. Menu de selecao de Boss (com Once Upon a Time de fundo!)
+  int bossSel = 5; // Ja destaca Omega Flowey / pode escolher qualquer um!
+  int topScroll = 2;
   int menuMusPasso = 0;
   unsigned long menuMusProx = millis();
   while (true) {
@@ -7086,16 +7098,8 @@ void jogarSansBoss() {
     utAtualizarMusica(8, 0, menuMusPasso, menuMusProx);
     if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
     int d = lerDirecaoJoystick();
-    if (d == 0 || p2Cima) {
-      bossSel = (bossSel + 7) % 8;
-      tocarSom(pinoBuzzer, 620, 20);
-      esperarVoltarAoCentro(); delay(140);
-    }
-    if (d == 2 || p2Baixo) {
-      bossSel = (bossSel + 1) % 8;
-      tocarSom(pinoBuzzer, 560, 20);
-      esperarVoltarAoCentro(); delay(140);
-    }
+    if (d == 0 || p2Cima) { bossSel = (bossSel + 7) % 8; tocarSom(pinoBuzzer, 620, 20); esperarVoltarAoCentro(); delay(120); }
+    if (d == 2 || p2Baixo) { bossSel = (bossSel + 1) % 8; tocarSom(pinoBuzzer, 560, 20); esperarVoltarAoCentro(); delay(120); }
     if (bossSel < topScroll) topScroll = bossSel;
     if (bossSel >= topScroll + 5) topScroll = bossSel - 4;
 
@@ -7118,405 +7122,423 @@ void jogarSansBoss() {
     }
     display.setCursor(0, 56); display.print(F("[A] Lutar  [B] Voltar"));
     display.display();
-    delay(25);
+    delay(20);
   }
 
+  // 2. Estado da batalha
+  int hp = 20, maxHp = 20;
+  int bossMaxHp = bossMaxHpTab[bossSel];
+  int bossHp = bossMaxHp;
+  int itensRestantes = 3;
+  int actFeitos = 0;
+  int turno = 0;
   int musPasso = 0;
   unsigned long musProx = millis();
-  int hp = 92, maxHp = 92;
-  int comidas = 3 + upgUndertale;
-  int bossHp = bossMaxHpTab[bossSel];
-  int bossMaxHp = bossMaxHpTab[bossSel];
-  int actFeitos = 0;
-  int actNeces = actNecesTab[bossSel];
-  int turno = 0;
   int faseMus = 0;
-  bool podePoupar = false;
-  const char* msgCaixa = nomesBoss[bossSel];
+  int faseMusAnt = -1;
+  bool floweyDefZero = false;
+  int asrielRecusou = 0;
+  String msgTopo = "";
 
-  // Caixa de batalha: x=24..104 (w=80), y=20..51 (h=31)
-  const int BX = 24, BY = 20, BW = 80, BH = 31;
+  // Intro especial do Asgore (quebra o botao MERCY!)
+  if (bossSel == 4) {
+    display.clearDisplay();
+    utDesenharBoss(4, 57, 6, 1, 0);
+    display.setCursor(10, 26); display.print(F("ASGORE QUEBROU O"));
+    display.setCursor(24, 38); display.print(F("BOTAO MERCY!"));
+    display.display();
+    tocarSom(pinoBuzzer, 160, 250);
+    delay(1100);
+  } else if (bossSel == 5) {
+    display.clearDisplay();
+    utDesenharBoss(5, 57, 8, 3, 0);
+    display.setCursor(6, 28); display.print(F("OMEGA FLOWEY:"));
+    display.setCursor(6, 40); display.print(F("HAHAHA! SEU PESADELO!"));
+    display.display();
+    tocarSom(pinoBuzzer, 220, 180);
+    delay(1100);
+  }
 
   while (true) {
-    // Define a fase musical correta de cada boss (intro, fase 2, genocida, pacifista)
-    if (bossSel == 0) faseMus = podePoupar ? 1 : 0;                          // Toriel: Heartache -> Fallen Down
-    else if (bossSel == 1) faseMus = (turno >= 1) ? 1 : 0;                   // Papyrus: Nyeh Heh Heh! -> Bonetrousle
-    else if (bossSel == 2) faseMus = (bossHp <= bossMaxHp / 2) ? 1 : 0;      // Undyne: Spear of Justice -> True Hero
-    else if (bossSel == 3) {                                                  // Mettaton: Metal Crusher -> Glamour -> NEO
+    // Define musica correta por fase do Boss
+    if (bossSel == 0) faseMus = (actFeitos >= 3) ? 1 : 0;
+    else if (bossSel == 1) faseMus = (turno >= 1) ? 1 : 0;
+    else if (bossSel == 2) faseMus = (bossHp <= bossMaxHp / 2) ? 1 : 0;
+    else if (bossSel == 3) {
       if (bossHp <= bossMaxHp / 2 && actFeitos == 0) faseMus = 2;
       else if (turno >= 1) faseMus = 1;
       else faseMus = 0;
-    } else if (bossSel == 4) faseMus = (turno >= 1) ? 1 : 0;                 // Asgore: Bergentruckung -> ASGORE
-    else if (bossSel == 5) faseMus = (actFeitos >= 3 || bossHp <= bossMaxHp / 2) ? 1 : 0; // Flowey: Nightmare -> Finale
-    else if (bossSel == 6) {                                                  // Asriel: Hopes & Dreams -> SAVE -> His Theme
-      if (podePoupar) faseMus = 2;
+    } else if (bossSel == 4) faseMus = (turno >= 1) ? 1 : 0;
+    else if (bossSel == 5) faseMus = floweyDefZero ? 1 : 0;
+    else if (bossSel == 6) {
+      if (actFeitos >= 4) faseMus = 2;
       else if (turno >= 2 || actFeitos >= 2) faseMus = 1;
       else faseMus = 0;
-    } else faseMus = 0;                                                       // Sans: Megalovania
+    } else faseMus = 0;
 
-    // =====================================================
-    // TURNO 1: MENU DO JOGADOR (FIGHT / ACT / ITEM / MERCY)
-    // =====================================================
-    int opMenu = 0; // 0=FIGHT, 1=ACT, 2=ITEM, 3=MERCY
+    if (faseMus != faseMusAnt) { faseMusAnt = faseMus; musPasso = 0; }
+    bool podePoupar = (actFeitos >= actNecesTab[bossSel]) || (bossSel == 0 && bossHp <= 15);
+    int exprBoss = 0;
+    if (bossSel == 5) exprBoss = floweyDefZero ? 2 : ((millis() / 600) % 2 == 0 ? 0 : 3);
+    else if (bossSel == 7 && turno >= 4) exprBoss = 2;
+    else if (podePoupar) exprBoss = 3;
+
+    // --- FASE 1: MENU DO JOGADOR (FIGHT / ACT / ITEM / MERCY) ---
+    int menuSel = 0;
     while (true) {
       processarControleP2();
       utAtualizarMusica(bossSel, faseMus, musPasso, musProx);
       if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
 
       int d = lerDirecaoJoystick();
-      if (d == 1 || p2Dir) { opMenu = (opMenu + 1) % 4; esperarVoltarAoCentro(); delay(130); }
-      if (d == 3 || p2Esq) { opMenu = (opMenu + 3) % 4; esperarVoltarAoCentro(); delay(130); }
+      if (d == 1 || p2Dir) { menuSel = (menuSel + 1) % 4; tocarSom(pinoBuzzer, 620, 15); esperarVoltarAoCentro(); }
+      if (d == 3 || p2Esq) { menuSel = (menuSel + 3) % 4; tocarSom(pinoBuzzer, 540, 15); esperarVoltarAoCentro(); }
+
       if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
         while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
           processarControleP2(); utAtualizarMusica(bossSel, faseMus, musPasso, musProx); delay(10);
         }
+        if (menuSel == 3 && bossSel == 4) {
+          tocarSom(pinoBuzzer, 140, 120);
+          msgTopo = "MERCY QUEBRADO!";
+          continue;
+        }
+        tocarSom(pinoBuzzer, 880, 30);
         break;
       }
 
       display.clearDisplay();
-      utDesenharBoss(bossSel, 57, 2, podePoupar || turno >= 3, 0);
-
-      // Barra de HP do Boss no canto direito superior (exceto Sans)
-      if (bossSel != 7) {
-        int bBar = map(bossHp, 0, bossMaxHp, 0, 32);
-        display.drawRect(92, 4, 34, 5, SSD1306_WHITE);
-        if (bBar > 0) display.fillRect(93, 5, bBar, 3, SSD1306_WHITE);
-      }
-
-      display.drawRect(BX, BY, BW, BH, SSD1306_WHITE);
       display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-      display.setCursor(BX + 3, BY + 4);
-      display.print(msgCaixa);
-      display.setCursor(BX + 3, BY + 15);
-      if (podePoupar) {
-        display.print(F("* PODE POUPAR!"));
+      utDesenharBoss(bossSel, 57, 2, exprBoss, 0);
+
+      display.setCursor(0, 0); display.print(F("HP:")); display.print(hp);
+      if (bossSel == 5 && !floweyDefZero) {
+        display.setCursor(82, 0); display.print(F("ALM:")); display.print(actFeitos); display.print(F("/6"));
       } else {
-        display.print(F("HP:")); display.print(hp);
-        display.print(F(" IT:")); display.print(comidas);
+        display.setCursor(82, 0); display.print(F("B:")); display.print(bossHp);
       }
 
-      // 4 Botoes classicos na linha inferior: FIGHT | ACT | ITEM | MERCY
-      const char* btns[4] = {"FGT", "ACT", "ITM", "MRC"};
+      display.drawRect(2, 16, 124, 24, SSD1306_WHITE);
+      display.setCursor(6, 19);
+      if (msgTopo.length() > 0) display.print(msgTopo);
+      else if (bossSel == 5 && floweyDefZero) display.print(F("DEFESA 0! ATAQUE!"));
+      else if (bossSel == 5) display.print(nomesAlmas[min(5, actFeitos)]);
+      else if (podePoupar) display.print(F("* Pode ser POUPADO!"));
+      else display.print(nomesBoss[bossSel]);
+
+      display.setCursor(6, 30);
+      if (bossSel == 5 && !floweyDefZero) display.print(F("Use ACT: Pedir Ajuda!"));
+      else if (bossSel == 6) display.print(F("ACT: SALVAR amigos!"));
+      else if (bossSel == 2) display.print(F("Alma Verde: Escudo!"));
+      else if (bossSel == 1) display.print(F("Alma Azul: Pule ossos"));
+      else if (bossSel == 3) display.print(F("Alma Amarela: Atire!"));
+      else display.print(F("Escolha sua acao:"));
+
+      const char* botoes[4] = {"FIG", "ACT", "ITM", (bossSel == 4) ? "XXX" : "MRC"};
       for (int i = 0; i < 4; i++) {
-        int bx = 2 + i * 32;
-        if (opMenu == i) {
-          display.fillRect(bx, 54, 29, 10, SSD1306_WHITE);
+        int bx = 2 + i * 31;
+        if (menuSel == i) {
+          display.fillRect(bx, 46, 29, 14, SSD1306_WHITE);
           display.setTextColor(SSD1306_BLACK);
         } else {
-          display.drawRect(bx, 54, 29, 10, SSD1306_WHITE);
+          display.drawRect(bx, 46, 29, 14, SSD1306_WHITE);
           display.setTextColor(SSD1306_WHITE);
         }
-        display.setCursor(bx + 5, 55);
-        display.print(btns[i]);
+        display.setCursor(bx + 5, 49); display.print(botoes[i]);
       }
       display.setTextColor(SSD1306_WHITE);
       display.display();
       delay(20);
     }
 
-    // Executa a acao escolhida
-    if (opMenu == 0) {
-      // FIGHT: barra de timing
-      int barX = BX + 4, dirB = 3;
+    msgTopo = "";
+
+    // --- FASE 2: RESOLVER ACAO ---
+    if (menuSel == 0) { // FIGHT
+      int barX = 8, dirBar = 5;
       while (true) {
         processarControleP2();
         utAtualizarMusica(bossSel, faseMus, musPasso, musProx);
-        if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
-        barX += dirB;
-        if (barX >= BX + BW - 5 || barX <= BX + 3) dirB = -dirB;
+        barX += dirBar;
+        if (barX >= 118 || barX <= 8) dirBar = -dirBar;
         if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
-          while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
-            processarControleP2(); utAtualizarMusica(bossSel, faseMus, musPasso, musProx); delay(10);
-          }
+          while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) { processarControleP2(); delay(10); }
           break;
         }
         display.clearDisplay();
-        utDesenharBoss(bossSel, 57, 2, false, 0);
-        display.drawRect(BX, BY, BW, BH, SSD1306_WHITE);
-        display.drawFastVLine(BX + BW / 2, BY + 4, BH - 8, SSD1306_WHITE);
-        display.drawRect(BX + BW / 2 - 6, BY + 6, 12, BH - 12, SSD1306_WHITE);
-        display.fillRect(barX, BY + 3, 3, BH - 6, SSD1306_WHITE);
-        display.setCursor(18, 56); display.print(F("[A] ACERTE O CENTRO!"));
+        utDesenharBoss(bossSel, 57, 2, 0, 0);
+        display.drawRect(4, 24, 120, 22, SSD1306_WHITE);
+        display.drawFastVLine(64, 24, 22, SSD1306_WHITE);
+        display.fillRect(barX - 2, 26, 4, 18, SSD1306_WHITE);
+        display.setCursor(18, 52); display.print(F("APERTE [A] NO MEIO!"));
         display.display();
-        delay(18);
+        delay(22);
       }
 
-      int distCentro = abs(barX - (BX + BW / 2));
-      int dano = (distCentro <= 6) ? 28 : (distCentro <= 16 ? 18 : 10);
+      int distCentro = abs(barX - 64);
+      int dano = max(10, 32 - distCentro / 2);
+      if (bossSel == 5) dano = floweyDefZero ? (dano * 2) : 2; // Flowey tem defesa alta ate as almas se revoltarem!
+      if (bossSel == 7) dano = 1; // Sans cansa em 6 ataques
 
-      if (bossSel == 7) { // Sans desvia ate o golpe 6
-        bossHp--;
-        if (bossHp <= 0) {
-          noTone(pinoBuzzer);
-          tocarSom(pinoBuzzer, 1200, 80); tocarSom(pinoBuzzer, 220, 220);
-          display.clearDisplay();
-          utDesenharBoss(7, 57, 4, false, 0);
-          display.drawLine(50, 2, 76, 16, SSD1306_WHITE);
-          display.setCursor(30, 24); display.print(F("9999999!!"));
-          display.setCursor(16, 38); display.print(F("SANS DERROTADO!"));
-          display.display(); delay(2000);
-          darCoins(70, "VENCEU O SANS!");
-          return;
-        } else {
-          for (int f = 0; f < 12; f++) {
-            utAtualizarMusica(bossSel, faseMus, musPasso, musProx);
-            display.clearDisplay();
-            utDesenharBoss(7, 57, 2, true, (f < 6) ? (f * 2) : ((12 - f) * 2));
-            display.setCursor(52, 28); display.print(F("MISS"));
-            display.display(); delay(35);
-          }
-          msgCaixa = "Sans desviou!";
-        }
-      } else {
-        bossHp -= dano;
-        tocarSom(pinoBuzzer, 980, 50);
-        if (bossHp <= 0) {
-          noTone(pinoBuzzer);
-          display.clearDisplay();
-          display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-          display.setCursor(22, 20); display.print(F("VITORIA! (GENO)"));
-          display.setCursor(14, 36); display.print(nomesBoss[bossSel]); display.print(F(" caiu!"));
-          display.display(); delay(1800);
-          darCoins(30 + bossSel * 6, "BOSS DERROTADO!");
-          return;
-        }
-        msgCaixa = (distCentro <= 6) ? "CRITICO! -28" : "ACERTOU!";
+      tocarSom(pinoBuzzer, (bossSel == 7) ? 950 : 280, 90);
+      for (int f = 0; f < 10; f++) {
+        display.clearDisplay();
+        int dxBoss = (bossSel == 7) ? ((f < 5) ? f * 3 : (10 - f) * 3) : ((f % 2 == 0) ? -3 : 3);
+        utDesenharBoss(bossSel, 57, 4, (bossSel == 7) ? 0 : 2, dxBoss);
+        display.setCursor(44, 30);
+        if (bossSel == 7) display.print(F("MISS!"));
+        else { display.print(F("-")); display.print(dano); }
+        display.display();
+        delay(45);
       }
-    } else if (opMenu == 1) {
-      // ACT: aproxima da rota Pacifista (MERCY)
+      bossHp -= dano;
+      if (bossHp <= 0) {
+        noTone(pinoBuzzer);
+        tocarSom(pinoBuzzer, 1046, 200);
+        darCoins(50 + bossSel * 15, "VOCE VENCEU O BOSS!");
+        return;
+      }
+    } else if (menuSel == 1) { // ACT
       actFeitos++;
-      tocarSom(pinoBuzzer, 740, 45);
-      msgCaixa = frasesAct[bossSel];
-      if (actFeitos >= actNeces) podePoupar = true;
-      // Omega Flowey: pedir ajuda as almas tambem cura +15 HP!
-      if (bossSel == 5) hp = min(maxHp, hp + 15);
-    } else if (opMenu == 2) {
-      // ITEM: curar
-      if (comidas > 0) {
-        comidas--;
-        hp = min(maxHp, hp + 35);
-        tocarSom(pinoBuzzer, 880, 60);
-        msgCaixa = "Curou +35 HP!";
-      } else {
-        tocarSom(pinoBuzzer, 180, 60);
-        msgCaixa = "Sem itens!";
+      msgTopo = frasesAct[bossSel];
+      if (bossSel == 5) {
+        // Omega Flowey: Alma ajuda e cura!
+        hp = min(maxHp, hp + 8);
+        tocarSom(pinoBuzzer, 1175, 100);
+        if (actFeitos >= 6 && !floweyDefZero) {
+          floweyDefZero = true;
+          // Cena dramatica da revolta das 6 Almas!
+          for (int k = 0; k < 14; k++) {
+            display.clearDisplay();
+            utDesenharBoss(5, 57, 6, (k % 2 == 0) ? 4 : 2, (k % 2 == 0) ? -2 : 2);
+            display.setCursor(6, 26); display.print(F("AS 6 ALMAS SE"));
+            display.setCursor(6, 38); display.print(F("REVOLTARAM! DEF = 0!"));
+            display.display();
+            tocarSom(pinoBuzzer, 220 + k * 70, 50);
+            delay(90);
+          }
+          hp = maxHp;
+          msgTopo = "FINALE! DEFESA = 0!";
+        }
+      } else if (bossSel == 6) {
+        hp = min(maxHp, hp + 6);
+        tocarSom(pinoBuzzer, 988, 90);
       }
-    } else {
-      // MERCY: poupar o boss!
+    } else if (menuSel == 2) { // ITEM
+      if (itensRestantes > 0) {
+        itensRestantes--;
+        hp = maxHp;
+        tocarSom(pinoBuzzer, 1175, 90);
+        msgTopo = "Curado! HP MAX!";
+      } else {
+        tocarSom(pinoBuzzer, 180, 80);
+        msgTopo = "Sem itens!";
+      }
+    } else { // MERCY
       if (podePoupar) {
         noTone(pinoBuzzer);
-        tocarSom(pinoBuzzer, 784, 80); tocarSom(pinoBuzzer, 1046, 120);
-        display.clearDisplay();
-        utDesenharBoss(bossSel, 57, 4, false, 0);
-        display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-        display.setCursor(16, 24); display.print(F("VOCE VENCEU!"));
-        display.setCursor(10, 38); display.print(F("ROTA PACIFISTA (MERCY)"));
-        display.display(); delay(2000);
-        darCoins(35 + bossSel * 6, "POUPOU O BOSS!");
+        tocarSom(pinoBuzzer, 1046, 200);
+        darCoins(60 + bossSel * 15, "BOSS POUPADO!");
         return;
-      } else if (bossSel == 7) {
-        // Easter egg do Sans: poupar o Sans!
-        noTone(pinoBuzzer);
-        tocarSom(pinoBuzzer, 140, 200);
-        display.clearDisplay();
-        utDesenharBoss(7, 57, 4, true, 0);
-        display.setCursor(14, 26); display.print(F("GET DUNKED ON!!"));
-        display.setCursor(10, 40); display.print(F("Sans nao aceita..."));
-        display.display(); delay(1800);
-        hp -= 35;
-        if (hp <= 0) { darCoins(10, "DUNKED ON!"); return; }
-        msgCaixa = "Use FIGHT no Sans!";
       } else {
-        tocarSom(pinoBuzzer, 260, 50);
-        msgCaixa = "Use ACT primeiro!";
+        msgTopo = "Ainda nao quer paz!";
       }
     }
 
-    // =====================================================
-    // TURNO 2: ATAQUE DO BOSS (BULLET HELL TEMATICO)
-    // =====================================================
+    // --- FASE 3: TURNO DO BOSS (MECANICAS ESPECIFICAS POR BOSS!) ---
     turno++;
-    float sx = BX + BW / 2.0f, sy = BY + BH / 2.0f, vy = 0.0f;
-    // Papyrus e Sans usam Alma Azul (gravidade)
-    bool almaAzul = (bossSel == 1) || (bossSel == 7 && (turno % 2 == 1));
+    const int bx = 26, by = 18, bw = 76, bh = 38;
+    float sx = bx + bw / 2.0f;
+    float sy = (bossSel == 1 || (bossSel == 7 && turno % 2 == 1)) ? (by + bh - 6) : (by + bh / 2.0f);
+    float svy = 0;
+    int shieldDir = 0; // Undyne: 0=Cima, 1=Dir, 2=Baixo, 3=Esq
+    float tiroX = -1, tiroY = -1; // Mettaton EX (Alma Amarela)
 
-    struct Proj { float x, y, vx, vy, w, h; bool ativo; };
-    Proj projs[7];
-    for (int i = 0; i < 7; i++) projs[i].ativo = false;
+    struct Proj { float x, y, vx, vy; uint8_t tipo; bool ativo; }; // tipo 0=dano, 1=cura(alma), 2=osso, 3=lanca
+    Proj p[10];
+    for (int i = 0; i < 10; i++) p[i].ativo = false;
 
-    bool blasterAtivo = false, blasterHoriz = true;
-    int blasterPos = 0;
-    unsigned long blasterInicio = 0;
+    unsigned long fimTurno = millis() + (bossSel == 5 ? 5200UL : 4500UL);
+    unsigned long ultSpawn = 0;
+    unsigned long invulAte = 0;
+    bool almaAzul = (bossSel == 1) || (bossSel == 7 && turno % 2 == 1);
+    bool almaVerde = (bossSel == 2);
+    bool almaAmarela = (bossSel == 3);
 
-    unsigned long turnoInicio = millis();
-    unsigned long ultimoSpawn = 0;
-    unsigned long ultimoBlaster = millis() + 800;
-    unsigned long ultimoDano = 0;
-    unsigned long duracaoTurno = 5200 + min(turno, 5) * 400;
-
-    while (millis() - turnoInicio < duracaoTurno) {
+    while (millis() < fimTurno) {
       processarControleP2();
       utAtualizarMusica(bossSel, faseMus, musPasso, musProx);
       unsigned long agora = millis();
       if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
 
-      int dir = lerDirecaoJoystick();
-      bool esq = (dir == 3 || p2Esq), direita = (dir == 1 || p2Dir);
-      bool cima = (dir == 0 || p2Cima), baixo = (dir == 2 || p2Baixo);
-
-      if (esq) sx -= 2.1f;
-      if (direita) sx += 2.1f;
-
-      if (almaAzul) {
-        if ((cima || botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) && sy >= BY + BH - 6) vy = -3.8f;
-        vy += 0.34f; sy += vy;
-        if (sy > BY + BH - 5) { sy = BY + BH - 5; vy = 0; }
+      int d = lerDirecaoJoystick();
+      if (almaVerde) {
+        // Undyne: fica no centro e gira o escudo!
+        sx = bx + bw / 2.0f; sy = by + bh / 2.0f;
+        if (d >= 0) shieldDir = d;
+        if (p2Cima) shieldDir = 0; if (p2Dir) shieldDir = 1; if (p2Baixo) shieldDir = 2; if (p2Esq) shieldDir = 3;
+      } else if (almaAzul) {
+        // Papyrus / Sans: Gravidade + Pulo!
+        if (d == 3 || p2Esq) sx -= 2.3f;
+        if (d == 1 || p2Dir) sx += 2.3f;
+        if ((d == 0 || p2Cima || botaoAPressionado() || p2BotaoA) && sy >= by + bh - 6) {
+          svy = -4.2f;
+          tocarSom(pinoBuzzer, 520, 15);
+        }
+        svy += 0.34f;
+        sy += svy;
+        if (sy > by + bh - 5) { sy = by + bh - 5; svy = 0; }
+        if (sy < by + 3) { sy = by + 3; svy = 0; }
       } else {
-        if (cima) sy -= 2.0f;
-        if (baixo) sy += 2.0f;
+        // Alma Vermelha / Amarela: movimento livre
+        if (d == 3 || p2Esq) sx -= 2.3f;
+        if (d == 1 || p2Dir) sx += 2.3f;
+        if (d == 0 || p2Cima) sy -= 2.3f;
+        if (d == 2 || p2Baixo) sy += 2.3f;
+        if (almaAmarela && tiroY < 0 && (botaoAPressionado() || p2BotaoA || botao8Pressionado())) {
+          tiroX = sx; tiroY = sy - 3;
+          tocarSom(pinoBuzzer, 1200, 15);
+        }
       }
+      sx = constrain(sx, (float)(bx + 3), (float)(bx + bw - 5));
+      sy = constrain(sy, (float)(by + 3), (float)(by + bh - 5));
 
-      if (sx < BX + 2) sx = BX + 2;
-      if (sx > BX + BW - 6) sx = BX + BW - 6;
-      if (sy < BY + 2) sy = BY + 2;
-      if (sy > BY + BH - 6) sy = BY + BH - 6;
+      if (tiroY >= 0) { tiroY -= 4.5f; if (tiroY < by) tiroY = -1; }
 
-      // Spawn de projeteis tematicos de cada boss
-      unsigned long intSpawn = (bossSel == 5 || bossSel == 7) ? 420UL : 580UL;
-      if (agora - ultimoSpawn > intSpawn) {
-        ultimoSpawn = agora;
-        for (int i = 0; i < 7; i++) {
-          if (projs[i].ativo) continue;
-          projs[i].ativo = true;
-          if (bossSel == 0 || bossSel == 4) {
-            // Toriel / Asgore: bolas de fogo caindo de cima em diagonal
-            projs[i].x = BX + random(4, BW - 6); projs[i].y = BY + 1;
-            projs[i].vx = (random(-10, 11)) * 0.08f; projs[i].vy = 1.3f + (bossSel == 4 ? 0.5f : 0.0f);
-            projs[i].w = 3; projs[i].h = 3;
-          } else if (bossSel == 1 || bossSel == 7) {
-            // Papyrus / Sans: ossos horizontais
-            bool daDir = (random(0, 2) == 0);
-            projs[i].x = daDir ? (BX + BW - 2) : (BX + 1);
-            projs[i].vx = daDir ? -1.9f : 1.9f; projs[i].vy = 0;
-            projs[i].w = 3;
-            projs[i].h = almaAzul ? random(7, 13) : random(8, 15);
-            projs[i].y = almaAzul ? (BY + BH - projs[i].h - 1) : ((random(0, 2) == 0) ? (BY + 1) : (BY + BH - projs[i].h - 1));
-          } else if (bossSel == 2) {
-            // Undyne: lancas rapidas mirando na alma
-            bool horiz = (random(0, 2) == 0);
-            if (horiz) {
+      // Spawn de ataques por Boss
+      unsigned long intSpawn = (bossSel == 5 || bossSel == 7) ? 380UL : 500UL;
+      if (agora - ultSpawn > intSpawn) {
+        ultSpawn = agora;
+        for (int i = 0; i < 10; i++) {
+          if (!p[i].ativo) {
+            p[i].ativo = true; p[i].tipo = 0;
+            if (almaVerde) {
+              // Lancas vindo das 4 direcoes em direcao ao centro
+              int lado = random(0, 4);
+              p[i].tipo = 3;
+              if (lado == 0) { p[i].x = sx; p[i].y = by + 2; p[i].vx = 0; p[i].vy = 1.6f; }
+              else if (lado == 1) { p[i].x = bx + bw - 3; p[i].y = sy; p[i].vx = -1.8f; p[i].vy = 0; }
+              else if (lado == 2) { p[i].x = sx; p[i].y = by + bh - 3; p[i].vx = 0; p[i].vy = -1.6f; }
+              else { p[i].x = bx + 2; p[i].y = sy; p[i].vx = 1.8f; p[i].vy = 0; }
+            } else if (almaAzul) {
+              // Ossos correndo pelo chao!
+              p[i].tipo = 2;
               bool daDir = (random(0, 2) == 0);
-              projs[i].x = daDir ? (BX + BW - 3) : (BX + 1); projs[i].y = sy;
-              projs[i].vx = daDir ? -2.4f : 2.4f; projs[i].vy = 0;
-              projs[i].w = 6; projs[i].h = 2;
+              p[i].x = daDir ? (bx + bw - 3) : (bx + 2);
+              p[i].y = by + bh - random(8, 15);
+              p[i].vx = daDir ? -2.1f : 2.1f;
+              p[i].vy = 0;
+            } else if (bossSel == 5) {
+              // Omega Flowey: balas caoticas + coracoes de cura das almas!
+              p[i].x = bx + random(4, bw - 6);
+              p[i].y = by + 2;
+              p[i].vx = (sx - p[i].x) * 0.035f;
+              p[i].vy = 1.8f;
+              if (random(0, 5) == 0) p[i].tipo = 1; // Cura das Almas!
             } else {
-              projs[i].x = sx; projs[i].y = BY + 1;
-              projs[i].vx = 0; projs[i].vy = 2.2f;
-              projs[i].w = 2; projs[i].h = 6;
+              // Toriel, Mettaton, Asgore, Asriel, Sans vermelho
+              p[i].x = bx + random(4, bw - 6);
+              p[i].y = by + 2;
+              p[i].vx = random(-10, 11) * 0.1f;
+              p[i].vy = 1.5f + (bossSel * 0.1f);
             }
-          } else if (bossSel == 3 || bossSel == 6) {
-            // Mettaton / Asriel: estrelas e bombas diagonais
-            projs[i].x = BX + random(4, BW - 6); projs[i].y = BY + 1;
-            projs[i].vx = (random(0, 2) == 0 ? -1.1f : 1.1f); projs[i].vy = 1.5f;
-            projs[i].w = 4; projs[i].h = 4;
-          } else {
-            // Omega Flowey: caos de todos os lados!
-            int lado = random(0, 3);
-            if (lado == 0) { projs[i].x = BX + random(2, BW - 4); projs[i].y = BY + 1; projs[i].vx = 0; projs[i].vy = 2.1f; }
-            else if (lado == 1) { projs[i].x = BX + 1; projs[i].y = BY + random(2, BH - 4); projs[i].vx = 2.2f; projs[i].vy = 0; }
-            else { projs[i].x = BX + BW - 3; projs[i].y = BY + random(2, BH - 4); projs[i].vx = -2.2f; projs[i].vy = 0; }
-            projs[i].w = 3; projs[i].h = 3;
+            break;
           }
-          break;
         }
       }
 
-      // Raios / Blasters para Mettaton, Omega Flowey, Asriel e Sans
-      bool usaBlaster = (bossSel == 3 || bossSel == 5 || bossSel == 6 || bossSel == 7);
-      if (usaBlaster && !blasterAtivo && agora - ultimoBlaster > 1800) {
-        blasterAtivo = true;
-        blasterInicio = agora;
-        blasterHoriz = (random(0, 2) == 0);
-        blasterPos = blasterHoriz ? (int)sy : (int)sx;
+      // Atualiza projeteis + colisoes
+      for (int i = 0; i < 10; i++) {
+        if (!p[i].ativo) continue;
+        // Toriel desvia fogo quando HP do jogador esta baixo!
+        if (bossSel == 0 && hp <= 6 && abs(p[i].x - sx) < 14 && abs(p[i].y - sy) < 14) {
+          p[i].vx += (p[i].x < sx) ? -0.35f : 0.35f;
+        }
+        p[i].x += p[i].vx;
+        p[i].y += p[i].vy;
+        if (p[i].x < bx || p[i].x > bx + bw - 2 || p[i].y < by || p[i].y > by + bh - 2) {
+          p[i].ativo = false; continue;
+        }
+        // Tiro da Alma Amarela destroi projetil!
+        if (tiroY >= 0 && abs(p[i].x - tiroX) < 5 && abs(p[i].y - tiroY) < 5) {
+          p[i].ativo = false; tiroY = -1;
+          tocarSom(pinoBuzzer, 1400, 15);
+          continue;
+        }
+        // Escudo da Alma Verde (Undyne) bloqueia lancas!
+        if (almaVerde && abs(p[i].x - sx) < 9 && abs(p[i].y - sy) < 9) {
+          bool bloqueou = (shieldDir == 0 && p[i].vy > 0) || (shieldDir == 2 && p[i].vy < 0) ||
+                          (shieldDir == 1 && p[i].vx < 0) || (shieldDir == 3 && p[i].vx > 0);
+          if (bloqueou) {
+            p[i].ativo = false;
+            tocarSom(pinoBuzzer, 1300, 20);
+            continue;
+          }
+        }
+        // Colisao com a Alma
+        bool bateu = (p[i].tipo == 2)
+          ? (abs(p[i].x - sx) < 4 && sy + 3 > p[i].y)
+          : (abs(p[i].x - sx) < 4 && abs(p[i].y - sy) < 4);
+        if (bateu) {
+          p[i].ativo = false;
+          if (p[i].tipo == 1) {
+            hp = min(maxHp, hp + 4);
+            tocarSom(pinoBuzzer, 1320, 30);
+          } else if (agora >= invulAte) {
+            hp -= (bossSel == 7) ? 2 : 3;
+            invulAte = agora + ((bossSel == 7) ? 250UL : 650UL);
+            tocarSom(pinoBuzzer, 160, 60);
+            if (hp <= 0) {
+              if (bossSel == 6 && asrielRecusou < 2) {
+                // Asriel: Mas ela se recusou!
+                asrielRecusou++;
+                hp = maxHp;
+                display.clearDisplay();
+                display.setCursor(16, 26); display.print(F("MAS ELA SE RECUSOU."));
+                display.display();
+                tocarSom(pinoBuzzer, 880, 180);
+                delay(900);
+              } else {
+                noTone(pinoBuzzer);
+                darCoins(10 + turno * 2, "DETERMINACAO QUEBROU!");
+                return;
+              }
+            }
+          }
+        }
       }
 
-      // Atualiza projeteis e colisao
-      bool tomouDano = false;
-      for (int i = 0; i < 7; i++) {
-        if (!projs[i].ativo) continue;
-        projs[i].x += projs[i].vx; projs[i].y += projs[i].vy;
-        if (projs[i].x < BX - 6 || projs[i].x > BX + BW + 6 || projs[i].y < BY - 6 || projs[i].y > BY + BH + 6) {
-          projs[i].ativo = false; continue;
-        }
-        if (sx + 3 > projs[i].x && sx < projs[i].x + projs[i].w &&
-            sy + 3 > projs[i].y && sy < projs[i].y + projs[i].h) {
-          tomouDano = true;
-        }
-      }
-
-      bool raioAtivo = false;
-      if (blasterAtivo) {
-        unsigned long dtB = agora - blasterInicio;
-        if (dtB >= 650 && dtB < 1050) {
-          raioAtivo = true;
-          if (blasterHoriz && fabs(sy - blasterPos) < 5) tomouDano = true;
-          if (!blasterHoriz && fabs(sx - blasterPos) < 5) tomouDano = true;
-        } else if (dtB >= 1050) {
-          blasterAtivo = false; ultimoBlaster = agora;
-        }
-      }
-
-      if (tomouDano && agora - ultimoDano > 280) {
-        ultimoDano = agora;
-        hp -= (bossSel >= 5 ? 8 : 6);
-        tocarSom(pinoBuzzer, 140, 35);
-        if (hp <= 0) {
-          noTone(pinoBuzzer);
-          display.clearDisplay();
-          utDesenharBoss(bossSel, 57, 6, true, 0);
-          display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-          display.setCursor(18, 28); display.print(F("VOCE FOI DERROTADO"));
-          display.setCursor(22, 42); display.print(F("Fique determinado!"));
-          display.display(); delay(1800);
-          darCoins(turno * 3, "FIM DE LUTA!");
-          return;
-        }
-      }
-
-      // Renderiza frame de ataque
+      // Desenha tela de esquiva
       display.clearDisplay();
-      utDesenharBoss(bossSel, 57, 2, true, 0);
-      display.drawRect(BX, BY, BW, BH, SSD1306_WHITE);
-
-      for (int i = 0; i < 7; i++) {
-        if (!projs[i].ativo) continue;
-        display.fillRect((int)projs[i].x, (int)projs[i].y, (int)projs[i].w, (int)projs[i].h, SSD1306_WHITE);
-      }
-
-      if (blasterAtivo) {
-        if (raioAtivo) {
-          if (blasterHoriz) display.fillRect(BX + 1, blasterPos - 2, BW - 2, 6, SSD1306_WHITE);
-          else display.fillRect(blasterPos - 2, BY + 1, 6, BH - 2, SSD1306_WHITE);
-        } else if ((agora / 90) & 1) {
-          if (blasterHoriz) display.drawFastHLine(BX + 1, blasterPos + 1, BW - 2, SSD1306_WHITE);
-          else display.drawFastVLine(blasterPos + 1, BY + 1, BH - 2, SSD1306_WHITE);
-        }
-      }
-
-      // Alma (coracao 4x4)
-      int ix = (int)sx, iy = (int)sy;
-      display.drawPixel(ix, iy, SSD1306_WHITE);
-      display.drawPixel(ix + 2, iy, SSD1306_WHITE);
-      display.fillRect(ix, iy + 1, 3, 2, SSD1306_WHITE);
-      display.drawPixel(ix + 1, iy + 3, SSD1306_WHITE);
-
       display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-      display.setCursor(0, 56);
-      display.print(F("HP ")); display.print(hp);
-      display.setCursor(52, 56);
-      display.print(almaAzul ? F("ALMA:AZUL") : F("ALMA:LIVRE"));
+      utDesenharBoss(bossSel, 57, 2, (bossSel == 5 && floweyDefZero) ? 2 : 1, 0);
+      display.setCursor(0, 0); display.print(F("HP:")); display.print(hp);
+      display.drawRect(bx, by, bw, bh, SSD1306_WHITE);
+
+      for (int i = 0; i < 10; i++) {
+        if (!p[i].ativo) continue;
+        if (p[i].tipo == 2) display.fillRect((int)p[i].x, (int)p[i].y, 3, (by + bh - 1) - (int)p[i].y, SSD1306_WHITE);
+        else if (p[i].tipo == 1) display.drawCircle((int)p[i].x, (int)p[i].y, 2, SSD1306_WHITE);
+        else display.fillRect((int)p[i].x - 1, (int)p[i].y - 1, 3, 3, SSD1306_WHITE);
+      }
+
+      if (tiroY >= 0) display.drawFastVLine((int)tiroX, (int)tiroY, 4, SSD1306_WHITE);
+
+      // Escudo da Undyne
+      if (almaVerde) {
+        int isx = (int)sx, isy = (int)sy;
+        if (shieldDir == 0) display.drawFastHLine(isx - 5, isy - 7, 11, SSD1306_WHITE);
+        else if (shieldDir == 2) display.drawFastHLine(isx - 5, isy + 7, 11, SSD1306_WHITE);
+        else if (shieldDir == 1) display.drawFastVLine(isx + 7, isy - 5, 11, SSD1306_WHITE);
+        else display.drawFastVLine(isx - 7, isy - 5, 11, SSD1306_WHITE);
+      }
+
+      // Alma (pisca se invulneravel)
+      if (agora >= invulAte || ((agora / 80) & 1)) {
+        display.fillRect((int)sx - 1, (int)sy - 1, 3, 3, SSD1306_WHITE);
+      }
       display.display();
-      delay(24);
+      esperarFrameMillis(28);
     }
   }
 }

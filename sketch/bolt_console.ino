@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v40"
+#define BOLT_VERSAO "v41"
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
 #include <IRremote.hpp>
@@ -425,9 +425,10 @@ int lerDirecaoJoystickBruto() {
 bool botaoAPressionado() {
   if (controlePrincipalP2) {
     processarControleP2();
-    if (p2BotaoA) return true;
+    if (p2BotaoA || p2Botao8) return true;
   }
-  return digitalRead(pinoBotaoStart) == LOW;
+  // Botao A fisico (pino 26) desativado -> usa clique do joystick (pino 32)
+  return digitalRead(pinoBotaoJoystick) == LOW;
 }
 
 bool botaoBPressionado() {

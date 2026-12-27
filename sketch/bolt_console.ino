@@ -9,9 +9,13 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v45"
-const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/Ivanildematiasdesousa-max/Bolt-compilador/main/builds/version.txt";
-const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/Ivanildematiasdesousa-max/Bolt-compilador/main/builds/latest.bin";
+#define BOLT_VERSAO "v48"
+// Repositorio 1 (original) - testado primeiro
+const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
+const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
+// Repositorio 2 (reserva / vo) - testado se o original falhar ou nao tiver versao mais nova
+const char* GITHUB_VER_URL_2 = "https://raw.githubusercontent.com/Ivanildematiasdesousa-max/Bolt-compilador/main/builds/version.txt";
+const char* GITHUB_BIN_URL_2 = "https://raw.githubusercontent.com/Ivanildematiasdesousa-max/Bolt-compilador/main/builds/latest.bin";
 #include <IRremote.hpp>
 
 
@@ -130,45 +134,49 @@ int customSongLen = 14;
 struct MusicaChiptune {
   const char* nome;
   uint8_t tempoMs;
-  uint16_t notas[24];
+  uint8_t notas[24];
+};
+
+const uint16_t jbFreqTab[26] PROGMEM = {
+  0,NOTE_F3,NOTE_G3,NOTE_A3,NOTE_B3,NOTE_C4,NOTE_D4,NOTE_E4,NOTE_F4,NOTE_Fs4,NOTE_G4,NOTE_A4,NOTE_As4,NOTE_B4,NOTE_C5,NOTE_Cs5,NOTE_D5,NOTE_Ds5,NOTE_E5,NOTE_F5,NOTE_Fs5,NOTE_G5,NOTE_Gs,NOTE_A5,NOTE_B5,NOTE_C6
 };
 
 const MusicaChiptune jukeboxSongs[35] PROGMEM = {
-  {"1. Reino 8-Bit",     130, {NOTE_E5,NOTE_E5,0,NOTE_E5,0,NOTE_C5,NOTE_E5,0,NOTE_G5,0,0,0,NOTE_G4,0,0,0,NOTE_C5,0,NOTE_G4,0,NOTE_E4,0,NOTE_A4,NOTE_B4}},
-  {"2. Fase Subterr.",   125, {NOTE_C4,NOTE_C5,NOTE_A3,NOTE_A4,NOTE_As4,NOTE_A4,0,0,NOTE_C4,NOTE_C5,NOTE_A3,NOTE_A4,NOTE_As4,NOTE_A4,0,0,NOTE_F3,NOTE_F4,NOTE_D4,NOTE_D5,NOTE_Ds5,NOTE_D5,0,0}},
-  {"3. Estrela Turbo",   105, {NOTE_C5,NOTE_C5,NOTE_C5,0,NOTE_D5,NOTE_C5,0,NOTE_C5,NOTE_B4,NOTE_B4,NOTE_B4,0,NOTE_C5,NOTE_B4,0,NOTE_B4,NOTE_A4,NOTE_A4,NOTE_A4,0,NOTE_B4,NOTE_A4,NOTE_G4,0}},
-  {"4. Castelo Sombrio", 135, {NOTE_D4,NOTE_F4,NOTE_G4,NOTE_D4,NOTE_F4,NOTE_A4,NOTE_Gs,NOTE_G4,NOTE_D4,NOTE_F4,NOTE_G4,NOTE_F4,NOTE_D4,NOTE_C4,NOTE_D4,0,NOTE_A4,NOTE_G4,NOTE_F4,NOTE_E4,NOTE_D4,NOTE_C4,NOTE_D4,0}},
-  {"5. Nuvens Felizes",  135, {NOTE_G4,NOTE_C5,NOTE_E5,NOTE_G5,NOTE_E5,NOTE_C5,NOTE_D5,0,NOTE_A4,NOTE_D5,NOTE_F5,NOTE_A5,NOTE_F5,NOTE_D5,NOTE_E5,0,NOTE_C5,NOTE_D5,NOTE_E5,NOTE_G5,NOTE_F5,NOTE_E5,NOTE_D5,NOTE_C5}},
-  {"6. Corrida Retro",   110, {NOTE_E4,NOTE_G4,NOTE_B4,NOTE_E5,NOTE_D5,NOTE_B4,NOTE_G4,NOTE_A4,NOTE_E4,NOTE_G4,NOTE_B4,NOTE_E5,NOTE_Fs5,NOTE_E5,NOTE_D5,NOTE_B4,NOTE_C5,NOTE_E5,NOTE_G5,NOTE_E5,NOTE_D5,NOTE_B4,NOTE_A4,NOTE_G4}},
-  {"7. Galaxia Neon",    120, {NOTE_A4,NOTE_C5,NOTE_E5,NOTE_A5,NOTE_G5,NOTE_E5,NOTE_C5,NOTE_D5,NOTE_E5,0,NOTE_C5,NOTE_A4,NOTE_G4,NOTE_A4,NOTE_C5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_E4,NOTE_A4,0}},
-  {"8. Floresta Pixel",  140, {NOTE_C5,NOTE_D5,NOTE_E5,NOTE_C5,NOTE_E5,NOTE_F5,NOTE_G5,0,NOTE_G5,NOTE_A5,NOTE_G5,NOTE_F5,NOTE_E5,NOTE_C5,NOTE_D5,0,NOTE_C5,NOTE_G4,NOTE_C5,NOTE_E5,NOTE_D5,NOTE_B4,NOTE_C5,0}},
-  {"9. Deserto Quente",  130, {NOTE_E4,NOTE_F4,NOTE_Gs,NOTE_A4,NOTE_Gs,NOTE_F4,NOTE_E4,0,NOTE_E4,NOTE_F4,NOTE_Gs,NOTE_B4,NOTE_A4,NOTE_Gs,NOTE_F4,NOTE_E4,NOTE_A4,NOTE_Gs,NOTE_F4,NOTE_E4,NOTE_D4,NOTE_E4,NOTE_F4,NOTE_E4}},
-  {"10. Montanha Gelo",  145, {NOTE_E5,NOTE_B4,NOTE_C5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4,0,NOTE_A4,NOTE_C5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_C5,0,NOTE_D5,NOTE_E5,NOTE_C5,NOTE_A4,NOTE_A4,0,NOTE_G4,NOTE_A4}},
-  {"11. Ninja Sombra",   115, {NOTE_A4,NOTE_B4,NOTE_C5,NOTE_E5,NOTE_F5,NOTE_E5,NOTE_C5,NOTE_B4,NOTE_A4,0,NOTE_E4,NOTE_A4,NOTE_B4,NOTE_C5,NOTE_E5,0,NOTE_F5,NOTE_E5,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_A4,0}},
-  {"12. Batalha Boss",   105, {NOTE_E4,NOTE_E4,NOTE_G4,NOTE_E4,NOTE_A4,NOTE_G4,NOTE_Fs4,NOTE_E4,NOTE_D4,NOTE_D4,NOTE_F4,NOTE_D4,NOTE_G4,NOTE_F4,NOTE_E4,NOTE_D4,NOTE_C4,NOTE_E4,NOTE_G4,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_Fs4,NOTE_E4}},
-  {"13. Vila Tranquila", 155, {NOTE_C4,NOTE_E4,NOTE_G4,NOTE_C5,NOTE_B4,NOTE_G4,NOTE_A4,0,NOTE_F4,NOTE_A4,NOTE_C5,NOTE_A4,NOTE_G4,NOTE_E4,NOTE_D4,0,NOTE_C4,NOTE_E4,NOTE_G4,NOTE_E4,NOTE_D4,NOTE_F4,NOTE_E4,NOTE_C4}},
-  {"14. Fundo do Mar",   150, {NOTE_D4,NOTE_F4,NOTE_A4,NOTE_D5,NOTE_C5,NOTE_A4,NOTE_G4,0,NOTE_F4,NOTE_A4,NOTE_C5,NOTE_F5,NOTE_E5,NOTE_C5,NOTE_A4,0,NOTE_G4,NOTE_B4,NOTE_D5,NOTE_C5,NOTE_A4,NOTE_G4,NOTE_F4,NOTE_D4}},
-  {"15. Mina de Ouro",   125, {NOTE_G4,NOTE_A4,NOTE_B4,NOTE_D5,NOTE_B4,NOTE_A4,NOTE_G4,0,NOTE_E4,NOTE_G4,NOTE_A4,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_E4,0,NOTE_D4,NOTE_G4,NOTE_B4,NOTE_D5,NOTE_C5,NOTE_A4,NOTE_G4,0}},
-  {"16. Torre Magica",   135, {NOTE_C5,NOTE_G4,NOTE_E5,NOTE_C5,NOTE_F5,NOTE_C5,NOTE_D5,NOTE_B4,NOTE_C5,NOTE_G4,NOTE_E5,NOTE_G5,NOTE_F5,NOTE_D5,NOTE_E5,0,NOTE_A4,NOTE_C5,NOTE_E5,NOTE_A5,NOTE_G5,NOTE_E5,NOTE_D5,NOTE_C5}},
-  {"17. Nave Estelar",   115, {NOTE_C5,NOTE_E5,NOTE_G5,NOTE_C6,NOTE_G5,NOTE_E5,NOTE_C5,0,NOTE_D5,NOTE_F5,NOTE_A5,NOTE_G5,NOTE_F5,NOTE_D5,NOTE_B4,0,NOTE_C5,NOTE_G4,NOTE_E5,NOTE_C5,NOTE_G5,NOTE_E5,NOTE_C6,0}},
-  {"18. Vulcao Ativo",   110, {NOTE_D4,NOTE_D4,NOTE_F4,NOTE_G4,NOTE_Gs,NOTE_G4,NOTE_F4,NOTE_D4,NOTE_C4,NOTE_C4,NOTE_Ds5,NOTE_D5,NOTE_C5,NOTE_A4,NOTE_G4,NOTE_F4,NOTE_D4,NOTE_F4,NOTE_A4,NOTE_D5,NOTE_C5,NOTE_A4,NOTE_F4,NOTE_D4}},
-  {"19. Ilha Pirata",    125, {NOTE_D4,NOTE_F4,NOTE_G4,NOTE_G4,NOTE_G4,NOTE_A4,NOTE_As4,NOTE_As4,NOTE_As4,NOTE_C5,NOTE_A4,NOTE_A4,NOTE_G4,NOTE_F4,NOTE_F4,NOTE_G4,NOTE_D4,NOTE_F4,NOTE_G4,NOTE_G4,NOTE_G4,NOTE_As4,NOTE_C5,NOTE_D5}},
-  {"20. Cidade Cyber",   115, {NOTE_E4,NOTE_B4,NOTE_E5,NOTE_G5,NOTE_Fs5,NOTE_E5,NOTE_B4,NOTE_G4,NOTE_C5,NOTE_G4,NOTE_C5,NOTE_E5,NOTE_D5,NOTE_B4,NOTE_G4,NOTE_Fs4,NOTE_E4,NOTE_G4,NOTE_B4,NOTE_E5,NOTE_G5,NOTE_Fs5,NOTE_D5,NOTE_E5}},
-  {"21. Caverna Eco",    150, {NOTE_A3,NOTE_E4,NOTE_A4,0,NOTE_C5,NOTE_B4,NOTE_A4,0,NOTE_F3,NOTE_C4,NOTE_F4,0,NOTE_A4,NOTE_G4,NOTE_F4,0,NOTE_G3,NOTE_D4,NOTE_G4,0,NOTE_B4,NOTE_A4,NOTE_G4,0}},
-  {"22. Pulo Maluco",    110, {NOTE_C5,NOTE_E5,NOTE_C5,NOTE_G5,NOTE_E5,NOTE_C5,NOTE_A4,NOTE_C5,NOTE_D5,NOTE_F5,NOTE_D5,NOTE_A5,NOTE_G5,NOTE_F5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_G4,NOTE_E5,NOTE_G5,NOTE_C6,NOTE_G5,NOTE_E5,NOTE_C5}},
-  {"23. Labirinto X",    130, {NOTE_B4,NOTE_D5,NOTE_Fs5,NOTE_D5,NOTE_B4,NOTE_A4,NOTE_G4,0,NOTE_A4,NOTE_C5,NOTE_E5,NOTE_C5,NOTE_A4,NOTE_G4,NOTE_Fs4,0,NOTE_G4,NOTE_B4,NOTE_D5,NOTE_Fs5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4}},
-  {"24. Arena Luta",     108, {NOTE_A4,NOTE_A4,NOTE_C5,NOTE_A4,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_G4,NOTE_B4,NOTE_G4,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_F4,NOTE_A4,NOTE_C5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4}},
-  {"25. Fuga Rapida",    105, {NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_C5,NOTE_E5,0,NOTE_G5,NOTE_F5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_E5,NOTE_G5,0,NOTE_A5,NOTE_G5,NOTE_F5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4}},
-  {"26. Vitoria Epica",  130, {NOTE_C5,NOTE_E5,NOTE_G5,NOTE_C6,0,NOTE_G5,NOTE_C6,0,NOTE_A5,NOTE_G5,NOTE_F5,NOTE_E5,NOTE_D5,NOTE_E5,NOTE_F5,NOTE_G5,NOTE_C5,NOTE_E5,NOTE_G5,NOTE_C6,NOTE_B5,NOTE_C6,0,0}},
-  {"27. Puzzle Calmo",   160, {NOTE_E4,NOTE_G4,NOTE_C5,NOTE_G4,NOTE_F4,NOTE_A4,NOTE_C5,NOTE_A4,NOTE_D4,NOTE_G4,NOTE_B4,NOTE_G4,NOTE_C4,NOTE_E4,NOTE_G4,0,NOTE_E4,NOTE_G4,NOTE_C5,NOTE_E5,NOTE_D5,NOTE_B4,NOTE_C5,0}},
-  {"28. Trem a Vapor",   115, {NOTE_G4,NOTE_G4,NOTE_B4,NOTE_D5,NOTE_G4,NOTE_G4,NOTE_C5,NOTE_E5,NOTE_G4,NOTE_G4,NOTE_B4,NOTE_D5,NOTE_A4,NOTE_B4,NOTE_C5,NOTE_D5,NOTE_G5,NOTE_E5,NOTE_D5,NOTE_B4,NOTE_C5,NOTE_A4,NOTE_G4,0}},
-  {"29. Circo 8-Bit",    120, {NOTE_C5,NOTE_B4,NOTE_C5,NOTE_G4,NOTE_A4,NOTE_B4,NOTE_C5,0,NOTE_D5,NOTE_Cs5,NOTE_D5,NOTE_A4,NOTE_B4,NOTE_C5,NOTE_D5,0,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_C5,0}},
-  {"30. Chuva Pixel",    155, {NOTE_A4,NOTE_E5,NOTE_C5,NOTE_A4,NOTE_G4,NOTE_D5,NOTE_B4,NOTE_G4,NOTE_F4,NOTE_C5,NOTE_A4,NOTE_F4,NOTE_E4,NOTE_B4,NOTE_G4,NOTE_E4,NOTE_A4,NOTE_C5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4,0}},
-  {"31. Robo Danca",     115, {NOTE_C4,NOTE_C5,NOTE_G4,NOTE_C5,NOTE_A4,NOTE_C5,NOTE_G4,0,NOTE_F4,NOTE_F5,NOTE_C5,NOTE_F5,NOTE_D5,NOTE_F5,NOTE_C5,0,NOTE_G4,NOTE_G5,NOTE_D5,NOTE_B4,NOTE_C5,NOTE_G4,NOTE_C5,0}},
-  {"32. Dragao Fogo",    112, {NOTE_E4,NOTE_G4,NOTE_A4,NOTE_B4,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_E4,NOTE_B4,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_Fs4,NOTE_A4,NOTE_C5,NOTE_B4,NOTE_A4,NOTE_G4,NOTE_Fs4,NOTE_E4}},
-  {"33. Noite Estrel.",  160, {NOTE_C5,NOTE_G4,NOTE_E4,NOTE_G4,NOTE_A4,NOTE_F4,NOTE_D4,NOTE_F4,NOTE_G4,NOTE_E4,NOTE_C4,NOTE_E4,NOTE_F4,NOTE_D4,NOTE_B3,NOTE_D4,NOTE_C4,NOTE_E4,NOTE_G4,NOTE_C5,NOTE_E5,NOTE_G5,NOTE_C6,0}},
-  {"34. Turbo Kart",     105, {NOTE_G4,NOTE_C5,NOTE_E5,NOTE_G5,NOTE_A5,NOTE_G5,NOTE_E5,NOTE_C5,NOTE_F4,NOTE_A4,NOTE_C5,NOTE_F5,NOTE_G5,NOTE_F5,NOTE_D5,NOTE_B4,NOTE_C5,NOTE_D5,NOTE_E5,NOTE_G5,NOTE_C6,NOTE_G5,NOTE_E5,NOTE_C5}},
-  {"35. Hino do Bolt",   120, {NOTE_C5,NOTE_D5,NOTE_E5,NOTE_G5,NOTE_E5,NOTE_C5,NOTE_G5,0,NOTE_A5,NOTE_G5,NOTE_E5,NOTE_D5,NOTE_C5,NOTE_E5,NOTE_G5,0,NOTE_C6,NOTE_B5,NOTE_A5,NOTE_G5,NOTE_E5,NOTE_D5,NOTE_C5,0}}
+  {"1. Reino 8-Bit",130,{18,18,0,18,0,14,18,0,21,0,0,0,10,0,0,0,14,0,10,0,7,0,11,13}},
+  {"2. Fase Subterr.",125,{5,14,3,11,12,11,0,0,5,14,3,11,12,11,0,0,1,8,6,16,17,16,0,0}},
+  {"3. Estrela Turbo",105,{14,14,14,0,16,14,0,14,13,13,13,0,14,13,0,13,11,11,11,0,13,11,10,0}},
+  {"4. Castelo Sombrio",135,{6,8,10,6,8,11,22,10,6,8,10,8,6,5,6,0,11,10,8,7,6,5,6,0}},
+  {"5. Nuvens Felizes",135,{10,14,18,21,18,14,16,0,11,16,19,23,19,16,18,0,14,16,18,21,19,18,16,14}},
+  {"6. Corrida Retro",110,{7,10,13,18,16,13,10,11,7,10,13,18,20,18,16,13,14,18,21,18,16,13,11,10}},
+  {"7. Galaxia Neon",120,{11,14,18,23,21,18,14,16,18,0,14,11,10,11,14,18,16,14,13,11,10,7,11,0}},
+  {"8. Floresta Pixel",140,{14,16,18,14,18,19,21,0,21,23,21,19,18,14,16,0,14,10,14,18,16,13,14,0}},
+  {"9. Deserto Quente",130,{7,8,22,11,22,8,7,0,7,8,22,13,11,22,8,7,11,22,8,7,6,7,8,7}},
+  {"10. Montanha Gelo",145,{18,13,14,16,14,13,11,0,11,14,18,16,14,13,14,0,16,18,14,11,11,0,10,11}},
+  {"11. Ninja Sombra",115,{11,13,14,18,19,18,14,13,11,0,7,11,13,14,18,0,19,18,14,13,11,10,11,0}},
+  {"12. Batalha Boss",105,{7,7,10,7,11,10,9,7,6,6,8,6,10,8,7,6,5,7,10,13,11,10,9,7}},
+  {"13. Vila Tranquila",155,{5,7,10,14,13,10,11,0,8,11,14,11,10,7,6,0,5,7,10,7,6,8,7,5}},
+  {"14. Fundo do Mar",150,{6,8,11,16,14,11,10,0,8,11,14,19,18,14,11,0,10,13,16,14,11,10,8,6}},
+  {"15. Mina de Ouro",125,{10,11,13,16,13,11,10,0,7,10,11,13,11,10,7,0,6,10,13,16,14,11,10,0}},
+  {"16. Torre Magica",135,{14,10,18,14,19,14,16,13,14,10,18,21,19,16,18,0,11,14,18,23,21,18,16,14}},
+  {"17. Nave Estelar",115,{14,18,21,25,21,18,14,0,16,19,23,21,19,16,13,0,14,10,18,14,21,18,25,0}},
+  {"18. Vulcao Ativo",110,{6,6,8,10,22,10,8,6,5,5,17,16,14,11,10,8,6,8,11,16,14,11,8,6}},
+  {"19. Ilha Pirata",125,{6,8,10,10,10,11,12,12,12,14,11,11,10,8,8,10,6,8,10,10,10,12,14,16}},
+  {"20. Cidade Cyber",115,{7,13,18,21,20,18,13,10,14,10,14,18,16,13,10,9,7,10,13,18,21,20,16,18}},
+  {"21. Caverna Eco",150,{3,7,11,0,14,13,11,0,1,5,8,0,11,10,8,0,2,6,10,0,13,11,10,0}},
+  {"22. Pulo Maluco",110,{14,18,14,21,18,14,11,14,16,19,16,23,21,19,18,16,14,10,18,21,25,21,18,14}},
+  {"23. Labirinto X",130,{13,16,20,16,13,11,10,0,11,14,18,14,11,10,9,0,10,13,16,20,18,16,14,13}},
+  {"24. Arena Luta",108,{11,11,14,11,16,14,13,11,10,10,13,10,14,13,11,10,8,11,14,18,16,14,13,11}},
+  {"25. Fuga Rapida",105,{18,16,14,13,11,14,18,0,21,19,18,16,14,18,21,0,23,21,19,18,16,14,13,11}},
+  {"26. Vitoria Epica",130,{14,18,21,25,0,21,25,0,23,21,19,18,16,18,19,21,14,18,21,25,24,25,0,0}},
+  {"27. Puzzle Calmo",160,{7,10,14,10,8,11,14,11,6,10,13,10,5,7,10,0,7,10,14,18,16,13,14,0}},
+  {"28. Trem a Vapor",115,{10,10,13,16,10,10,14,18,10,10,13,16,11,13,14,16,21,18,16,13,14,11,10,0}},
+  {"29. Circo 8-Bit",120,{14,13,14,10,11,13,14,0,16,15,16,11,13,14,16,0,18,16,14,13,11,10,14,0}},
+  {"30. Chuva Pixel",155,{11,18,14,11,10,16,13,10,8,14,11,8,7,13,10,7,11,14,18,16,14,13,11,0}},
+  {"31. Robo Danca",115,{5,14,10,14,11,14,10,0,8,19,14,19,16,19,14,0,10,21,16,13,14,10,14,0}},
+  {"32. Dragao Fogo",112,{7,10,11,13,14,13,11,10,7,13,18,16,14,13,11,10,9,11,14,13,11,10,9,7}},
+  {"33. Noite Estrel.",160,{14,10,7,10,11,8,6,8,10,7,5,7,8,6,4,6,5,7,10,14,18,21,25,0}},
+  {"34. Turbo Kart",105,{10,14,18,21,23,21,18,14,8,11,14,19,21,19,16,13,14,16,18,21,25,21,18,14}},
+  {"35. Hino do Bolt",120,{14,16,18,21,18,14,21,0,23,21,18,16,14,18,21,0,25,24,23,21,18,16,14,0}}
 };
 
 int bgmTrack = 0;
@@ -194,7 +202,7 @@ void atualizarMusicaFundo(bool modoLogica = false) {
   unsigned long agora = millis();
   if (agora < sfxAte) return;
   if (agora >= bgmProxNota) {
-    uint16_t nota = pgm_read_word(&jukeboxSongs[bgmTrack].notas[bgmIdx]);
+    uint16_t nota = pgm_read_word(&jbFreqTab[pgm_read_byte(&jukeboxSongs[bgmTrack].notas[bgmIdx])]);
     uint8_t dur = pgm_read_byte(&jukeboxSongs[bgmTrack].tempoMs);
     if (nota > 0) tone(pinoBuzzer, nota, max(30, (int)dur - 22));
     else noTone(pinoBuzzer);
@@ -287,6 +295,17 @@ TutorialJogo tutoriaisRaciocinio[] = {
 
 // Prototipos
 void tocarSom(int pino, int freq, int duracao);
+void __attribute__((noinline)) telaLimpa();
+void __attribute__((noinline)) txtAt(int x, int y, const char* s);
+void __attribute__((noinline)) beep(int freq, int duracao);
+void __attribute__((noinline)) drR(int x, int y, int w, int h);
+void __attribute__((noinline)) flR(int x, int y, int w, int h);
+void __attribute__((noinline)) lnH(int x, int y, int w);
+void __attribute__((noinline)) lnV(int x, int y, int h);
+void __attribute__((noinline)) drL(int x0, int y0, int x1, int y1);
+void __attribute__((noinline)) drC(int x, int y, int r);
+void __attribute__((noinline)) flC(int x, int y, int r);
+void __attribute__((noinline)) pxW(int x, int y);
 void acordarTelaSeDormindo();
 int lerDirecaoJoystickBruto();
 bool botaoAPressionado();
@@ -390,6 +409,27 @@ void tocarSom(int pino, int freq, int duracao) {
   delay(duracao);
   noTone(pino);
 }
+
+void __attribute__((noinline)) telaLimpa() {
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
+}
+void __attribute__((noinline)) txtAt(int x, int y, const char* s) {
+  display.setCursor(x, y);
+  display.print(s);
+}
+void __attribute__((noinline)) beep(int freq, int duracao) {
+  tocarSom(pinoBuzzer, freq, duracao);
+}
+void __attribute__((noinline)) drR(int x, int y, int w, int h) { display.drawRect(x, y, w, h, SSD1306_WHITE); }
+void __attribute__((noinline)) flR(int x, int y, int w, int h) { display.fillRect(x, y, w, h, SSD1306_WHITE); }
+void __attribute__((noinline)) lnH(int x, int y, int w)        { display.drawFastHLine(x, y, w, SSD1306_WHITE); }
+void __attribute__((noinline)) lnV(int x, int y, int h)        { display.drawFastVLine(x, y, h, SSD1306_WHITE); }
+void __attribute__((noinline)) drL(int x0, int y0, int x1, int y1) { display.drawLine(x0, y0, x1, y1, SSD1306_WHITE); }
+void __attribute__((noinline)) drC(int x, int y, int r)        { display.drawCircle(x, y, r, SSD1306_WHITE); }
+void __attribute__((noinline)) flC(int x, int y, int r)        { display.fillCircle(x, y, r, SSD1306_WHITE); }
+void __attribute__((noinline)) pxW(int x, int y)               { display.drawPixel(x, y, SSD1306_WHITE); }
 
 void acordarTelaSeDormindo() {
   if (telaDesligadaPorInatividade) {
@@ -750,31 +790,29 @@ void darCoins(int qtd, const char* titulo) {
   }
   salvarDadosSistemaEEPROM();
 
-  display.clearDisplay();
-  display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
+  telaLimpa();
   display.setCursor(8, 6); display.print(titulo);
   display.setCursor(10, 20);
   if (qtd > 0) {
-    display.print(F("+")); display.print(qtd); display.print(F(" Coins  +")); display.print(xpGanho); display.print(F(" XP"));
+    display.print("+"); display.print(qtd); display.print(" Coins  +"); display.print(xpGanho); display.print(" XP");
   } else {
-    display.print(F("+")); display.print(xpGanho); display.print(F(" XP (Treino)"));
+    display.print("+"); display.print(xpGanho); display.print(" XP (Treino)");
   }
   if (subiuNivel) {
-    display.setCursor(18, 34); display.print(F("LEVEL UP! LV ")); display.print(playerLevel);
-    tocarSom(pinoBuzzer, 880, 70); tocarSom(pinoBuzzer, 1175, 90); tocarSom(pinoBuzzer, 1568, 120);
+    txtAt(18, 34, "LEVEL UP! LV "); display.print(playerLevel);
+    beep(880, 70); beep(1175, 90); beep(1568, 120);
   } else {
-    display.setCursor(10, 34); display.print(F("LV ")); display.print(playerLevel);
-    display.print(F(" (")); display.print(playerXP); display.print(F("/")); display.print(playerLevel * 50); display.print(F(")"));
+    txtAt(10, 34, "LV "); display.print(playerLevel);
+    display.print(" ("); display.print(playerXP); display.print("/"); display.print(playerLevel * 50); display.print(")");
   }
-  display.setCursor(8, 52); display.print(F("Reiniciando... [B]Menu"));
+  txtAt(8, 52, "Reiniciando... [B]Menu");
   display.display();
 
   unsigned long t0 = millis();
   while (millis() - t0 < 1400) {
     if (botaoBPressionado()) {
       sairParaMenu = true;
-      tocarSom(pinoBuzzer, 360, 50);
+      beep(360, 50);
       while (botaoBPressionado()) delay(10);
       return;
     }
@@ -783,13 +821,13 @@ void darCoins(int qtd, const char* titulo) {
 }
 
 void desenharPlayerEmJogo(int x, int y) {
-  if (skinSelecionada == 1) { display.setCursor(x, y); display.print(F("@")); }
-  else if (skinSelecionada == 2) { display.setCursor(x, y); display.print(F("#")); }
-  else if (skinSelecionada == 3) { display.setCursor(x, y); display.print(F("*")); }
-  else if (skinSelecionada == 4) { display.fillRect(x, y, 3, 3, SSD1306_WHITE); }
-  else if (skinSelecionada == 5) { display.setCursor(x, y); display.print(F(">")); }
-  else if (skinSelecionada == 6) { display.setCursor(x, y); display.print(F("X")); }
-  else { display.setCursor(x, y); display.print(F("O")); }
+  if (skinSelecionada == 1) { txtAt(x, y, "@"); }
+  else if (skinSelecionada == 2) { txtAt(x, y, "#"); }
+  else if (skinSelecionada == 3) { txtAt(x, y, "*"); }
+  else if (skinSelecionada == 4) { flR(x, y, 3, 3); }
+  else if (skinSelecionada == 5) { txtAt(x, y, ">"); }
+  else if (skinSelecionada == 6) { txtAt(x, y, "X"); }
+  else { txtAt(x, y, "O"); }
 }
 
 void verificarInatividade() {
@@ -815,15 +853,15 @@ void mostrarTutorialComScroll(const char* titulo, const char* texto) {
 
   while (true) {
     int direcao = lerDirecaoJoystick();
-    if (direcao == 2 && scrollLinha < maxScroll) { scrollLinha++; tocarSom(pinoBuzzer, 500, 15); esperarVoltarAoCentro(); }
-    if (direcao == 0 && scrollLinha > 0) { scrollLinha--; tocarSom(pinoBuzzer, 550, 15); esperarVoltarAoCentro(); }
+    if (direcao == 2 && scrollLinha < maxScroll) { scrollLinha++; beep(500, 15); esperarVoltarAoCentro(); }
+    if (direcao == 0 && scrollLinha > 0) { scrollLinha--; beep(550, 15); esperarVoltarAoCentro(); }
     if (direcao == 3 || botaoAPressionado() || botao8Pressionado() || botaoBPressionado()) {
-      tocarSom(pinoBuzzer, 400, 35);
+      beep(400, 35);
       delay(180); esperarVoltarAoCentro(); return;
     }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("INFO: ")); display.print(titulo);
-    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "INFO: "); display.print(titulo);
+    lnH(0, 9, 128);
 
     int linhaAtual = 0, cursorX = 0;
     for (int i = 0; texto[i] != '\0'; i++) {
@@ -843,21 +881,21 @@ void mostrarTutorialComScroll(const char* titulo, const char* texto) {
 void jogarEditorDeMusica() {
   int notaAtualIdx = 0;
   while (true) {
-    if (botaoBPressionado()) { tocarSom(pinoBuzzer, 380, 40); delay(200); return; }
+    if (botaoBPressionado()) { beep(380, 40); delay(200); return; }
     int dir = lerDirecaoJoystick();
-    if (dir == 0) { customSong[notaAtualIdx] += 20; tocarSom(pinoBuzzer, customSong[notaAtualIdx], 80); esperarVoltarAoCentro(); }
-    if (dir == 2) { customSong[notaAtualIdx] = max(0, customSong[notaAtualIdx] - 20); tocarSom(pinoBuzzer, customSong[notaAtualIdx], 80); esperarVoltarAoCentro(); }
-    if (dir == 1) { notaAtualIdx = (notaAtualIdx + 1) % 16; tocarSom(pinoBuzzer, 600, 20); esperarVoltarAoCentro(); }
-    if (dir == 3) { notaAtualIdx = (notaAtualIdx - 1 + 16) % 16; tocarSom(pinoBuzzer, 520, 20); esperarVoltarAoCentro(); }
+    if (dir == 0) { customSong[notaAtualIdx] += 20; beep(customSong[notaAtualIdx], 80); esperarVoltarAoCentro(); }
+    if (dir == 2) { customSong[notaAtualIdx] = max(0, customSong[notaAtualIdx] - 20); beep(customSong[notaAtualIdx], 80); esperarVoltarAoCentro(); }
+    if (dir == 1) { notaAtualIdx = (notaAtualIdx + 1) % 16; beep(600, 20); esperarVoltarAoCentro(); }
+    if (dir == 3) { notaAtualIdx = (notaAtualIdx - 1 + 16) % 16; beep(520, 20); esperarVoltarAoCentro(); }
     if (botaoAPressionado() || botao8Pressionado()) {
-      for (int i = 0; i < customSongLen; i++) if (customSong[i] > 0) tocarSom(pinoBuzzer, customSong[i], 120);
+      for (int i = 0; i < customSongLen; i++) if (customSong[i] > 0) beep(customSong[i], 120);
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
     }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("EDITOR DE MUSICA"));
-    display.setCursor(0, 22); display.print(F("Nota ")); display.print(notaAtualIdx + 1);
-    display.print(F("/16: ")); display.print(customSong[notaAtualIdx]); display.print(F("Hz"));
-    display.setCursor(0, 46); display.print(F("[A/8] Tocar | [B] Sair"));
+    telaLimpa();
+    txtAt(0, 0, "EDITOR DE MUSICA");
+    txtAt(0, 22, "Nota "); display.print(notaAtualIdx + 1);
+    display.print("/16: "); display.print(customSong[notaAtualIdx]); display.print("Hz");
+    txtAt(0, 46, "[A/8] Tocar | [B] Sair");
     display.display(); delay(20);
   }
 }
@@ -870,12 +908,12 @@ void menuJukebox() {
 
   while (true) {
     int dir = lerDirecaoJoystick();
-    if (dir == 2) { faixaSel = (faixaSel + 1) % totalItens; tocarSom(pinoBuzzer, 580, 20); esperarVoltarAoCentro(); }
-    if (dir == 0) { faixaSel = (faixaSel - 1 + totalItens) % totalItens; tocarSom(pinoBuzzer, 640, 20); esperarVoltarAoCentro(); }
-    if (dir == 1) { faixaSel = min(totalItens - 1, faixaSel + 4); tocarSom(pinoBuzzer, 700, 20); esperarVoltarAoCentro(); }
-    if (dir == 3) { faixaSel = max(0, faixaSel - 4); tocarSom(pinoBuzzer, 500, 20); esperarVoltarAoCentro(); }
+    if (dir == 2) { faixaSel = (faixaSel + 1) % totalItens; beep(580, 20); esperarVoltarAoCentro(); }
+    if (dir == 0) { faixaSel = (faixaSel - 1 + totalItens) % totalItens; beep(640, 20); esperarVoltarAoCentro(); }
+    if (dir == 1) { faixaSel = min(totalItens - 1, faixaSel + 4); beep(700, 20); esperarVoltarAoCentro(); }
+    if (dir == 3) { faixaSel = max(0, faixaSel - 4); beep(500, 20); esperarVoltarAoCentro(); }
     if (botaoBPressionado()) {
-      tocarSom(pinoBuzzer, 380, 40);
+      beep(380, 40);
       while (botaoBPressionado()) delay(10);
       return;
     }
@@ -891,19 +929,18 @@ void menuJukebox() {
         // Toca a musica selecionada da Jukebox (B para parar)
         const char* nomeM = (const char*)pgm_read_ptr(&jukeboxSongs[faixaSel].nome);
         uint8_t tempoM = pgm_read_byte(&jukeboxSongs[faixaSel].tempoMs);
-        display.clearDisplay();
-        display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-        display.setCursor(0, 2); display.print(F("TOCANDO JUKEBOX:"));
-        display.drawFastHLine(0, 12, 128, SSD1306_WHITE);
+        telaLimpa();
+        txtAt(0, 2, "TOCANDO JUKEBOX:");
+        lnH(0, 12, 128);
         display.setCursor(4, 26); display.print(nomeM);
-        display.setCursor(16, 48); display.print(F("[B] Parar musica"));
+        txtAt(16, 48, "[B] Parar musica");
         display.display();
 
         for (int rep = 0; rep < 2; rep++) {
           bool parou = false;
           for (int n = 0; n < 24; n++) {
             if (botaoBPressionado()) { parou = true; break; }
-            uint16_t freq = pgm_read_word(&jukeboxSongs[faixaSel].notas[n]);
+            uint16_t freq = pgm_read_word(&jbFreqTab[pgm_read_byte(&jukeboxSongs[faixaSel].notas[n])]);
             if (somLigado && freq > 0) tone(pinoBuzzer, freq, max(30, (int)tempoM - 20));
             else noTone(pinoBuzzer);
             unsigned long tNota = millis();
@@ -923,10 +960,9 @@ void menuJukebox() {
       }
     }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("JUKEBOX ")); display.print(faixaSel + 1); display.print(F("/36"));
-    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "JUKEBOX "); display.print(faixaSel + 1); display.print("/36");
+    lnH(0, 10, 128);
 
     for (int k = 0; k < visiveis; k++) {
       int idxM = primeiroVisivel + k;
@@ -934,7 +970,7 @@ void menuJukebox() {
       display.setCursor(2, 14 + k * 12);
       display.print(faixaSel == idxM ? F(">") : F(" "));
       if (idxM == 35) {
-        display.print(F("Editor de Musica"));
+        display.print("Editor de Musica");
       } else {
         const char* nomeM = (const char*)pgm_read_ptr(&jukeboxSongs[idxM].nome);
         display.print(nomeM);
@@ -971,8 +1007,8 @@ void abrirJukeboxUndertale() {
   while (true) {
     processarControleP2();
     int d = lerDirecaoJoystick();
-    if (d == 2 || p2Baixo) { sel = (sel + 1) % 18; tocarSom(pinoBuzzer, 580, 20); esperarVoltarAoCentro(); }
-    if (d == 0 || p2Cima) { sel = (sel + 17) % 18; tocarSom(pinoBuzzer, 640, 20); esperarVoltarAoCentro(); }
+    if (d == 2 || p2Baixo) { sel = (sel + 1) % 18; beep(580, 20); esperarVoltarAoCentro(); }
+    if (d == 0 || p2Cima) { sel = (sel + 17) % 18; beep(640, 20); esperarVoltarAoCentro(); }
     if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); while (botaoBPressionado() || p2BotaoB) delay(10); return; }
     if (sel < top) top = sel;
     if (sel >= top + 4) top = sel - 3;
@@ -981,12 +1017,11 @@ void abrirJukeboxUndertale() {
       while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
       int passo = 0;
       unsigned long proxNota = millis();
-      display.clearDisplay();
-      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-      display.setCursor(0, 2); display.print(F("JUKEBOX UNDERTALE:"));
-      display.drawFastHLine(0, 12, 128, SSD1306_WHITE);
+      telaLimpa();
+      txtAt(0, 2, "JUKEBOX UNDERTALE:");
+      lnH(0, 12, 128);
       display.setCursor(6, 28); display.print(faixas[sel].nome);
-      display.setCursor(16, 50); display.print(F("[B] Parar musica"));
+      txtAt(16, 50, "[B] Parar musica");
       display.display();
       while (true) {
         processarControleP2();
@@ -1000,10 +1035,9 @@ void abrirJukeboxUndertale() {
       }
     }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("JUKEBOX UNDERTALE"));
-    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "JUKEBOX UNDERTALE");
+    lnH(0, 10, 128);
     for (int k = 0; k < 4; k++) {
       int idx = top + k;
       if (idx >= 18) break;
@@ -1011,7 +1045,7 @@ void abrirJukeboxUndertale() {
       display.print(sel == idx ? F(">") : F(" "));
       display.print(faixas[idx].nome);
     }
-    display.setCursor(0, 56); display.print(F("[A] Tocar  [B] Voltar"));
+    txtAt(0, 56, "[A] Tocar  [B] Voltar");
     display.display();
     delay(15);
   }
@@ -1026,9 +1060,9 @@ void abrirLojaItens() {
   while (true) {
     processarControleP2();
     int direcao = lerDirecaoJoystick();
-    if (direcao == 2 || p2Baixo) { itemSelecionado = (itemSelecionado + 1) % totalItens; tocarSom(pinoBuzzer, 560, 20); esperarVoltarAoCentro(); }
-    if (direcao == 0 || p2Cima) { itemSelecionado = (itemSelecionado - 1 + totalItens) % totalItens; tocarSom(pinoBuzzer, 620, 20); esperarVoltarAoCentro(); }
-    if (botaoBPressionado() || p2BotaoB) { tocarSom(pinoBuzzer, 380, 40); delay(200); return; }
+    if (direcao == 2 || p2Baixo) { itemSelecionado = (itemSelecionado + 1) % totalItens; beep(560, 20); esperarVoltarAoCentro(); }
+    if (direcao == 0 || p2Cima) { itemSelecionado = (itemSelecionado - 1 + totalItens) % totalItens; beep(620, 20); esperarVoltarAoCentro(); }
+    if (botaoBPressionado() || p2BotaoB) { beep(380, 40); delay(200); return; }
 
     if (itemSelecionado < primeiroVisivel) primeiroVisivel = itemSelecionado;
     if (itemSelecionado >= primeiroVisivel + visiveis) primeiroVisivel = itemSelecionado - visiveis + 1;
@@ -1037,72 +1071,69 @@ void abrirLojaItens() {
     int precoUT = 30 + upgUndertale * 30;
     int precoBW = 25 + upgBedWars * 25;
 
-    display.clearDisplay();
-    display.setTextSize(1);
-    display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0);
-    display.print(F("LOJA | Coins: ")); display.print(boltCoins);
-    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "LOJA | Coins: "); display.print(boltCoins);
+    lnH(0, 10, 128);
 
     for (int k = 0; k < visiveis; k++) {
       int i = primeiroVisivel + k;
       if (i >= totalItens) break;
       display.setCursor(2, 14 + k * 12);
       display.print(itemSelecionado == i ? F(">") : F(" "));
-      if (i == 0) { display.print(F("Jukebox ")); display.print(jukeboxDesbloqueada ? F("[OK]") : F("35c")); }
-      else if (i == 1) { display.print(F("Juk.UT  ")); display.print(jukeboxUndertaleDesbloqueada ? F("[ABRIR]") : F("50c")); }
-      else if (i == 2) { display.print(F("UpgDOOM L")); display.print(upgDoom); display.print(F(" ")); display.print(precoDoom); display.print(F("c")); }
-      else if (i == 3) { display.print(F("UpgUT   L")); display.print(upgUndertale); display.print(F(" ")); display.print(precoUT); display.print(F("c")); }
-      else if (i == 4) { display.print(F("UpgBW   L")); display.print(upgBedWars); display.print(F(" ")); display.print(precoBW); display.print(F("c")); }
-      else if (i == 5) { display.print(F("TelaInv ")); display.print(temaInvertidoDesbloqueado ? (temaInvertidoAtivo ? F("[ON]") : F("[OFF]")) : F("45c")); }
+      if (i == 0) { display.print("Jukebox "); display.print(jukeboxDesbloqueada ? F("[OK]") : F("35c")); }
+      else if (i == 1) { display.print("Juk.UT  "); display.print(jukeboxUndertaleDesbloqueada ? F("[ABRIR]") : F("50c")); }
+      else if (i == 2) { display.print("UpgDOOM L"); display.print(upgDoom); display.print(" "); display.print(precoDoom); display.print("c"); }
+      else if (i == 3) { display.print("UpgUT   L"); display.print(upgUndertale); display.print(" "); display.print(precoUT); display.print("c"); }
+      else if (i == 4) { display.print("UpgBW   L"); display.print(upgBedWars); display.print(" "); display.print(precoBW); display.print("c"); }
+      else if (i == 5) { display.print("TelaInv "); display.print(temaInvertidoDesbloqueado ? (temaInvertidoAtivo ? F("[ON]") : F("[OFF]")) : F("45c")); }
       else if (i == 6) {
-        display.print(F("Mira 3D "));
-        if (!mira3DDesbloqueada) display.print(F("40c"));
-        else if (mira3DSelecionada == 0) display.print(F("[+]"));
-        else if (mira3DSelecionada == 1) display.print(F("[.]"));
-        else display.print(F("[#]"));
+        display.print("Mira 3D ");
+        if (!mira3DDesbloqueada) display.print("40c");
+        else if (mira3DSelecionada == 0) display.print("[+]");
+        else if (mira3DSelecionada == 1) display.print("[.]");
+        else display.print("[#]");
       }
-      else if (i == 7) { display.print(F("Skin @  ")); display.print(skinArrobaDesbloqueada ? (skinSelecionada == 1 ? F("[USO]") : F("[OK]")) : F("10c")); }
-      else if (i == 8) { display.print(F("Skin #  ")); display.print(skinJogoDaVelhaDesbloqueada ? (skinSelecionada == 2 ? F("[USO]") : F("[OK]")) : F("20c")); }
-      else if (i == 9) { display.print(F("Skin *  ")); display.print(skinEstrelaDesbloqueada ? (skinSelecionada == 3 ? F("[USO]") : F("[OK]")) : F("30c")); }
-      else if (i == 10) { display.print(F("Skin 3x3 ")); display.print(skinBloco3x3Desbloqueada ? (skinSelecionada == 4 ? F("[USO]") : F("[OK]")) : F("50c")); }
-      else if (i == 11) { display.print(F("Skin >  ")); display.print(skinSetaDesbloqueada ? (skinSelecionada == 5 ? F("[USO]") : F("[OK]")) : F("40c")); }
-      else if (i == 12) { display.print(F("Skin X  ")); display.print(skinXDesbloqueada ? (skinSelecionada == 6 ? F("[USO]") : F("[OK]")) : F("60c")); }
-      else if (i == 13) { display.print(F("InimigoEd ")); display.print(itemInimigoEditorDesbloqueado ? F("[OK]") : F("15c")); }
-      else if (i == 14) { display.print(F("Som Retro ")); display.print(somRetroExtraDesbloqueado ? F("[OK]") : F("90c")); }
-      else if (i == 15) { display.print(F("+3 Mapas  ")); display.print(limiteMapasAtivo >= 12 ? F("[MAX]") : F("120c")); }
-      else if (i == 16) { display.print(F("Voltar")); }
+      else if (i == 7) { display.print("Skin @  "); display.print(skinArrobaDesbloqueada ? (skinSelecionada == 1 ? F("[USO]") : F("[OK]")) : F("10c")); }
+      else if (i == 8) { display.print("Skin #  "); display.print(skinJogoDaVelhaDesbloqueada ? (skinSelecionada == 2 ? F("[USO]") : F("[OK]")) : F("20c")); }
+      else if (i == 9) { display.print("Skin *  "); display.print(skinEstrelaDesbloqueada ? (skinSelecionada == 3 ? F("[USO]") : F("[OK]")) : F("30c")); }
+      else if (i == 10) { display.print("Skin 3x3 "); display.print(skinBloco3x3Desbloqueada ? (skinSelecionada == 4 ? F("[USO]") : F("[OK]")) : F("50c")); }
+      else if (i == 11) { display.print("Skin >  "); display.print(skinSetaDesbloqueada ? (skinSelecionada == 5 ? F("[USO]") : F("[OK]")) : F("40c")); }
+      else if (i == 12) { display.print("Skin X  "); display.print(skinXDesbloqueada ? (skinSelecionada == 6 ? F("[USO]") : F("[OK]")) : F("60c")); }
+      else if (i == 13) { display.print("InimigoEd "); display.print(itemInimigoEditorDesbloqueado ? F("[OK]") : F("15c")); }
+      else if (i == 14) { display.print("Som Retro "); display.print(somRetroExtraDesbloqueado ? F("[OK]") : F("90c")); }
+      else if (i == 15) { display.print("+3 Mapas  "); display.print(limiteMapasAtivo >= 12 ? F("[MAX]") : F("120c")); }
+      else if (i == 16) { display.print("Voltar"); }
     }
     display.display();
 
     if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
       while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
-      if (itemSelecionado == 0 && !jukeboxDesbloqueada && boltCoins >= 35) { boltCoins -= 35; jukeboxDesbloqueada = true; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 80); }
+      if (itemSelecionado == 0 && !jukeboxDesbloqueada && boltCoins >= 35) { boltCoins -= 35; jukeboxDesbloqueada = true; salvarDadosSistemaEEPROM(); beep(1000, 80); }
       else if (itemSelecionado == 1) {
-        if (!jukeboxUndertaleDesbloqueada && boltCoins >= 50) { boltCoins -= 50; jukeboxUndertaleDesbloqueada = true; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1100, 80); }
+        if (!jukeboxUndertaleDesbloqueada && boltCoins >= 50) { boltCoins -= 50; jukeboxUndertaleDesbloqueada = true; salvarDadosSistemaEEPROM(); beep(1100, 80); }
         else if (jukeboxUndertaleDesbloqueada) { abrirJukeboxUndertale(); }
       }
-      else if (itemSelecionado == 2 && upgDoom < 50 && boltCoins >= precoDoom) { boltCoins -= precoDoom; upgDoom++; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1150, 80); }
-      else if (itemSelecionado == 3 && upgUndertale < 50 && boltCoins >= precoUT) { boltCoins -= precoUT; upgUndertale++; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1150, 80); }
-      else if (itemSelecionado == 4 && upgBedWars < 50 && boltCoins >= precoBW) { boltCoins -= precoBW; upgBedWars++; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1150, 80); }
+      else if (itemSelecionado == 2 && upgDoom < 50 && boltCoins >= precoDoom) { boltCoins -= precoDoom; upgDoom++; salvarDadosSistemaEEPROM(); beep(1150, 80); }
+      else if (itemSelecionado == 3 && upgUndertale < 50 && boltCoins >= precoUT) { boltCoins -= precoUT; upgUndertale++; salvarDadosSistemaEEPROM(); beep(1150, 80); }
+      else if (itemSelecionado == 4 && upgBedWars < 50 && boltCoins >= precoBW) { boltCoins -= precoBW; upgBedWars++; salvarDadosSistemaEEPROM(); beep(1150, 80); }
       else if (itemSelecionado == 5) {
-        if (!temaInvertidoDesbloqueado && boltCoins >= 45) { boltCoins -= 45; temaInvertidoDesbloqueado = true; temaInvertidoAtivo = true; display.invertDisplay(true); salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 80); }
-        else if (temaInvertidoDesbloqueado) { temaInvertidoAtivo = !temaInvertidoAtivo; display.invertDisplay(temaInvertidoAtivo); salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); }
+        if (!temaInvertidoDesbloqueado && boltCoins >= 45) { boltCoins -= 45; temaInvertidoDesbloqueado = true; temaInvertidoAtivo = true; display.invertDisplay(true); salvarDadosSistemaEEPROM(); beep(1000, 80); }
+        else if (temaInvertidoDesbloqueado) { temaInvertidoAtivo = !temaInvertidoAtivo; display.invertDisplay(temaInvertidoAtivo); salvarDadosSistemaEEPROM(); beep(760, 40); }
       }
       else if (itemSelecionado == 6) {
-        if (!mira3DDesbloqueada && boltCoins >= 40) { boltCoins -= 40; mira3DDesbloqueada = true; mira3DSelecionada = 1; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 80); }
-        else if (mira3DDesbloqueada) { mira3DSelecionada = (mira3DSelecionada + 1) % 3; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); }
+        if (!mira3DDesbloqueada && boltCoins >= 40) { boltCoins -= 40; mira3DDesbloqueada = true; mira3DSelecionada = 1; salvarDadosSistemaEEPROM(); beep(1000, 80); }
+        else if (mira3DDesbloqueada) { mira3DSelecionada = (mira3DSelecionada + 1) % 3; salvarDadosSistemaEEPROM(); beep(760, 40); }
       }
-      else if (itemSelecionado == 7) { if (!skinArrobaDesbloqueada && boltCoins >= 10) { boltCoins -= 10; skinArrobaDesbloqueada = true; skinSelecionada = 1; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinArrobaDesbloqueada) { skinSelecionada = (skinSelecionada == 1) ? 0 : 1; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
-      else if (itemSelecionado == 8) { if (!skinJogoDaVelhaDesbloqueada && boltCoins >= 20) { boltCoins -= 20; skinJogoDaVelhaDesbloqueada = true; skinSelecionada = 2; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinJogoDaVelhaDesbloqueada) { skinSelecionada = (skinSelecionada == 2) ? 0 : 2; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
-      else if (itemSelecionado == 9) { if (!skinEstrelaDesbloqueada && boltCoins >= 30) { boltCoins -= 30; skinEstrelaDesbloqueada = true; skinSelecionada = 3; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinEstrelaDesbloqueada) { skinSelecionada = (skinSelecionada == 3) ? 0 : 3; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
-      else if (itemSelecionado == 10) { if (!skinBloco3x3Desbloqueada && boltCoins >= 50) { boltCoins -= 50; skinBloco3x3Desbloqueada = true; skinSelecionada = 4; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinBloco3x3Desbloqueada) { skinSelecionada = (skinSelecionada == 4) ? 0 : 4; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
-      else if (itemSelecionado == 11) { if (!skinSetaDesbloqueada && boltCoins >= 40) { boltCoins -= 40; skinSetaDesbloqueada = true; skinSelecionada = 5; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinSetaDesbloqueada) { skinSelecionada = (skinSelecionada == 5) ? 0 : 5; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
-      else if (itemSelecionado == 12) { if (!skinXDesbloqueada && boltCoins >= 60) { boltCoins -= 60; skinXDesbloqueada = true; skinSelecionada = 6; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); } else if (skinXDesbloqueada) { skinSelecionada = (skinSelecionada == 6) ? 0 : 6; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); } }
-      else if (itemSelecionado == 13 && !itemInimigoEditorDesbloqueado && boltCoins >= 15) { boltCoins -= 15; itemInimigoEditorDesbloqueado = true; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); }
-      else if (itemSelecionado == 14 && !somRetroExtraDesbloqueado && boltCoins >= 90) { boltCoins -= 90; somRetroExtraDesbloqueado = true; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); }
-      else if (itemSelecionado == 15 && limiteMapasAtivo < 12 && boltCoins >= 120) { boltCoins -= 120; limiteMapasAtivo = min(12, limiteMapasAtivo + 3); salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 1000, 70); }
-      else if (itemSelecionado == 16) { tocarSom(pinoBuzzer, 380, 40); return; }
+      else if (itemSelecionado == 7) { if (!skinArrobaDesbloqueada && boltCoins >= 10) { boltCoins -= 10; skinArrobaDesbloqueada = true; skinSelecionada = 1; salvarDadosSistemaEEPROM(); beep(1000, 70); } else if (skinArrobaDesbloqueada) { skinSelecionada = (skinSelecionada == 1) ? 0 : 1; salvarDadosSistemaEEPROM(); beep(760, 40); } }
+      else if (itemSelecionado == 8) { if (!skinJogoDaVelhaDesbloqueada && boltCoins >= 20) { boltCoins -= 20; skinJogoDaVelhaDesbloqueada = true; skinSelecionada = 2; salvarDadosSistemaEEPROM(); beep(1000, 70); } else if (skinJogoDaVelhaDesbloqueada) { skinSelecionada = (skinSelecionada == 2) ? 0 : 2; salvarDadosSistemaEEPROM(); beep(760, 40); } }
+      else if (itemSelecionado == 9) { if (!skinEstrelaDesbloqueada && boltCoins >= 30) { boltCoins -= 30; skinEstrelaDesbloqueada = true; skinSelecionada = 3; salvarDadosSistemaEEPROM(); beep(1000, 70); } else if (skinEstrelaDesbloqueada) { skinSelecionada = (skinSelecionada == 3) ? 0 : 3; salvarDadosSistemaEEPROM(); beep(760, 40); } }
+      else if (itemSelecionado == 10) { if (!skinBloco3x3Desbloqueada && boltCoins >= 50) { boltCoins -= 50; skinBloco3x3Desbloqueada = true; skinSelecionada = 4; salvarDadosSistemaEEPROM(); beep(1000, 70); } else if (skinBloco3x3Desbloqueada) { skinSelecionada = (skinSelecionada == 4) ? 0 : 4; salvarDadosSistemaEEPROM(); beep(760, 40); } }
+      else if (itemSelecionado == 11) { if (!skinSetaDesbloqueada && boltCoins >= 40) { boltCoins -= 40; skinSetaDesbloqueada = true; skinSelecionada = 5; salvarDadosSistemaEEPROM(); beep(1000, 70); } else if (skinSetaDesbloqueada) { skinSelecionada = (skinSelecionada == 5) ? 0 : 5; salvarDadosSistemaEEPROM(); beep(760, 40); } }
+      else if (itemSelecionado == 12) { if (!skinXDesbloqueada && boltCoins >= 60) { boltCoins -= 60; skinXDesbloqueada = true; skinSelecionada = 6; salvarDadosSistemaEEPROM(); beep(1000, 70); } else if (skinXDesbloqueada) { skinSelecionada = (skinSelecionada == 6) ? 0 : 6; salvarDadosSistemaEEPROM(); beep(760, 40); } }
+      else if (itemSelecionado == 13 && !itemInimigoEditorDesbloqueado && boltCoins >= 15) { boltCoins -= 15; itemInimigoEditorDesbloqueado = true; salvarDadosSistemaEEPROM(); beep(1000, 70); }
+      else if (itemSelecionado == 14 && !somRetroExtraDesbloqueado && boltCoins >= 90) { boltCoins -= 90; somRetroExtraDesbloqueado = true; salvarDadosSistemaEEPROM(); beep(1000, 70); }
+      else if (itemSelecionado == 15 && limiteMapasAtivo < 12 && boltCoins >= 120) { boltCoins -= 120; limiteMapasAtivo = min(12, limiteMapasAtivo + 3); salvarDadosSistemaEEPROM(); beep(1000, 70); }
+      else if (itemSelecionado == 16) { beep(380, 40); return; }
     }
     delay(10);
   }
@@ -1113,18 +1144,18 @@ void confirmarResetEEPROM() {
   while (true) {
     int direcao = lerDirecaoJoystick();
     if (direcao == 3 || direcao == 1 || p2Esq || p2Dir || botao8Pressionado()) {
-      confirmacao = 1 - confirmacao; tocarSom(pinoBuzzer, 550, 25); esperarVoltarAoCentro(); while (botao8Pressionado()) delay(10);
+      confirmacao = 1 - confirmacao; beep(550, 25); esperarVoltarAoCentro(); while (botao8Pressionado()) delay(10);
     }
-    if (botaoBPressionado()) { tocarSom(pinoBuzzer, 380, 40); while (botaoBPressionado()) delay(10); return; }
+    if (botaoBPressionado()) { beep(380, 40); while (botaoBPressionado()) delay(10); return; }
     if (botaoAPressionado() || p2BotaoA) {
       while (botaoAPressionado()) delay(10);
-      if (confirmacao == 1) { tocarSom(pinoBuzzer, 220, 180); formatarEEPROM(); }
-      else tocarSom(pinoBuzzer, 500, 40);
+      if (confirmacao == 1) { beep(220, 180); formatarEEPROM(); }
+      else beep(500, 40);
       return;
     }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(8, 2); display.print(F("RESETAR EEPROM?"));
-    display.setCursor(6, 22); display.print(F("Apaga coins e mapas!"));
+    telaLimpa();
+    txtAt(8, 2, "RESETAR EEPROM?");
+    txtAt(6, 22, "Apaga coins e mapas!");
     display.setCursor(16, 44); display.print(confirmacao == 0 ? F("> [NAO]") : F("  [NAO]"));
     display.setCursor(74, 44); display.print(confirmacao == 1 ? F("> [SIM]") : F("  [SIM]"));
     display.display(); delay(20);
@@ -1142,13 +1173,13 @@ bool digitarTextoOLED(const char* titulo, String &saida) {
 
   while (true) {
     int dir = lerDirecaoJoystick();
-    if (dir == 1) { sel = (sel + 1) % totalOpts; tocarSom(pinoBuzzer, 560, 15); esperarVoltarAoCentro(); }
-    if (dir == 3) { sel = (sel - 1 + totalOpts) % totalOpts; tocarSom(pinoBuzzer, 500, 15); esperarVoltarAoCentro(); }
-    if (dir == 2) { sel = (sel + cols) % totalOpts; tocarSom(pinoBuzzer, 540, 15); esperarVoltarAoCentro(); }
-    if (dir == 0) { sel = (sel - cols + totalOpts) % totalOpts; tocarSom(pinoBuzzer, 600, 15); esperarVoltarAoCentro(); }
+    if (dir == 1) { sel = (sel + 1) % totalOpts; beep(560, 15); esperarVoltarAoCentro(); }
+    if (dir == 3) { sel = (sel - 1 + totalOpts) % totalOpts; beep(500, 15); esperarVoltarAoCentro(); }
+    if (dir == 2) { sel = (sel + cols) % totalOpts; beep(540, 15); esperarVoltarAoCentro(); }
+    if (dir == 0) { sel = (sel - cols + totalOpts) % totalOpts; beep(600, 15); esperarVoltarAoCentro(); }
 
     if (botaoBPressionado()) {
-      tocarSom(pinoBuzzer, 360, 40);
+      beep(360, 40);
       while (botaoBPressionado()) delay(10);
       return false;
     }
@@ -1157,7 +1188,7 @@ bool digitarTextoOLED(const char* titulo, String &saida) {
       while (botao8Pressionado()) delay(10);
       if (saida.length() > 0) {
         saida.remove(saida.length() - 1);
-        tocarSom(pinoBuzzer, 400, 25);
+        beep(400, 25);
       }
     }
 
@@ -1165,25 +1196,23 @@ bool digitarTextoOLED(const char* titulo, String &saida) {
       while (botaoAPressionado() || p2BotaoA) delay(10);
       if (sel == numChars) {
         if (saida.length() > 0) saida.remove(saida.length() - 1);
-        tocarSom(pinoBuzzer, 400, 25);
+        beep(400, 25);
       } else if (sel == numChars + 1) {
-        tocarSom(pinoBuzzer, 920, 60);
+        beep(920, 60);
         return true;
       } else if (saida.length() < 32) {
         saida += chars[sel];
-        tocarSom(pinoBuzzer, 780, 20);
+        beep(780, 20);
       }
     }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    telaLimpa();
     display.setCursor(0, 0); display.print(titulo);
-    display.setCursor(0, 10);
-    display.print(F(">"));
+    txtAt(0, 10, ">");
     if (saida.length() > 19) display.print(saida.substring(saida.length() - 19));
     else display.print(saida);
-    display.print(F("_"));
-    display.drawFastHLine(0, 19, 128, SSD1306_WHITE);
+    display.print("_");
+    lnH(0, 19, 128);
 
     int rowSel = sel / cols;
     int firstRow = max(0, rowSel - 1);
@@ -1195,158 +1224,259 @@ bool digitarTextoOLED(const char* titulo, String &saida) {
         int x = 2 + c * 12;
         int y = 23 + r * 11;
         if (idx == sel) {
-          display.fillRect(x - 1, y - 1, (idx >= numChars ? 18 : 9), 9, SSD1306_WHITE);
+          flR(x - 1, y - 1, (idx >= numChars ? 18 : 9), 9);
           display.setTextColor(SSD1306_BLACK);
         } else {
           display.setTextColor(SSD1306_WHITE);
         }
         display.setCursor(x, y);
-        if (idx == numChars) display.print(F("DL"));
-        else if (idx == numChars + 1) display.print(F("OK"));
+        if (idx == numChars) display.print("DL");
+        else if (idx == numChars + 1) display.print("OK");
         else display.write(chars[idx]);
       }
     }
     display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 56); display.print(F("A:Add 8:Apag B:Sair"));
+    txtAt(0, 56, "A:Add 8:Apag B:Sair");
     display.display();
     delay(20);
   }
 }
 
 void verificarEAtualizarGitHub() {
-  display.clearDisplay();
-  display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-  display.setCursor(4, 14); display.print(F("VERIFICANDO GITHUB..."));
-  display.setCursor(4, 28); display.print(F("Atual: ")); display.print(F(BOLT_VERSAO));
-  display.setCursor(4, 46); display.print(F("Aguarde..."));
-  display.display();
-
-  WiFiClientSecure client;
-  client.setInsecure();
-  HTTPClient http;
-  http.setTimeout(10000);
-  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-
-  String verUrlNoCache = String(GITHUB_VER_URL) + "?t=" + String(millis());
-  if (!http.begin(client, verUrlNoCache)) {
-    display.clearDisplay();
-    display.setCursor(4, 22); display.print(F("Erro ao abrir GitHub"));
-    display.setCursor(4, 36); display.print(F("Abrindo OTA manual..."));
-    display.display();
-    delay(1200);
-    return;
-  }
-
-  int httpCode = http.GET();
-  if (httpCode != HTTP_CODE_OK) {
-    http.end();
-    display.clearDisplay();
-    display.setCursor(4, 18); display.print(F("GitHub HTTP ")); display.print(httpCode);
-    display.setCursor(4, 34); display.print(F("Abrindo OTA manual..."));
-    display.display();
-    delay(1300);
-    return;
-  }
-
-  String novaVer = http.getString();
-  http.end();
-  novaVer.trim();
+  const char* nomesRepo[2] = { "ORIGINAL", "VO (RESERVA)" };
+  const char* verUrls[2]   = { GITHUB_VER_URL, GITHUB_VER_URL_2 };
+  const char* binUrls[2]   = { GITHUB_BIN_URL, GITHUB_BIN_URL_2 };
 
   int numAtual = String(BOLT_VERSAO).substring(1).toInt();
-  int numNova = (novaVer.length() > 1 && (novaVer[0] == 'v' || novaVer[0] == 'V')) ? novaVer.substring(1).toInt() : 0;
-  if (novaVer.length() == 0 || novaVer == String(BOLT_VERSAO) || (numNova > 0 && numNova <= numAtual)) {
-    display.clearDisplay();
-    display.setCursor(6, 16); display.print(F("JA ESTA ATUALIZADO!"));
-    display.setCursor(6, 30); display.print(F("Versao: ")); display.print(F(BOLT_VERSAO));
-    display.setCursor(6, 46); display.print(F("Abrindo OTA manual..."));
+  bool algumOkSemNovidade = false;
+  int codErro[2] = { 0, 0 };
+  String verEncontrada[2] = { "", "" };
+
+  for (int idx = 0; idx < 2; idx++) {
+    telaLimpa();
+    txtAt(0, 8, "VERIFICANDO GITHUB...");
+    display.setCursor(0, 22); display.print(idx + 1); display.print("/2 "); display.print(nomesRepo[idx]);
+    txtAt(0, 36, "Atual: "); display.print(F(BOLT_VERSAO));
+    txtAt(0, 50, "Aguarde...");
     display.display();
-    tocarSom(pinoBuzzer, 1100, 70);
-    delay(1500);
-    return;
-  }
 
-  // Nova versao encontrada! Baixar latest.bin automaticamente
-  display.clearDisplay();
-  display.setCursor(4, 10); display.print(F("NOVA VERSAO: ")); display.print(novaVer);
-  display.setCursor(4, 24); display.print(F("BAIXANDO DO GITHUB..."));
-  display.setCursor(4, 40); display.print(F("NAO DESLIGUE!"));
-  display.display();
-  tocarSom(pinoBuzzer, 880, 60); tocarSom(pinoBuzzer, 1320, 80);
+    WiFiClientSecure client;
+    client.setInsecure();
+    HTTPClient http;
+    http.setTimeout(10000);
+    http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
 
-  if (!http.begin(client, GITHUB_BIN_URL)) {
-    display.clearDisplay();
-    display.setCursor(4, 24); display.print(F("Falha no link .bin"));
-    display.display(); delay(1400);
-    return;
-  }
+    String verUrlNoCache = String(verUrls[idx]) + "?t=" + String(millis());
+    if (!http.begin(client, verUrlNoCache)) {
+      codErro[idx] = -100;
+      if (idx == 0) {
+        display.clearDisplay();
+        txtAt(0, 18, "1/2 erro ao abrir");
+        txtAt(0, 34, "Testando vo...");
+        display.display();
+        delay(900);
+      }
+      continue;
+    }
 
-  httpCode = http.GET();
-  if (httpCode != HTTP_CODE_OK) {
+    int httpCode = http.GET();
+    if (httpCode != HTTP_CODE_OK) {
+      http.end();
+      client.stop();
+      codErro[idx] = httpCode;
+      if (idx == 0) {
+        display.clearDisplay();
+        txtAt(0, 18, "1/2 HTTP "); display.print(httpCode);
+        txtAt(0, 34, "Testando vo...");
+        display.display();
+        delay(900);
+      }
+      continue;
+    }
+
+    String novaVer = http.getString();
     http.end();
+    client.stop();
+    novaVer.trim();
+    verEncontrada[idx] = novaVer;
+
+    int numNova = 0;
+    if (novaVer.length() > 1 && (novaVer[0] == 'v' || novaVer[0] == 'V')) {
+      numNova = novaVer.substring(1).toInt();
+    } else if (novaVer.length() > 0 && novaVer[0] >= '0' && novaVer[0] <= '9') {
+      numNova = novaVer.toInt();
+    }
+
+    if (novaVer.length() == 0 || novaVer == String(BOLT_VERSAO) || numNova <= numAtual) {
+      algumOkSemNovidade = true;
+      codErro[idx] = 0;
+      if (idx == 0) {
+        display.clearDisplay();
+        txtAt(0, 12, "1/2 ORIG: "); display.print(novaVer.length() > 0 ? novaVer.substring(0, 9) : String("vazio"));
+        txtAt(0, 28, "Sem nova versao.");
+        txtAt(0, 44, "Testando vo...");
+        display.display();
+        delay(900);
+      }
+      continue;
+    }
+
+    // Nova versao encontrada neste repositorio! Baixar latest.bin
     display.clearDisplay();
-    display.setCursor(4, 20); display.print(F("Erro .bin HTTP ")); display.print(httpCode);
-    display.display(); delay(1500);
-    return;
-  }
+    txtAt(0, 8, "NOVA VERSAO: "); display.print(novaVer.substring(0, 8));
+    txtAt(0, 22, "De: "); display.print(nomesRepo[idx]);
+    txtAt(0, 36, "BAIXANDO .BIN...");
+    txtAt(0, 50, "NAO DESLIGUE!");
+    display.display();
+    beep(880, 60); beep(1320, 80);
 
-  int totalLen = http.getSize();
-  bool canBegin = Update.begin(totalLen > 0 ? totalLen : UPDATE_SIZE_UNKNOWN);
-  if (!canBegin) {
-    http.end();
-    display.clearDisplay();
-    display.setCursor(4, 24); display.print(F("Sem espaco p/ OTA!"));
-    display.display(); delay(1500);
-    return;
-  }
+    String binUrlNoCache = String(binUrls[idx]) + "?t=" + String(millis());
+    if (!http.begin(client, binUrlNoCache)) {
+      codErro[idx] = -101;
+      display.clearDisplay();
+      txtAt(0, 18, "Falha no link .bin");
+      display.setCursor(0, 34); display.print(idx == 0 ? F("Testando vo...") : F("Abrindo OTA manual..."));
+      display.display(); delay(1300);
+      continue;
+    }
 
-  WiFiClient* stream = http.getStreamPtr();
-  uint8_t buf[1024];
-  size_t escrito = 0;
-  int ultPct = -1;
-  unsigned long semDados = millis();
+    httpCode = http.GET();
+    if (httpCode != HTTP_CODE_OK) {
+      http.end();
+      client.stop();
+      codErro[idx] = httpCode;
+      display.clearDisplay();
+      txtAt(0, 18, "Erro .bin HTTP "); display.print(httpCode);
+      display.setCursor(0, 34); display.print(idx == 0 ? F("Testando vo...") : F("Abrindo OTA manual..."));
+      display.display(); delay(1400);
+      continue;
+    }
 
-  while (http.connected() && (totalLen <= 0 || (int)escrito < totalLen)) {
-    size_t disp = stream->available();
-    if (disp > 0) {
-      int lido = stream->readBytes(buf, min(disp, sizeof(buf)));
-      if (lido > 0) {
-        Update.write(buf, lido);
-        escrito += lido;
-        semDados = millis();
-        if (totalLen > 0) {
-          int pct = (int)((escrito * 100UL) / (size_t)totalLen);
-          if (pct != ultPct && (pct % 5 == 0 || pct == 100)) {
-            ultPct = pct;
-            display.clearDisplay();
-            display.setCursor(4, 8);  display.print(F("ATUALIZANDO ")); display.print(novaVer);
-            display.drawRect(8, 26, 112, 12, SSD1306_WHITE);
-            display.fillRect(10, 28, (pct * 108) / 100, 8, SSD1306_WHITE);
-            display.setCursor(52, 44); display.print(pct); display.print(F("%"));
-            display.display();
+    int totalLen = http.getSize();
+    uint32_t espacoOta = ESP.getFreeSketchSpace();
+    if (Update.isRunning()) Update.end();
+    Update.clearError();
+
+    if (espacoOta == 0 || (totalLen > 0 && (uint32_t)totalLen > espacoOta)) {
+      http.end();
+      client.stop();
+      codErro[idx] = -102;
+      display.clearDisplay();
+      txtAt(0, 6, "ERRO ESPACO OTA!");
+      txtAt(0, 20, "Bin: "); display.print(totalLen > 0 ? totalLen / 1024 : 0); display.print("KB");
+      txtAt(0, 32, "Slot: "); display.print(espacoOta / 1024); display.print("KB");
+      display.setCursor(0, 48); display.print((espacoOta > 0 && idx == 0) ? F("Testando vo...") : F("Abrindo OTA manual..."));
+      display.display(); delay(2600);
+      if (espacoOta == 0) return;
+      continue;
+    }
+
+    bool canBegin = Update.begin(totalLen > 0 ? (size_t)totalLen : UPDATE_SIZE_UNKNOWN);
+    if (!canBegin) {
+      String errIni = String(Update.errorString());
+      int errCod = (int)Update.getError();
+      Update.clearError();
+      http.end();
+      client.stop();
+      codErro[idx] = -103;
+      display.clearDisplay();
+      txtAt(0, 6, "ERRO INICIAR OTA #"); display.print(errCod);
+      display.setCursor(0, 20); display.print(errIni.substring(0, 21));
+      txtAt(0, 32, "Slot: "); display.print(espacoOta / 1024); display.print("KB");
+      display.setCursor(0, 48); display.print(idx == 0 ? F("Testando vo...") : F("Abrindo OTA manual..."));
+      display.display(); delay(2600);
+      continue;
+    }
+
+    WiFiClient* stream = http.getStreamPtr();
+    uint8_t buf[1024];
+    size_t escrito = 0;
+    int ultPct = -1;
+    bool falhouEscrita = false;
+    String erroEscrita = "";
+    unsigned long semDados = millis();
+
+    while (http.connected() && (totalLen <= 0 || (int)escrito < totalLen)) {
+      size_t disp = stream->available();
+      if (disp > 0) {
+        int lido = stream->readBytes(buf, min(disp, sizeof(buf)));
+        if (lido > 0) {
+          size_t gravado = Update.write(buf, (size_t)lido);
+          if (gravado != (size_t)lido) {
+            falhouEscrita = true;
+            erroEscrita = String(Update.errorString());
+            break;
+          }
+          escrito += gravado;
+          semDados = millis();
+          if (totalLen > 0) {
+            int pct = (int)((escrito * 100UL) / (size_t)totalLen);
+            if (pct != ultPct && (pct % 5 == 0 || pct == 100)) {
+              ultPct = pct;
+              display.clearDisplay();
+              txtAt(4, 8, "ATUALIZANDO "); display.print(novaVer.substring(0, 8));
+              drR(8, 26, 112, 12);
+              flR(10, 28, (pct * 108) / 100, 8);
+              display.setCursor(52, 44); display.print(pct); display.print("%");
+              display.display();
+            }
           }
         }
+      } else {
+        if (millis() - semDados > 15000) break;
+        delay(5);
       }
+    }
+    http.end();
+    client.stop();
+
+    if (!falhouEscrita && escrito > 0 && (totalLen <= 0 || (int)escrito == totalLen) && Update.end(true)) {
+      display.clearDisplay();
+      txtAt(14, 14, "ATUALIZADO!");
+      display.setCursor(14, 28); display.print(nomesRepo[idx]);
+      txtAt(14, 42, "REINICIANDO...");
+      display.display();
+      beep(1000, 100); beep(1400, 150);
+      delay(700);
+      ESP.restart();
     } else {
-      if (millis() - semDados > 10000) break;
-      delay(5);
+      String errFim = erroEscrita.length() > 0 ? erroEscrita : String(Update.errorString());
+      int errCod = (int)Update.getError();
+      if (Update.isRunning()) Update.end();
+      Update.clearError();
+      codErro[idx] = -104;
+      display.clearDisplay();
+      txtAt(0, 6, "ERRO OTA #"); display.print(errCod);
+      display.setCursor(0, 20); display.print(errFim.substring(0, 21));
+      txtAt(0, 32, "Grav: "); display.print((unsigned long)(escrito / 1024)); display.print("KB");
+      display.setCursor(0, 48); display.print(idx == 0 ? F("Testando vo...") : F("Abrindo OTA manual..."));
+      display.display();
+      delay(2800);
     }
   }
-  http.end();
 
-  if (Update.end(true)) {
-    display.clearDisplay();
-    display.setCursor(14, 18); display.print(F("ATUALIZADO!"));
-    display.setCursor(14, 34); display.print(F("REINICIANDO..."));
+  // Se chegou aqui, nenhum dos 2 repositorios atualizou
+  telaLimpa();
+  if (algumOkSemNovidade) {
+    txtAt(0, 4, "JA ESTA ATUALIZADO!");
+    txtAt(0, 17, "Atual: "); display.print(F(BOLT_VERSAO));
+    txtAt(0, 29, "Orig: ");
+    if (verEncontrada[0].length() > 0) display.print(verEncontrada[0].substring(0, 12));
+    else { display.print("err "); display.print(codErro[0]); }
+    txtAt(0, 40, "Vo:   ");
+    if (verEncontrada[1].length() > 0) display.print(verEncontrada[1].substring(0, 12));
+    else { display.print("err "); display.print(codErro[1]); }
+    txtAt(0, 53, "Abrindo OTA manual...");
     display.display();
-    tocarSom(pinoBuzzer, 1000, 100); tocarSom(pinoBuzzer, 1400, 150);
-    delay(700);
-    ESP.restart();
+    beep(1100, 70);
+    delay(2000);
   } else {
-    display.clearDisplay();
-    display.setCursor(4, 22); display.print(F("ERRO AO GRAVAR OTA!"));
-    display.setCursor(4, 36); display.print(F("Abrindo OTA manual..."));
+    txtAt(0, 6, "GITHUB FALHOU (2/2)");
+    txtAt(0, 22, "Orig err: "); display.print(codErro[0]);
+    txtAt(0, 34, "Vo err:   "); display.print(codErro[1]);
+    txtAt(0, 50, "Abrindo OTA manual...");
     display.display();
-    delay(1500);
+    delay(2400);
   }
 }
 
@@ -1413,9 +1543,8 @@ void modoAtualizarWiFi() {
   IPAddress ip;
 
   // 1. Escaneia redes disponiveis imediatamente
-  display.clearDisplay();
-  display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-  display.setCursor(10, 26); display.print(F("BUSCANDO REDES..."));
+  telaLimpa();
+  txtAt(10, 26, "BUSCANDO REDES...");
   display.display();
 
   WiFi.mode(WIFI_STA);
@@ -1431,11 +1560,10 @@ void modoAtualizarWiFi() {
       if (buscarSenhaSalvaEEPROM(s, p)) {
         ssidEscolhido = s;
         senhaEscolhida = p;
-        display.clearDisplay();
-        display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-        display.setCursor(4, 10); display.print(F("REDE SALVA ACHADA!"));
+        telaLimpa();
+        txtAt(4, 10, "REDE SALVA ACHADA!");
         display.setCursor(4, 24); display.print(ssidEscolhido);
-        display.setCursor(4, 44); display.print(F("Conectando... [B]Sair"));
+        txtAt(4, 44, "Conectando... [B]Sair");
         display.display();
 
         WiFi.begin(ssidEscolhido.c_str(), senhaEscolhida.c_str());
@@ -1463,10 +1591,10 @@ void modoAtualizarWiFi() {
     while (true) {
       processarControleP2();
       int d2 = lerDirecaoJoystick();
-      if (d2 == 2 || p2Baixo) { selRede = (selRede + 1) % totalOp; tocarSom(pinoBuzzer, 560, 15); esperarVoltarAoCentro(); }
-      if (d2 == 0 || p2Cima) { selRede = (selRede - 1 + totalOp) % totalOp; tocarSom(pinoBuzzer, 620, 15); esperarVoltarAoCentro(); }
+      if (d2 == 2 || p2Baixo) { selRede = (selRede + 1) % totalOp; beep(560, 15); esperarVoltarAoCentro(); }
+      if (d2 == 0 || p2Cima) { selRede = (selRede - 1 + totalOp) % totalOp; beep(620, 15); esperarVoltarAoCentro(); }
       if (botaoBPressionado() || p2BotaoB) {
-        tocarSom(pinoBuzzer, 380, 40);
+        beep(380, 40);
         while (botaoBPressionado() || p2BotaoB) delay(10);
         WiFi.scanDelete();
         WiFi.mode(WIFI_OFF);
@@ -1475,17 +1603,16 @@ void modoAtualizarWiFi() {
       if (selRede < primVis) primVis = selRede;
       if (selRede >= primVis + 4) primVis = selRede - 3;
 
-      display.clearDisplay();
-      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-      display.setCursor(0, 0); display.print(F("REDES (")); display.print(n > 0 ? n : 0); display.print(F(") [B]Volta"));
-      display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+      telaLimpa();
+      txtAt(0, 0, "REDES ("); display.print(n > 0 ? n : 0); display.print(") [B]Volta");
+      lnH(0, 9, 128);
       for (int k = 0; k < 4; k++) {
         int rIdx = primVis + k;
         if (rIdx >= totalOp) break;
         display.setCursor(2, 13 + k * 12);
         display.print(selRede == rIdx ? F(">") : F(" "));
         if (rIdx == totalOp - 1) {
-          display.print(F("Modo AP (Direto)"));
+          display.print("Modo AP (Direto)");
         } else {
           String nm = WiFi.SSID(rIdx);
           if (nm.length() > 17) nm = nm.substring(0, 17);
@@ -1496,7 +1623,7 @@ void modoAtualizarWiFi() {
 
       if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
         while (botaoAPressionado() || botao8Pressionado() || p2BotaoA) delay(10);
-        tocarSom(pinoBuzzer, 860, 45);
+        beep(860, 45);
         if (selRede == totalOp - 1) {
           usarModoAP = true;
           escolheu = true;
@@ -1522,20 +1649,18 @@ void modoAtualizarWiFi() {
 
   // 4. Conecta (se ainda nao estiver conectado) e salva na EEPROM ao conectar
   if (usarModoAP) {
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(10, 24); display.print(F("LIGANDO MODO AP..."));
+    telaLimpa();
+    txtAt(10, 24, "LIGANDO MODO AP...");
     display.display();
     WiFi.mode(WIFI_AP);
     WiFi.softAP("BoltConsole_OTA", "12345678");
     ip = WiFi.softAPIP();
   } else {
     if (!conectou) {
-      display.clearDisplay();
-      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-      display.setCursor(4, 16); display.print(F("CONECTANDO EM:"));
+      telaLimpa();
+      txtAt(4, 16, "CONECTANDO EM:");
       display.setCursor(4, 28); display.print(ssidEscolhido);
-      display.setCursor(4, 46); display.print(F("[B] Cancelar"));
+      txtAt(4, 46, "[B] Cancelar");
       display.display();
 
       WiFi.mode(WIFI_STA);
@@ -1553,10 +1678,10 @@ void modoAtualizarWiFi() {
         WiFi.disconnect(true);
         WiFi.mode(WIFI_OFF);
         display.clearDisplay();
-        display.setCursor(8, 22); display.print(F("FALHA AO CONECTAR!"));
-        display.setCursor(8, 36); display.print(F("Verifique a senha."));
+        txtAt(8, 22, "FALHA AO CONECTAR!");
+        txtAt(8, 36, "Verifique a senha.");
         display.display();
-        tocarSom(pinoBuzzer, 200, 250);
+        beep(200, 250);
         delay(1400);
         return;
       }
@@ -1564,82 +1689,170 @@ void modoAtualizarWiFi() {
       salvarRedeWifiEEPROM(ssidEscolhido, senhaEscolhida);
     }
     ip = WiFi.localIP();
-    tocarSom(pinoBuzzer, 1000, 80);
-    tocarSom(pinoBuzzer, 1320, 100);
+    beep(1000, 80);
+    beep(1320, 100);
     verificarEAtualizarGitHub();
   }
 
   WebServer server(80);
   bool atualizou = false;
-
-  const char* htmlPagina =
-    "<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-    "<title>Bolt Console OTA</title>"
-    "<style>body{font-family:sans-serif;background:#111;color:#fff;text-align:center;padding:30px}"
-    "form{background:#222;padding:20px;border-radius:10px;display:inline-block}"
-    "input[type=submit]{background:#0a84ff;color:#fff;border:none;padding:10px 20px;border-radius:6px;font-size:16px;margin-top:12px;cursor:pointer}</style>"
-    "</head><body><h2>Bolt Console - Atualizar Wi-Fi</h2>"
-    "<form method='POST' action='/update' enctype='multipart/form-data'>"
-    "<p>Selecione o arquivo <b>.bin</b> exportado do Arduino IDE:</p>"
-    "<input type='file' name='update' accept='.bin' required><br>"
-    "<input type='submit' value='Atualizar Console'></form></body></html>";
+  bool updateFalhou = false;
+  int updateErroCod = 0;
+  String updateErroMsg = "";
+  size_t updateBytes = 0;
 
   server.on("/", HTTP_GET, [&]() {
+    uint32_t tamAtual = ESP.getSketchSize();
+    uint32_t slotOta = ESP.getFreeSketchSpace();
+    String htmlPagina =
+      "<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+      "<title>Bolt Console OTA</title>"
+      "<style>body{font-family:sans-serif;background:#111;color:#fff;text-align:center;padding:24px}"
+      "form{background:#222;padding:20px;border-radius:10px;display:inline-block;max-width:420px;width:100%;box-sizing:border-box}"
+      ".info{background:#181818;border:1px solid #333;border-radius:8px;padding:10px;margin:12px 0;font-size:13px;color:#ccc;text-align:left}"
+      "input[type=submit]{background:#0a84ff;color:#fff;border:none;padding:12px 20px;border-radius:6px;font-size:16px;margin-top:12px;cursor:pointer;width:100%}</style>"
+      "</head><body><h2>Bolt Console - Atualizar Wi-Fi</h2>"
+      "<form method='POST' action='/update' enctype='multipart/form-data'>"
+      "<div class='info'>"
+      "<b>Versao atual:</b> " + String(BOLT_VERSAO) + "<br>"
+      "<b>Firmware atual:</b> " + String((unsigned long)tamAtual) + " bytes (~" + String((unsigned long)(tamAtual / 1024)) + " KB)<br>"
+      "<b>Espaco OTA livre (slot):</b> " + String((unsigned long)slotOta) + " bytes (~" + String((unsigned long)(slotOta / 1024)) + " KB)<br>"
+      "<b>GitHub 1 (original):</b> boltgovisk/bolt-compilador<br>"
+      "<b>GitHub 2 (reserva):</b> Ivanildematiasdesousa-max/Bolt-compilador"
+      "</div>"
+      "<p>Selecione o arquivo <b>.bin</b> (ex: latest.bin):</p>"
+      "<input type='file' name='update' accept='.bin' required><br>"
+      "<input type='submit' value='Atualizar Console'></form></body></html>";
     server.send(200, "text/html", htmlPagina);
   });
 
   server.on("/update", HTTP_POST, [&]() {
-    bool ok = !Update.hasError();
-    server.send(200, "text/plain", ok ? "OK! Reiniciando Bolt Console..." : "ERRO na atualizacao!");
-    if (ok) atualizou = true;
+    int errCod = (updateErroCod != 0) ? updateErroCod : (int)Update.getError();
+    bool ok = !updateFalhou && !Update.hasError() && updateBytes > 0;
+    String resp;
+    if (ok) {
+      resp = "OK! Recebidos " + String((unsigned long)updateBytes) + " bytes. Reiniciando Bolt Console...";
+      server.sendHeader("Connection", "close");
+      server.send(200, "text/plain; charset=utf-8", resp);
+      atualizou = true;
+    } else {
+      String errStr = updateErroMsg.length() > 0 ? updateErroMsg : String(Update.errorString());
+      uint32_t slotOta = ESP.getFreeSketchSpace();
+      uint32_t tamAtual = ESP.getSketchSize();
+      resp = "ERRO na atualizacao!\n\n";
+      resp += "Motivo: " + errStr + " (codigo " + String(errCod) + ")\n";
+      resp += "Bytes recebidos: " + String((unsigned long)updateBytes) + " bytes (~" + String((unsigned long)(updateBytes / 1024)) + " KB)\n";
+      resp += "Espaco do slot OTA: " + String((unsigned long)slotOta) + " bytes (~" + String((unsigned long)(slotOta / 1024)) + " KB)\n";
+      resp += "Firmware atual: " + String((unsigned long)tamAtual) + " bytes (~" + String((unsigned long)(tamAtual / 1024)) + " KB)\n";
+      resp += "Versao atual: " + String(BOLT_VERSAO) + "\n";
+      if (slotOta == 0) {
+        resp += "\nDICA: Esse ESP32 nao tem particao OTA (ex: gravado como huge_app). Regrave 1x por USB com min_spiffs.";
+      } else if (errCod == UPDATE_ERROR_SPACE || (updateBytes > 0 && updateBytes > slotOta)) {
+        resp += "\nDICA: O .bin e maior que o slot OTA disponivel no ESP32.";
+      }
+      server.sendHeader("Connection", "close");
+      server.send(200, "text/plain; charset=utf-8", resp);
+
+      telaLimpa();
+      txtAt(0, 4, "ERRO OTA #"); display.print(errCod);
+      lnH(0, 14, 128);
+      display.setCursor(0, 19); display.print(errStr.substring(0, 21));
+      if (errStr.length() > 21) {
+        display.setCursor(0, 30); display.print(errStr.substring(21, 42));
+      }
+      txtAt(0, 43, "Rec:"); display.print((unsigned long)(updateBytes / 1024));
+      display.print("K Slot:"); display.print((unsigned long)(slotOta / 1024)); display.print("K");
+      txtAt(0, 55, "[B] Sair  ou reenvie");
+      display.display();
+
+      if (Update.isRunning()) Update.end();
+      Update.clearError();
+    }
   }, [&]() {
     HTTPUpload& upload = server.upload();
     if (upload.status == UPLOAD_FILE_START) {
-      display.clearDisplay();
-      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-      display.setCursor(8, 22); display.print(F("RECEBENDO .BIN..."));
-      display.setCursor(8, 38); display.print(F("NAO DESLIGUE!"));
+      updateFalhou = false;
+      updateErroCod = 0;
+      updateErroMsg = "";
+      updateBytes = 0;
+      if (Update.isRunning()) Update.end();
+      Update.clearError();
+
+      telaLimpa();
+      txtAt(8, 16, "RECEBENDO .BIN...");
+      display.setCursor(4, 30); display.print(upload.filename.substring(0, 20));
+      txtAt(8, 46, "NAO DESLIGUE!");
       display.display();
-      Update.begin(UPDATE_SIZE_UNKNOWN);
+
+      if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
+        updateFalhou = true;
+        updateErroCod = (int)Update.getError();
+        updateErroMsg = String(Update.errorString());
+      }
     } else if (upload.status == UPLOAD_FILE_WRITE) {
-      Update.write(upload.buf, upload.currentSize);
+      if (!updateFalhou) {
+        size_t gravado = Update.write(upload.buf, upload.currentSize);
+        if (gravado != upload.currentSize) {
+          updateFalhou = true;
+          updateErroCod = (int)Update.getError();
+          updateErroMsg = String(Update.errorString());
+        } else {
+          updateBytes += gravado;
+        }
+      }
     } else if (upload.status == UPLOAD_FILE_END) {
-      Update.end(true);
+      if (!updateFalhou) {
+        if (updateBytes == 0) {
+          if (Update.isRunning()) Update.end();
+          updateFalhou = true;
+          updateErroCod = 0;
+          updateErroMsg = "Arquivo vazio (0 bytes)";
+        } else if (!Update.end(true)) {
+          updateFalhou = true;
+          updateErroCod = (int)Update.getError();
+          updateErroMsg = String(Update.errorString());
+        }
+      } else {
+        if (Update.isRunning()) Update.end();
+      }
+    } else if (upload.status == UPLOAD_FILE_ABORTED) {
+      updateFalhou = true;
+      updateErroCod = (int)Update.getError();
+      updateErroMsg = "Upload interrompido/abortado";
+      if (Update.isRunning()) Update.end();
     }
   });
 
   server.begin();
 
-  display.clearDisplay();
-  display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-  display.setCursor(0, 0);  display.print(F("WI-FI CONECTADO!"));
-  display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
-  display.setCursor(0, 14); display.print(F("Rede: ")); display.print(usarModoAP ? "BoltConsole_OTA" : ssidEscolhido.c_str());
+  telaLimpa();
+  txtAt(0, 0, "WI-FI CONECTADO!");
+  lnH(0, 9, 128);
+  txtAt(0, 14, "Rede: "); display.print(usarModoAP ? "BoltConsole_OTA" : ssidEscolhido.c_str());
   if (usarModoAP) {
-    display.setCursor(0, 25); display.print(F("Senha: 12345678"));
+    txtAt(0, 25, "Senha: 12345678");
   } else {
-    display.setCursor(0, 25); display.print(F("Abra no navegador:"));
+    txtAt(0, 25, "Abra no navegador:");
   }
-  display.setCursor(0, 37); display.print(F("http://")); display.print(ip);
-  display.setCursor(0, 54); display.print(F("[B] Desconectar/Sair"));
+  txtAt(0, 37, "http://"); display.print(ip);
+  txtAt(0, 54, "[B] Desconectar/Sair");
   display.display();
 
   while (true) {
     server.handleClient();
     if (atualizou) {
-      display.clearDisplay();
-      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-      display.setCursor(14, 20); display.print(F("ATUALIZADO!"));
-      display.setCursor(10, 36); display.print(F("REINICIANDO..."));
+      telaLimpa();
+      txtAt(14, 20, "ATUALIZADO!");
+      txtAt(10, 36, "REINICIANDO...");
       display.display();
-      tocarSom(pinoBuzzer, 1000, 100);
-      tocarSom(pinoBuzzer, 1400, 150);
+      beep(1000, 100);
+      beep(1400, 150);
       delay(600);
       ESP.restart();
     }
     if (botaoBPressionado()) {
       while (botaoBPressionado()) delay(10);
-      tocarSom(pinoBuzzer, 380, 50);
+      beep(380, 50);
       break;
     }
     delay(5);
@@ -1664,12 +1877,11 @@ void configurarControleIR() {
   p2Botao1 = p2Botao2 = p2Botao3 = p2Botao4 = false;
   salvarDadosSistemaEEPROM();
 
-  display.clearDisplay();
-  display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-  display.setCursor(10, 20); display.print(F("CONTROLE ANTIGO"));
-  display.setCursor(28, 34); display.print(F("APAGADO!"));
+  telaLimpa();
+  txtAt(10, 20, "CONTROLE ANTIGO");
+  txtAt(28, 34, "APAGADO!");
   display.display();
-  tocarSom(pinoBuzzer, 520, 70);
+  beep(520, 70);
   delay(700);
 
   const char* nomesPasso[11] = {"CIMA", "BAIXO", "ESQUERDA", "DIREITA", "BOTAO A", "BOTAO B", "BOTAO 8", "TECLA 1", "TECLA 2", "TECLA 3", "TECLA 4"};
@@ -1679,20 +1891,19 @@ void configurarControleIR() {
     // Limpa qualquer sinal antigo no buffer
     while (IrReceiver.decode()) { IrReceiver.resume(); delay(10); }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("CONTROLE TV (P2)"));
-    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
-    display.setCursor(0, 16); display.print(F("Aperte no controle:"));
+    telaLimpa();
+    txtAt(0, 0, "CONTROLE TV (P2)");
+    lnH(0, 9, 128);
+    txtAt(0, 16, "Aperte no controle:");
     display.setTextSize(2);
     display.setCursor(4, 30); display.print(nomesPasso[i]);
     display.setTextSize(1);
-    display.setCursor(0, 54); display.print(F("[B] Cancelar"));
+    txtAt(0, 54, "[B] Cancelar");
     display.display();
 
     while (true) {
       if (digitalRead(PINO_BOTAO_SAIR) == LOW) {
-        tocarSom(pinoBuzzer, 360, 50);
+        beep(360, 50);
         while (digitalRead(PINO_BOTAO_SAIR) == LOW) delay(10);
         if (i >= 7) { salvarDadosSistemaEEPROM(); }
         return;
@@ -1703,10 +1914,9 @@ void configurarControleIR() {
         IrReceiver.resume();
         if (!ehRepeat && cod != 0) {
           *destinos[i] = cod;
-          tocarSom(pinoBuzzer, 980, 60);
-          display.clearDisplay();
-          display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-          display.setCursor(20, 26); display.print(nomesPasso[i]); display.print(F(" OK!"));
+          beep(980, 60);
+          telaLimpa();
+          display.setCursor(20, 26); display.print(nomesPasso[i]); display.print(" OK!");
           display.display();
           delay(450);
           break;
@@ -1717,13 +1927,12 @@ void configurarControleIR() {
   }
 
   salvarDadosSistemaEEPROM();
-  display.clearDisplay();
-  display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-  display.setCursor(10, 20); display.print(F("CONTROLE SALVO!"));
-  display.setCursor(8, 36); display.print(F("Pronto pro 2P!"));
+  telaLimpa();
+  txtAt(10, 20, "CONTROLE SALVO!");
+  txtAt(8, 36, "Pronto pro 2P!");
   display.display();
-  tocarSom(pinoBuzzer, 1100, 80);
-  tocarSom(pinoBuzzer, 1400, 120);
+  beep(1100, 80);
+  beep(1400, 120);
   delay(1100);
 }
 
@@ -1732,41 +1941,41 @@ void rodarMenuConfiguracoes() {
   const int totalOpcoes = 8, visiveis = 4;
   while (true) {
     int direcao = lerDirecaoJoystick();
-    if (direcao == 2) { opcaoConfig = (opcaoConfig + 1) % totalOpcoes; tocarSom(pinoBuzzer, 560, 20); esperarVoltarAoCentro(); }
-    if (direcao == 0) { opcaoConfig = (opcaoConfig - 1 + totalOpcoes) % totalOpcoes; tocarSom(pinoBuzzer, 620, 20); esperarVoltarAoCentro(); }
-    if (botaoBPressionado()) { tocarSom(pinoBuzzer, 380, 40); delay(200); return; }
+    if (direcao == 2) { opcaoConfig = (opcaoConfig + 1) % totalOpcoes; beep(560, 20); esperarVoltarAoCentro(); }
+    if (direcao == 0) { opcaoConfig = (opcaoConfig - 1 + totalOpcoes) % totalOpcoes; beep(620, 20); esperarVoltarAoCentro(); }
+    if (botaoBPressionado()) { beep(380, 40); delay(200); return; }
 
     if (opcaoConfig < primeiroVisivel) primeiroVisivel = opcaoConfig;
     if (opcaoConfig >= primeiroVisivel + visiveis) primeiroVisivel = opcaoConfig - visiveis + 1;
 
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 1); display.print(F("AJUSTES DO SISTEMA"));
+    telaLimpa();
+    txtAt(0, 1, "AJUSTES DO SISTEMA");
     for (int k = 0; k < visiveis; k++) {
       int i = primeiroVisivel + k;
       if (i >= totalOpcoes) break;
       display.setCursor(4, 16 + (k * 12));
       display.print(opcaoConfig == i ? F("> ") : F("  "));
-      if (i == 0) { display.print(F("Som: ")); display.print(somLigado ? F("ON") : F("OFF")); }
-      else if (i == 1) { display.print(F("Inv. X: ")); display.print(inverterEixoX ? F("SIM") : F("NAO")); }
-      else if (i == 2) { display.print(F("Norm. Y: ")); display.print(inverterEixoY ? F("SIM") : F("NAO")); }
-      else if (i == 3) display.print(F("Atualizar Wi-Fi"));
-      else if (i == 4) display.print(F("Controle IR (P2)"));
-      else if (i == 5) { display.print(F("Principal: ")); display.print(controlePrincipalP2 ? F("P2 (TV)") : F("P1")); }
-      else if (i == 6) display.print(F("Resetar EEPROM"));
-      else if (i == 7) display.print(F("Voltar"));
+      if (i == 0) { display.print("Som: "); display.print(somLigado ? F("ON") : F("OFF")); }
+      else if (i == 1) { display.print("Inv. X: "); display.print(inverterEixoX ? F("SIM") : F("NAO")); }
+      else if (i == 2) { display.print("Norm. Y: "); display.print(inverterEixoY ? F("SIM") : F("NAO")); }
+      else if (i == 3) display.print("Atualizar Wi-Fi");
+      else if (i == 4) display.print("Controle IR (P2)");
+      else if (i == 5) { display.print("Principal: "); display.print(controlePrincipalP2 ? F("P2 (TV)") : F("P1")); }
+      else if (i == 6) display.print("Resetar EEPROM");
+      else if (i == 7) display.print("Voltar");
     }
     display.display();
 
     if (botaoAPressionado() || p2BotaoA) {
       delay(150); while (botaoAPressionado()) delay(10);
-      if (opcaoConfig == 0) { somLigado = !somLigado; salvarDadosSistemaEEPROM(); if (somLigado) tocarSom(pinoBuzzer, 880, 60); }
-      else if (opcaoConfig == 1) { inverterEixoX = !inverterEixoX; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); }
-      else if (opcaoConfig == 2) { inverterEixoY = !inverterEixoY; salvarDadosSistemaEEPROM(); tocarSom(pinoBuzzer, 760, 40); }
-      else if (opcaoConfig == 3) { tocarSom(pinoBuzzer, 820, 40); modoAtualizarWiFi(); }
-      else if (opcaoConfig == 4) { tocarSom(pinoBuzzer, 820, 40); configurarControleIR(); }
-      else if (opcaoConfig == 5) { controlePrincipalP2 = !controlePrincipalP2; tocarSom(pinoBuzzer, 860, 40); salvarDadosSistemaEEPROM(); }
-      else if (opcaoConfig == 6) { tocarSom(pinoBuzzer, 640, 40); confirmarResetEEPROM(); }
-      else if (opcaoConfig == 7) { tocarSom(pinoBuzzer, 380, 40); return; }
+      if (opcaoConfig == 0) { somLigado = !somLigado; salvarDadosSistemaEEPROM(); if (somLigado) beep(880, 60); }
+      else if (opcaoConfig == 1) { inverterEixoX = !inverterEixoX; salvarDadosSistemaEEPROM(); beep(760, 40); }
+      else if (opcaoConfig == 2) { inverterEixoY = !inverterEixoY; salvarDadosSistemaEEPROM(); beep(760, 40); }
+      else if (opcaoConfig == 3) { beep(820, 40); modoAtualizarWiFi(); }
+      else if (opcaoConfig == 4) { beep(820, 40); configurarControleIR(); }
+      else if (opcaoConfig == 5) { controlePrincipalP2 = !controlePrincipalP2; beep(860, 40); salvarDadosSistemaEEPROM(); }
+      else if (opcaoConfig == 6) { beep(640, 40); confirmarResetEEPROM(); }
+      else if (opcaoConfig == 7) { beep(380, 40); return; }
     }
     delay(10);
   }
@@ -1794,8 +2003,8 @@ void rodarMenuNaTela() {
         somLigado = false;
         noTone(pinoBuzzer);
         salvarDadosSistemaEEPROM();
-        display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-        display.setCursor(16, 26); display.print(F("SOM DESATIVADO!"));
+        telaLimpa();
+        txtAt(16, 26, "SOM DESATIVADO!");
         display.display();
         delay(650);
         continue;
@@ -1810,50 +2019,50 @@ void rodarMenuNaTela() {
         while (botao8Pressionado()) delay(10);
         seqPos = 0;
         tocarMusicaSecreta();
-        display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+        telaLimpa();
         if (!codigoSecretoUsado) {
           codigoSecretoUsado = true;
           boltCoins += 15;
           salvarDadosSistemaEEPROM();
-          display.setCursor(10, 18); display.print(F("CODIGO SECRETO!"));
-          display.setCursor(14, 36); display.print(F("+15 BOLT COINS!"));
+          txtAt(10, 18, "CODIGO SECRETO!");
+          txtAt(14, 36, "+15 BOLT COINS!");
         } else {
-          display.setCursor(10, 26); display.print(F("MUSICA SECRETA!"));
+          txtAt(10, 26, "MUSICA SECRETA!");
         }
         display.display();
         delay(1400);
         continue;
       }
 
-      if (direcao == 1) { categoriaSelecionada = (categoriaSelecionada + 1) % 7; tocarSom(pinoBuzzer, 660, 25); esperarVoltarAoCentro(); }
-      if (direcao == 3) { categoriaSelecionada = (categoriaSelecionada - 1 + 7) % 7; tocarSom(pinoBuzzer, 540, 25); esperarVoltarAoCentro(); }
+      if (direcao == 1) { categoriaSelecionada = (categoriaSelecionada + 1) % 7; beep(660, 25); esperarVoltarAoCentro(); }
+      if (direcao == 3) { categoriaSelecionada = (categoriaSelecionada - 1 + 7) % 7; beep(540, 25); esperarVoltarAoCentro(); }
       if (direcao == 0 || direcao == 2) { esperarVoltarAoCentro(); }
 
       if (!telaDesligadaPorInatividade) {
-        display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-        display.setCursor(0, 2); display.print(F("LV:")); display.print(playerLevel);
-        display.print(F(" | Coins:")); display.print(boltCoins);
-        display.drawFastHLine(0, 12, 128, SSD1306_WHITE);
+        telaLimpa();
+        txtAt(0, 2, "LV:"); display.print(playerLevel);
+        display.print(" | Coins:"); display.print(boltCoins);
+        lnH(0, 12, 128);
         display.setTextSize(2); display.setCursor(0, 24);
         const char* cats[7] = {"> ACAO", "> LOGICA", "> MAPAS", "> ARMAZ.", "> LOJA", "> AJUSTES", "> YOUTUBE"};
         display.print(cats[categoriaSelecionada]);
         display.setTextSize(1);
         if (millis() - tempoBoot <= 5000 && somLigado) {
-          display.setCursor(14, 54); display.print(F("[B] Mudo rapido"));
+          txtAt(14, 54, "[B] Mudo rapido");
         } else {
           int xpNec = playerLevel * 50;
           int barW = constrain((playerXP * 72) / max(1, xpNec), 0, 72);
-          display.setCursor(0, 54); display.print(F("XP"));
-          display.drawRect(16, 55, 74, 7, SSD1306_WHITE);
-          if (barW > 0) display.fillRect(17, 56, barW, 5, SSD1306_WHITE);
-          display.setCursor(93, 54); display.print(playerXP); display.print(F("/")); display.print(xpNec);
+          txtAt(0, 54, "XP");
+          drR(16, 55, 74, 7);
+          if (barW > 0) flR(17, 56, barW, 5);
+          display.setCursor(93, 54); display.print(playerXP); display.print("/"); display.print(xpNec);
         }
         display.display();
       }
 
       if (botaoAPressionado() || p2BotaoA || (botao8Pressionado() && seqPos != 6)) {
         acordarTelaSeDormindo();
-        tocarSom(pinoBuzzer, 880, 50);
+        beep(880, 50);
         while (botaoAPressionado() || botao8Pressionado()) delay(10);
         if (categoriaSelecionada == 4) abrirLojaItens();
         else if (categoriaSelecionada == 5) rodarMenuConfiguracoes();
@@ -1866,12 +2075,12 @@ void rodarMenuNaTela() {
       else if (categoriaSelecionada == 2) limiteMax = limiteMapasAtivo - 1;
       else if (categoriaSelecionada == 3) limiteMax = limiteMapasAtivo - 1;
 
-      if (direcao == 1) { submenuSelecionado = (submenuSelecionado + 1) % (limiteMax + 1); tocarSom(pinoBuzzer, 720, 20); esperarVoltarAoCentro(); }
-      if (direcao == 3) { submenuSelecionado = (submenuSelecionado - 1 + (limiteMax + 1)) % (limiteMax + 1); tocarSom(pinoBuzzer, 600, 20); esperarVoltarAoCentro(); }
-      if (botaoBPressionado()) { tocarSom(pinoBuzzer, 380, 45); delay(200); emSubmenu = false; continue; }
+      if (direcao == 1) { submenuSelecionado = (submenuSelecionado + 1) % (limiteMax + 1); beep(720, 20); esperarVoltarAoCentro(); }
+      if (direcao == 3) { submenuSelecionado = (submenuSelecionado - 1 + (limiteMax + 1)) % (limiteMax + 1); beep(600, 20); esperarVoltarAoCentro(); }
+      if (botaoBPressionado()) { beep(380, 45); delay(200); emSubmenu = false; continue; }
 
       if (direcao == 2) {
-        tocarSom(pinoBuzzer, 820, 30);
+        beep(820, 30);
         esperarVoltarAoCentro();
         if (categoriaSelecionada == 0) mostrarTutorialComScroll(tutoriaisAcao[submenuSelecionado].nome, tutoriaisAcao[submenuSelecionado].explicacao);
         else if (categoriaSelecionada == 1) mostrarTutorialComScroll(tutoriaisRaciocinio[submenuSelecionado].nome, tutoriaisRaciocinio[submenuSelecionado].explicacao);
@@ -1879,20 +2088,20 @@ void rodarMenuNaTela() {
       }
 
       if (!telaDesligadaPorInatividade) {
-        display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-        display.setCursor(0, 2); display.print(F("SELECIONE"));
-        display.setCursor(0, 24); display.print(F(">> "));
+        telaLimpa();
+        txtAt(0, 2, "SELECIONE");
+        txtAt(0, 24, ">> ");
         if (categoriaSelecionada == 0) display.print(tutoriaisAcao[submenuSelecionado].nome);
         else if (categoriaSelecionada == 1) display.print(tutoriaisRaciocinio[submenuSelecionado].nome);
-        else { display.print(F("Slot ")); display.print(submenuSelecionado + 1); }
-        display.setCursor(0, 52); display.print(F("[A/8] Entrar | [B] Voltar"));
+        else { display.print("Slot "); display.print(submenuSelecionado + 1); }
+        txtAt(0, 52, "[A/8] Entrar | [B] Voltar");
         display.display();
       }
 
       if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
         acordarTelaSeDormindo();
-        tocarSom(pinoBuzzer, 980, 50);
-        tocarSom(pinoBuzzer, 1240, 60);
+        beep(980, 50);
+        beep(1240, 60);
         while (botaoAPressionado() || botao8Pressionado()) delay(10);
         return;
       }
@@ -1916,17 +2125,17 @@ int selecionarModoJogo(const char* tituloJogo, const char* opt1, const char* opt
   int opcao = 0;
   while (true) {
     processarControleP2();
-    if (botaoBPressionado()) { tocarSom(pinoBuzzer, 400, 50); delay(200); return -1; }
+    if (botaoBPressionado()) { beep(400, 50); delay(200); return -1; }
     int direcao = lerDirecaoJoystick();
     if (direcao == 0 || direcao == 2 || p2Cima || p2Baixo || botao8Pressionado()) {
-      opcao = 1 - opcao; tocarSom(pinoBuzzer, 500, 30); esperarVoltarAoCentro(); while (botao8Pressionado()) delay(10);
+      opcao = 1 - opcao; beep(500, 30); esperarVoltarAoCentro(); while (botao8Pressionado()) delay(10);
     }
     if (botaoAPressionado() || p2BotaoA) {
-      tocarSom(pinoBuzzer, 800, 80); while (botaoAPressionado()) delay(10); return opcao;
+      beep(800, 80); while (botaoAPressionado()) delay(10); return opcao;
     }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(10, 2); display.print(tituloJogo); display.drawFastHLine(0, 12, 128, SSD1306_WHITE);
-    display.setCursor(10, 24); display.print(F("SELECIONE O MODO:"));
+    telaLimpa();
+    display.setCursor(10, 2); display.print(tituloJogo); lnH(0, 12, 128);
+    txtAt(10, 24, "SELECIONE O MODO:");
     display.setCursor(15, 38); display.print(opcao == 0 ? F("> ") : F("  ")); display.print(opt1);
     display.setCursor(15, 50); display.print(opcao == 1 ? F("> ") : F("  ")); display.print(opt2);
     display.display(); esperarFrameMillis(20);
@@ -1952,11 +2161,11 @@ void jogarSnake() {
     xSnake[0] += dirX; ySnake[0] += dirY;
     if (xSnake[0] < 0) xSnake[0] = 124; if (xSnake[0] > 124) xSnake[0] = 0;
     if (ySnake[0] < 12) ySnake[0] = 60; if (ySnake[0] > 60) ySnake[0] = 12;
-    if (abs(xSnake[0] - comidX) < 5 && abs(ySnake[0] - comidY) < 5) { pontos++; if (tamanho < 50) tamanho++; comidX = random(10, 118); comidY = random(15, 55); tocarSom(pinoBuzzer, 1000, 50); }
-    for (int i = 1; i < tamanho; i++) if (xSnake[0] == xSnake[i] && ySnake[0] == ySnake[i]) { tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, pontos), "GAME OVER"); return; }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("Pts:")); display.print(pontos); display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
-    display.fillRect(comidX, comidY, 3, 3, SSD1306_WHITE);
+    if (abs(xSnake[0] - comidX) < 5 && abs(ySnake[0] - comidY) < 5) { pontos++; if (tamanho < 50) tamanho++; comidX = random(10, 118); comidY = random(15, 55); beep(1000, 50); }
+    for (int i = 1; i < tamanho; i++) if (xSnake[0] == xSnake[i] && ySnake[0] == ySnake[i]) { beep(150, 400); darCoins(max(1, pontos), "GAME OVER"); return; }
+    telaLimpa();
+    txtAt(0, 0, "Pts:"); display.print(pontos); lnH(0, 10, 128);
+    flR(comidX, comidY, 3, 3);
     for (int i = 0; i < tamanho; i++) desenharPlayerEmJogo(xSnake[i], ySnake[i]);
     display.display(); delay(100);
   }
@@ -1981,41 +2190,41 @@ void jogarPong() {
       else if (bY > p2Y + 8 && p2Y < 48) p2Y += 2;
     }
     bX += vX; bY += vY;
-    if (bY <= 12 || bY >= 61) { vY = -vY; tocarSom(pinoBuzzer, 500, 15); }
-    if (bX <= 8 && bY >= p1Y && bY <= p1Y + 16) { vX = abs(vX); tocarSom(pinoBuzzer, 800, 20); }
-    if (bX >= 118 && bY >= p2Y && bY <= p2Y + 16) { vX = -abs(vX); tocarSom(pinoBuzzer, 800, 20); }
-    if (bX < 0) { pts2++; bX = 64; bY = 34; vX = 3; tocarSom(pinoBuzzer, 220, 100); }
-    if (bX > 128) { pts1++; bX = 64; bY = 34; vX = -3; tocarSom(pinoBuzzer, 1100, 100); }
+    if (bY <= 12 || bY >= 61) { vY = -vY; beep(500, 15); }
+    if (bX <= 8 && bY >= p1Y && bY <= p1Y + 16) { vX = abs(vX); beep(800, 20); }
+    if (bX >= 118 && bY >= p2Y && bY <= p2Y + 16) { vX = -abs(vX); beep(800, 20); }
+    if (bX < 0) { pts2++; bX = 64; bY = 34; vX = 3; beep(220, 100); }
+    if (bX > 128) { pts1++; bX = 64; bY = 34; vX = -3; beep(1100, 100); }
     if (pts1 >= 5) { darCoins(15, "P1 VENCEU!"); return; }
     if (pts2 >= 5) { darCoins(3, modo == 1 ? "P2 VENCEU!" : "CPU VENCEU!"); return; }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(44, 0); display.print(pts1); display.print(F(" x ")); display.print(pts2);
-    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
-    display.fillRect(4, p1Y, 3, 16, SSD1306_WHITE);
-    display.fillRect(121, p2Y, 3, 16, SSD1306_WHITE);
-    display.fillRect(bX, bY, 3, 3, SSD1306_WHITE);
+    telaLimpa();
+    display.setCursor(44, 0); display.print(pts1); display.print(" x "); display.print(pts2);
+    lnH(0, 10, 128);
+    flR(4, p1Y, 3, 16);
+    flR(121, p2Y, 3, 16);
+    flR(bX, bY, 3, 3);
     display.display(); esperarFrameMillis(25);
   }
 }
 
 void jogarFlappyBird() {
-  float yPassaro = 32, velocidade = 0; const float gravidade = 0.5, pulo = -4.5;
+  float yPassaro = 32, velocidade = 0; const float gravidade = 0.5f, pulo = -4.5f;
   int xCano = 128, yCanoAltura = random(15, 35), larguraCano = 12, abertura = 25, pontos = 0;
   while (true) {
     atualizarMusicaFundo(false);
     processarControleP2();
     if (verificarPauseOuSair(true, true) || botaoBPressionado()) { pararMusicaFundo(); return; }
-    if (lerDirecaoJoystick() == 0 || botaoAPressionado() || p2BotaoA || botao8Pressionado()) { velocidade = pulo; tocarSom(pinoBuzzer, 800, 30); }
+    if (lerDirecaoJoystick() == 0 || botaoAPressionado() || p2BotaoA || botao8Pressionado()) { velocidade = pulo; beep(800, 30); }
     velocidade += gravidade; yPassaro += velocidade; xCano -= 3;
-    if (xCano < -larguraCano) { xCano = 128; yCanoAltura = random(15, 35); pontos++; tocarSom(pinoBuzzer, 1200, 40); }
+    if (xCano < -larguraCano) { xCano = 128; yCanoAltura = random(15, 35); pontos++; beep(1200, 40); }
     if (yPassaro > 62 || yPassaro < 10 || (xCano < 26 && xCano + larguraCano > 16 && (yPassaro < yCanoAltura || yPassaro > yCanoAltura + abertura))) {
-      tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, pontos * 2), "GAME OVER"); return;
+      beep(150, 400); darCoins(max(1, pontos * 2), "GAME OVER"); return;
     }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("Pts:")); display.print(pontos); display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "Pts:"); display.print(pontos); lnH(0, 10, 128);
     desenharPlayerEmJogo(16, (int)yPassaro);
-    display.fillRect(xCano, 12, larguraCano, yCanoAltura - 12, SSD1306_WHITE);
-    display.fillRect(xCano, yCanoAltura + abertura, larguraCano, 64 - (yCanoAltura + abertura), SSD1306_WHITE);
+    flR(xCano, 12, larguraCano, yCanoAltura - 12);
+    flR(xCano, yCanoAltura + abertura, larguraCano, 64 - (yCanoAltura + abertura));
     display.display(); esperarFrameMillis(30);
   }
 }
@@ -2030,19 +2239,19 @@ void jogarBreakout() {
     int direcao = lerDirecaoJoystick();
     if (direcao == 3 && xRaquete > 0) xRaquete -= 4; if (direcao == 1 && xRaquete < 104) xRaquete += 4;
     xBola += velX; yBola += velY;
-    if (xBola <= 0 || xBola >= 126) { velX = -velX; tocarSom(pinoBuzzer, 500, 20); }
-    if (yBola <= 12) { velY = -velY; tocarSom(pinoBuzzer, 500, 20); }
-    if (yBola >= 56 && yBola <= 60 && xBola >= xRaquete && xBola <= xRaquete + 24) { velY = -velY; tocarSom(pinoBuzzer, 800, 30); }
-    if (yBola > 64) { tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, pontos), "GAME OVER"); return; }
+    if (xBola <= 0 || xBola >= 126) { velX = -velX; beep(500, 20); }
+    if (yBola <= 12) { velY = -velY; beep(500, 20); }
+    if (yBola >= 56 && yBola <= 60 && xBola >= xRaquete && xBola <= xRaquete + 24) { velY = -velY; beep(800, 30); }
+    if (yBola > 64) { beep(150, 400); darCoins(max(1, pontos), "GAME OVER"); return; }
     int bx = xBola / 13, by = (yBola - 15) / 5;
     if (by >= 0 && by < 4 && bx >= 0 && bx < 10 && blocos[by][bx]) {
-      blocos[by][bx] = false; velY = -velY; pontos++; tocarSom(pinoBuzzer, 1000, 40);
+      blocos[by][bx] = false; velY = -velY; pontos++; beep(1000, 40);
       if (pontos >= 40) { darCoins(40, "ZEROU BREAKOUT!"); return; }
     }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("BREAKOUT Pts:")); display.print(pontos); display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
-    display.fillRect(xRaquete, 58, 24, 4, SSD1306_WHITE); display.fillRect(xBola, yBola, 3, 3, SSD1306_WHITE);
-    for (int i = 0; i < 4; i++) for (int j = 0; j < 10; j++) if (blocos[i][j]) display.fillRect(j * 13 + 1, i * 5 + 14, 11, 4, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "BREAKOUT Pts:"); display.print(pontos); lnH(0, 10, 128);
+    flR(xRaquete, 58, 24, 4); flR(xBola, yBola, 3, 3);
+    for (int i = 0; i < 4; i++) for (int j = 0; j < 10; j++) if (blocos[i][j]) flR(j * 13 + 1, i * 5 + 14, 11, 4);
     display.display(); esperarFrameMillis(25);
   }
 }
@@ -2055,61 +2264,61 @@ void jogarInvasaoEspacial() {
     if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
     int direcao = lerDirecaoJoystick();
     if (direcao == 3 && xNave > 0) xNave -= 3; if (direcao == 1 && xNave < 120) xNave += 3;
-    if ((direcao == 0 || botaoAPressionado() || p2BotaoA || botao8Pressionado()) && yTiro < 0) { xTiro = xNave + 4; yTiro = 50; tocarSom(pinoBuzzer, 880, 40); }
+    if ((direcao == 0 || botaoAPressionado() || p2BotaoA || botao8Pressionado()) && yTiro < 0) { xTiro = xNave + 4; yTiro = 50; beep(880, 40); }
     if (yTiro >= 0) { yTiro -= 5; if (yTiro < 12) yTiro = -1; }
     alienX += dirAlien; if (alienX > 112 || alienX < 5) dirAlien = -dirAlien;
     if (random(0, 50) == 0 && yTiroAlien < 0) { xTiroAlien = alienX + 5; yTiroAlien = alienY + 6; }
-    if (yTiro >= alienY && yTiro <= alienY + 6 && xTiro >= alienX && xTiro <= alienX + 10) { pontos++; yTiro = -1; alienX = random(10, 90); tocarSom(pinoBuzzer, 1200, 80); }
+    if (yTiro >= alienY && yTiro <= alienY + 6 && xTiro >= alienX && xTiro <= alienX + 10) { pontos++; yTiro = -1; alienX = random(10, 90); beep(1200, 80); }
     if (yTiroAlien >= 0) {
       yTiroAlien += 3;
       if (yTiroAlien >= 54 && xTiroAlien >= xNave && xTiroAlien <= xNave + 10) {
-        vidas--; yTiroAlien = -1; tocarSom(pinoBuzzer, 150, 400);
+        vidas--; yTiroAlien = -1; beep(150, 400);
         if (vidas <= 0) { darCoins(max(1, pontos * 2), "GAME OVER"); return; }
       }
       if (yTiroAlien > 64) yTiroAlien = -1;
     }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("Pts:")); display.print(pontos); display.print(F(" V:")); display.print(vidas); display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
-    display.fillRect(xNave, 57, 9, 2, SSD1306_WHITE);
-    if (yTiro >= 0) display.drawFastVLine(xTiro, yTiro, 3, SSD1306_WHITE);
-    if (yTiroAlien >= 0) display.drawFastVLine(xTiroAlien, yTiroAlien, 3, SSD1306_WHITE);
-    display.fillRect(alienX, alienY, 10, 6, SSD1306_WHITE); display.display(); esperarFrameMillis(20);
+    telaLimpa();
+    txtAt(0, 0, "Pts:"); display.print(pontos); display.print(" V:"); display.print(vidas); lnH(0, 10, 128);
+    flR(xNave, 57, 9, 2);
+    if (yTiro >= 0) lnV(xTiro, yTiro, 3);
+    if (yTiroAlien >= 0) lnV(xTiroAlien, yTiroAlien, 3);
+    flR(alienX, alienY, 10, 6); display.display(); esperarFrameMillis(20);
   }
 }
 
 void jogarSemaforo() {
-  display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-  display.setCursor(15, 20); display.print(F("APERTE [A] P/ INICIAR")); display.display();
+  telaLimpa();
+  txtAt(15, 20, "APERTE [A] P/ INICIAR"); display.display();
   while (!botaoAPressionado() && !botao8Pressionado()) { processarControleP2(); if (botaoBPressionado()) return; delay(10); }
   while (botaoAPressionado() || botao8Pressionado()) delay(10);
-  display.clearDisplay(); display.setCursor(30, 25); display.print(F("PREPARE-SE...")); display.display();
+  display.clearDisplay(); txtAt(30, 25, "PREPARE-SE..."); display.display();
   int tempoEspera = random(2000, 6000); unsigned long inicio = millis();
   while (millis() - inicio < (unsigned long)tempoEspera) {
     processarControleP2();
-    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) { tocarSom(pinoBuzzer, 150, 400); darCoins(0, "QUEIMOU LARGADA!"); return; }
+    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) { beep(150, 400); darCoins(0, "QUEIMOU LARGADA!"); return; }
     delay(5);
   }
-  tocarSom(pinoBuzzer, 1200, 200); unsigned long tempoVerde = millis();
-  display.clearDisplay(); display.setCursor(45, 30); display.print(F("JA!")); display.display();
+  beep(1200, 200); unsigned long tempoVerde = millis();
+  display.clearDisplay(); txtAt(45, 30, "JA!"); display.display();
   while (!botaoAPressionado() && !p2BotaoA && !botao8Pressionado()) { processarControleP2(); if (botaoBPressionado()) return; delay(5); }
-  unsigned long tempoReacao = millis() - tempoVerde; tocarSom(pinoBuzzer, 900, 100);
-  display.clearDisplay(); display.setCursor(20, 20); display.print(F("TEMPO: ")); display.print(tempoReacao); display.print(F(" ms")); display.display(); delay(1500);
+  unsigned long tempoReacao = millis() - tempoVerde; beep(900, 100);
+  display.clearDisplay(); txtAt(20, 20, "TEMPO: "); display.print(tempoReacao); display.print(" ms"); display.display(); delay(1500);
   darCoins(tempoReacao < 350 ? 10 : 4, "REFLEXO OK!");
 }
 
 void jogarDinoRun() {
-  float dinoY = 44, velY = 0; const float gravidade = 0.6, pulo = -5.5; bool noChao = true; int cactoX = 128, pontos = 0;
+  float dinoY = 44, velY = 0; const float gravidade = 0.6f, pulo = -5.5f; bool noChao = true; int cactoX = 128, pontos = 0;
   while (true) {
     atualizarMusicaFundo(false);
     processarControleP2();
     if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
-    if ((lerDirecaoJoystick() == 0 || botaoAPressionado() || p2BotaoA || botao8Pressionado()) && noChao) { velY = pulo; noChao = false; tocarSom(pinoBuzzer, 700, 30); }
+    if ((lerDirecaoJoystick() == 0 || botaoAPressionado() || p2BotaoA || botao8Pressionado()) && noChao) { velY = pulo; noChao = false; beep(700, 30); }
     velY += gravidade; dinoY += velY; if (dinoY >= 44) { dinoY = 44; velY = 0; noChao = true; }
-    cactoX -= 4; if (cactoX < -8) { cactoX = 128; pontos++; tocarSom(pinoBuzzer, 1000, 30); }
-    if (cactoX < 24 && cactoX > 12 && dinoY >= 38) { tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, pontos * 2), "GAME OVER"); return; }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("Pts:")); display.print(pontos); display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
-    desenharPlayerEmJogo(16, (int)dinoY); display.fillRect(cactoX, 46, 6, 8, SSD1306_WHITE); display.display(); esperarFrameMillis(20);
+    cactoX -= 4; if (cactoX < -8) { cactoX = 128; pontos++; beep(1000, 30); }
+    if (cactoX < 24 && cactoX > 12 && dinoY >= 38) { beep(150, 400); darCoins(max(1, pontos * 2), "GAME OVER"); return; }
+    telaLimpa();
+    txtAt(0, 0, "Pts:"); display.print(pontos); lnH(0, 10, 128);
+    desenharPlayerEmJogo(16, (int)dinoY); flR(cactoX, 46, 6, 8); display.display(); esperarFrameMillis(20);
   }
 }
 
@@ -2132,13 +2341,13 @@ void jogarTetris() {
         py++;
       } else {
         grid[py][px] = 1;
-        tocarSom(pinoBuzzer, 620, 20);
+        beep(620, 20);
         for (int r = GH - 1; r >= 0; r--) {
           bool cheia = true;
           for (int c = 0; c < GW; c++) if (grid[r][c] == 0) cheia = false;
           if (cheia) {
             pontos += 10;
-            tocarSom(pinoBuzzer, 1200, 80);
+            beep(1200, 80);
             for (int rr = r; rr > 0; rr--)
               for (int c = 0; c < GW; c++) grid[rr][c] = grid[rr - 1][c];
             for (int c = 0; c < GW; c++) grid[0][c] = 0;
@@ -2146,17 +2355,17 @@ void jogarTetris() {
           }
         }
         px = 4; py = 0;
-        if (grid[py][px] != 0) { tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, pontos / 2), "GAME OVER"); return; }
+        if (grid[py][px] != 0) { beep(150, 400); darCoins(max(1, pontos / 2), "GAME OVER"); return; }
       }
     }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("TETRIS"));
-    display.setCursor(0, 14); display.print(F("Pts:")); display.print(pontos);
-    display.drawRect(44, 2, GW * 5 + 2, GH * 5 + 2, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "TETRIS");
+    txtAt(0, 14, "Pts:"); display.print(pontos);
+    drR(44, 2, GW * 5 + 2, GH * 5 + 2);
     for (int r = 0; r < GH; r++)
       for (int c = 0; c < GW; c++)
-        if (grid[r][c]) display.fillRect(45 + c * 5, 3 + r * 5, 4, 4, SSD1306_WHITE);
-    display.fillRect(45 + px * 5, 3 + py * 5, 4, 4, SSD1306_WHITE);
+        if (grid[r][c]) flR(45 + c * 5, 3 + r * 5, 4, 4);
+    flR(45 + px * 5, 3 + py * 5, 4, 4);
     display.display(); esperarFrameMillis(20);
   }
 }
@@ -2168,13 +2377,13 @@ void jogarGeometryDash() {
     processarControleP2();
     if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
     int direcao = lerDirecaoJoystick();
-    if ((botaoAPressionado() || direcao == 0 || p2BotaoA || botao8Pressionado()) && noChao) { velY = -6.0; noChao = false; tocarSom(pinoBuzzer, 800, 20); }
-    velY += 0.65; pY += velY; if (pY >= 44) { pY = 44; velY = 0; noChao = true; }
-    obstaculoX -= 5; if (obstaculoX < -8) { obstaculoX = 128; pontos++; tocarSom(pinoBuzzer, 1100, 30); }
-    if (obstaculoX < 24 && obstaculoX > 10 && pY >= 38) { tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, pontos * 2), "BATEU NO ESPINHO!"); return; }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("GEOMETRY DASH | Pts:")); display.print(pontos);
-    display.drawFastHLine(0, 52, 128, SSD1306_WHITE); desenharPlayerEmJogo(16, (int)pY);
+    if ((botaoAPressionado() || direcao == 0 || p2BotaoA || botao8Pressionado()) && noChao) { velY = -6.0f; noChao = false; beep(800, 20); }
+    velY += 0.65f; pY += velY; if (pY >= 44) { pY = 44; velY = 0; noChao = true; }
+    obstaculoX -= 5; if (obstaculoX < -8) { obstaculoX = 128; pontos++; beep(1100, 30); }
+    if (obstaculoX < 24 && obstaculoX > 10 && pY >= 38) { beep(150, 400); darCoins(max(1, pontos * 2), "BATEU NO ESPINHO!"); return; }
+    telaLimpa();
+    txtAt(0, 0, "GEOMETRY DASH | Pts:"); display.print(pontos);
+    lnH(0, 52, 128); desenharPlayerEmJogo(16, (int)pY);
     display.fillTriangle(obstaculoX, 52, obstaculoX + 4, 44, obstaculoX + 8, 52, SSD1306_WHITE); display.display(); esperarFrameMillis(20);
   }
 }
@@ -2195,15 +2404,15 @@ void jogarPacMan() {
     if (fantasmaY < pacY) fantasmaY++; else if (fantasmaY > pacY) fantasmaY--;
     int pCol = (pacX - 8) / 14, pLin = (pacY - 16) / 10;
     if (pLin >= 0 && pLin < 4 && pCol >= 0 && pCol < 8 && pontosMapa[pLin][pCol]) {
-      pontosMapa[pLin][pCol] = false; pontosComidos++; tocarSom(pinoBuzzer, 1200, 15);
+      pontosMapa[pLin][pCol] = false; pontosComidos++; beep(1200, 15);
       if (pontosComidos >= 32) { darCoins(35, "ZEROU PAC-MAN!"); return; }
     }
-    if (abs(pacX - fantasmaX) < 5 && abs(pacY - fantasmaY) < 5) { tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, pontosComidos), "FANTASMA PEGOU!"); return; }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("PAC-MAN | Pts:")); display.print(pontosComidos); display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
-    display.drawRect(4, 14, 120, 48, SSD1306_WHITE);
-    for (int i = 0; i < 4; i++) for (int j = 0; j < 8; j++) if (pontosMapa[i][j]) display.drawPixel(12 + (j * 14), 18 + (i * 10), SSD1306_WHITE);
-    display.fillCircle(pacX, pacY, 3, SSD1306_WHITE); display.fillRect(fantasmaX - 3, fantasmaY - 3, 6, 6, SSD1306_WHITE); display.display(); esperarFrameMillis(30);
+    if (abs(pacX - fantasmaX) < 5 && abs(pacY - fantasmaY) < 5) { beep(150, 400); darCoins(max(1, pontosComidos), "FANTASMA PEGOU!"); return; }
+    telaLimpa();
+    txtAt(0, 0, "PAC-MAN | Pts:"); display.print(pontosComidos); lnH(0, 10, 128);
+    drR(4, 14, 120, 48);
+    for (int i = 0; i < 4; i++) for (int j = 0; j < 8; j++) if (pontosMapa[i][j]) pxW(12 + (j * 14), 18 + (i * 10));
+    flC(pacX, pacY, 3); flR(fantasmaX - 3, fantasmaY - 3, 6, 6); display.display(); esperarFrameMillis(30);
   }
 }
 
@@ -2217,11 +2426,11 @@ void jogarSpaceDodge() {
     if ((dir == 3 || p2Esq) && playerX > 4) playerX -= 4;
     if ((dir == 1 || p2Dir) && playerX < 120) playerX += 4;
     meteoroY += 3;
-    if (meteoroY > 60) { meteoroY = 14; meteoroX = random(8, 120); score++; tocarSom(pinoBuzzer, 1100, 25); }
-    if (meteoroY >= 52 && abs(meteoroX - playerX) < 6) { tocarSom(pinoBuzzer, 160, 400); darCoins(max(1, score / 2), "GAME OVER"); return; }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("DODGE Pts:")); display.print(score); display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
-    display.fillRect(meteoroX, meteoroY, 5, 5, SSD1306_WHITE); desenharPlayerEmJogo(playerX, 54); display.display(); esperarFrameMillis(30);
+    if (meteoroY > 60) { meteoroY = 14; meteoroX = random(8, 120); score++; beep(1100, 25); }
+    if (meteoroY >= 52 && abs(meteoroX - playerX) < 6) { beep(160, 400); darCoins(max(1, score / 2), "GAME OVER"); return; }
+    telaLimpa();
+    txtAt(0, 0, "DODGE Pts:"); display.print(score); lnH(0, 10, 128);
+    flR(meteoroX, meteoroY, 5, 5); desenharPlayerEmJogo(playerX, 54); display.display(); esperarFrameMillis(30);
   }
 }
 
@@ -2234,10 +2443,10 @@ void jogarCoinRush() {
     int dir = lerDirecaoJoystick();
     if ((dir == 0 || p2Cima) && py > 14) py -= 3; if ((dir == 2 || p2Baixo) && py < 58) py += 3;
     if ((dir == 3 || p2Esq) && px > 4) px -= 3; if ((dir == 1 || p2Dir) && px < 120) px += 3;
-    if (abs(px - cx) < 6 && abs(py - cy) < 6) { pontos++; cx = random(10, 118); cy = random(16, 56); tocarSom(pinoBuzzer, 1250, 35); }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("RUSH Pts:")); display.print(pontos); display.setCursor(76, 0); display.print((fim - millis()) / 1000); display.print(F("s"));
-    display.drawFastHLine(0, 10, 128, SSD1306_WHITE); display.fillCircle(cx, cy, 2, SSD1306_WHITE); desenharPlayerEmJogo(px, py); display.display(); esperarFrameMillis(25);
+    if (abs(px - cx) < 6 && abs(py - cy) < 6) { pontos++; cx = random(10, 118); cy = random(16, 56); beep(1250, 35); }
+    telaLimpa();
+    txtAt(0, 0, "RUSH Pts:"); display.print(pontos); display.setCursor(76, 0); display.print((fim - millis()) / 1000); display.print("s");
+    lnH(0, 10, 128); flC(cx, cy, 2); desenharPlayerEmJogo(px, py); display.display(); esperarFrameMillis(25);
   }
   darCoins(pontos * 2, "TEMPO ESGOTADO!");
 }
@@ -2251,23 +2460,23 @@ void jogarCorridaTurbo() {
     processarControleP2();
     if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
     int dir = lerDirecaoJoystick();
-    if ((dir == 3 || p2Esq) && faixaPlayer > 0) { faixaPlayer--; tocarSom(pinoBuzzer, 600, 15); esperarVoltarAoCentro(); }
-    if ((dir == 1 || p2Dir) && faixaPlayer < 2) { faixaPlayer++; tocarSom(pinoBuzzer, 600, 15); esperarVoltarAoCentro(); }
+    if ((dir == 3 || p2Esq) && faixaPlayer > 0) { faixaPlayer--; beep(600, 15); esperarVoltarAoCentro(); }
+    if ((dir == 1 || p2Dir) && faixaPlayer < 2) { faixaPlayer++; beep(600, 15); esperarVoltarAoCentro(); }
     bool turbo = (botaoAPressionado() || p2BotaoA || botao8Pressionado());
     int passo = turbo ? vel + 2 : vel;
     for (int i = 0; i < 2; i++) {
       carroY[i] += passo;
-      if (carroY[i] > 64) { carroY[i] = random(-25, 10); carroFaixa[i] = random(0, 3); score += turbo ? 2 : 1; if (score % 15 == 0 && vel < 6) vel++; tocarSom(pinoBuzzer, 1000, 15); }
-      if (carroFaixa[i] == faixaPlayer && carroY[i] >= 42 && carroY[i] <= 58) { tocarSom(pinoBuzzer, 150, 400); darCoins(max(1, score / 2), "BATEU O CARRO!"); return; }
+      if (carroY[i] > 64) { carroY[i] = random(-25, 10); carroFaixa[i] = random(0, 3); score += turbo ? 2 : 1; if (score % 15 == 0 && vel < 6) vel++; beep(1000, 15); }
+      if (carroFaixa[i] == faixaPlayer && carroY[i] >= 42 && carroY[i] <= 58) { beep(150, 400); darCoins(max(1, score / 2), "BATEU O CARRO!"); return; }
     }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("TURBO Pts:")); display.print(score);
-    if (turbo) { display.setCursor(86, 0); display.print(F("[NITRO]")); }
-    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
-    display.drawFastVLine(28, 12, 52, SSD1306_WHITE); display.drawFastVLine(100, 12, 52, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "TURBO Pts:"); display.print(score);
+    if (turbo) { txtAt(86, 0, "[NITRO]"); }
+    lnH(0, 10, 128);
+    lnV(28, 12, 52); lnV(100, 12, 52);
     int px = 36 + (faixaPlayer * 24);
-    display.fillRect(px, 48, 8, 12, SSD1306_WHITE);
-    for (int i = 0; i < 2; i++) if (carroY[i] >= 10) display.drawRect(36 + (carroFaixa[i] * 24), carroY[i], 8, 12, SSD1306_WHITE);
+    flR(px, 48, 8, 12);
+    for (int i = 0; i < 2; i++) if (carroY[i] >= 10) drR(36 + (carroFaixa[i] * 24), carroY[i], 8, 12);
     display.display(); esperarFrameMillis(30);
   }
 }
@@ -2288,14 +2497,13 @@ void jogarBossFight() {
     for (int k = 0; k < 3; k++) bTiroY[k] = -1;
 
     // Tela de apresentacao do boss
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(26, 16); display.print(F("BOSS ")); display.print(bIdx + 1); display.print(F("/4"));
+    telaLimpa();
+    txtAt(26, 16, "BOSS "); display.print(bIdx + 1); display.print("/4");
     display.setTextSize(2);
     display.setCursor(8, 32); display.print(nomesBoss[bIdx]);
     display.display();
-    tocarSom(pinoBuzzer, 320 + bIdx * 100, 120);
-    tocarSom(pinoBuzzer, 520 + bIdx * 120, 160);
+    beep(320 + bIdx * 100, 120);
+    beep(520 + bIdx * 120, 160);
     delay(900);
 
     while (bossHP > 0) {
@@ -2308,14 +2516,14 @@ void jogarBossFight() {
       if ((dir == 1 || p2Dir) && px < 116) px += 4;
       if ((dir == 0 || botaoAPressionado() || p2BotaoA || botao8Pressionado()) && tiroY < 0) {
         tiroX = px + 4; tiroY = 50;
-        tocarSom(pinoBuzzer, 950, 18);
+        beep(950, 18);
       }
 
       if (tiroY >= 0) {
         tiroY -= 5;
         if (tiroY <= 24 && tiroX >= bossX && tiroX <= bossX + bossW) {
           bossHP--; tiroY = -1;
-          tocarSom(pinoBuzzer, 1300, 25);
+          beep(1300, 25);
         } else if (tiroY < 10) tiroY = -1;
       }
 
@@ -2350,45 +2558,44 @@ void jogarBossFight() {
           bTiroX[k] += bTiroDx[k];
           if (bTiroY[k] >= 52 && abs(bTiroX[k] - (px + 4)) < 7) {
             vidas--; bTiroY[k] = -1;
-            tocarSom(pinoBuzzer, 150, 260);
+            beep(150, 260);
             if (vidas <= 0) { darCoins(5 + bIdx * 6, "DERROTADO!"); return; }
           }
           if (bTiroY[k] > 64 || bTiroX[k] < 0 || bTiroX[k] > 127) bTiroY[k] = -1;
         }
       }
 
-      display.clearDisplay();
-      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      telaLimpa();
       display.setCursor(0, 0); display.print(nomesBoss[bIdx]);
-      display.setCursor(70, 0); display.print(F("HP:")); display.print(bossHP);
-      display.setCursor(108, 0); display.print(F("V:")); display.print(vidas);
-      display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+      txtAt(70, 0, "HP:"); display.print(bossHP);
+      txtAt(108, 0, "V:"); display.print(vidas);
+      lnH(0, 9, 128);
 
       // Visual diferente para cada boss
       if (bIdx == 0) {
-        display.fillRect(bossX, 14, bossW, 9, SSD1306_WHITE);
+        flR(bossX, 14, bossW, 9);
       } else if (bIdx == 1) {
-        display.fillRect(bossX, 14, 10, 9, SSD1306_WHITE);
-        display.fillRect(bossX + bossW - 10, 14, 10, 9, SSD1306_WHITE);
-        display.drawFastHLine(bossX + 10, 18, bossW - 20, SSD1306_WHITE);
+        flR(bossX, 14, 10, 9);
+        flR(bossX + bossW - 10, 14, 10, 9);
+        lnH(bossX + 10, 18, bossW - 20);
       } else if (bIdx == 2) {
-        display.drawRect(bossX, 13, bossW, 11, SSD1306_WHITE);
-        display.fillRect(bossX + 6, 16, bossW - 12, 5, SSD1306_WHITE);
+        drR(bossX, 13, bossW, 11);
+        flR(bossX + 6, 16, bossW - 12, 5);
       } else {
         display.fillTriangle(bossX, 14, bossX + bossW, 14, bossX + bossW / 2, 25, SSD1306_WHITE);
       }
 
-      display.fillRect(px, 54, 9, 5, SSD1306_WHITE);
-      if (tiroY >= 0) display.drawFastVLine(tiroX, tiroY, 4, SSD1306_WHITE);
-      for (int k = 0; k < 3; k++) if (bTiroY[k] >= 0) display.fillCircle(bTiroX[k], bTiroY[k], 2, SSD1306_WHITE);
+      flR(px, 54, 9, 5);
+      if (tiroY >= 0) lnV(tiroX, tiroY, 4);
+      for (int k = 0; k < 3; k++) if (bTiroY[k] >= 0) flC(bTiroX[k], bTiroY[k], 2);
       display.display();
       esperarFrameMillis(24);
     }
 
     // Bonus entre bosses
     vidas = min(4, vidas + 1);
-    tocarSom(pinoBuzzer, 1100, 120);
-    tocarSom(pinoBuzzer, 1400, 160);
+    beep(1100, 120);
+    beep(1400, 160);
   }
   darCoins(55, "TODOS BOSSES KO!");
 }
@@ -2400,19 +2607,18 @@ void jogarStreetFighter() {
     int d = lerDirecaoJoystick();
     if (d == 0 || d == 2 || p2Cima || p2Baixo || botao8Pressionado()) {
       modo = (modo + 1) % 3;
-      tocarSom(pinoBuzzer, 540, 30);
+      beep(540, 30);
       esperarVoltarAoCentro();
       while (botao8Pressionado()) delay(10);
     }
     if (botaoAPressionado() || p2BotaoA) {
-      tocarSom(pinoBuzzer, 860, 70);
+      beep(860, 70);
       while (botaoAPressionado() || p2BotaoA) delay(10);
       break;
     }
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(8, 2); display.print(F("SF x MK - MODO"));
-    display.drawFastHLine(0, 12, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(8, 2, "SF x MK - MODO");
+    lnH(0, 12, 128);
     const char* modos[3] = {"1P VS CPU", "2P VS PLAYER", "1P VS 2P (GAUNTLET)"};
     for (int i = 0; i < 3; i++) {
       display.setCursor(8, 22 + i * 13);
@@ -2441,12 +2647,12 @@ void jogarStreetFighter() {
       int d = lerDirecaoJoystick();
       if (d == 3 || d == 1) {
         p1Char = (p1Char + (d == 3 ? 3 : 1)) % 4;
-        tocarSom(pinoBuzzer, 620, 25);
+        beep(620, 25);
         esperarVoltarAoCentro();
       }
       if (botaoAPressionado() || botao8Pressionado()) {
         while (botaoAPressionado() || botao8Pressionado()) delay(10);
-        tocarSom(pinoBuzzer, 940, 60);
+        beep(940, 60);
         etapaSel = 1;
         ultimoMovP2 = millis();
       }
@@ -2454,11 +2660,11 @@ void jogarStreetFighter() {
       // Modo 2P: SO o P2 (controle da TV / Serial) escolhe o personagem dele!
       if ((p2Esq || p2Dir) && millis() - ultimoMovP2 > 260) {
         p2Char = (p2Char + (p2Esq ? 3 : 1)) % 4;
-        tocarSom(pinoBuzzer, 620, 25);
+        beep(620, 25);
         ultimoMovP2 = millis();
       }
       if ((p2BotaoA || p2Botao8) && millis() - ultimoMovP2 > 260) {
-        tocarSom(pinoBuzzer, 940, 60);
+        beep(940, 60);
         while (p2BotaoA || p2Botao8) { processarControleP2(); delay(10); }
         break;
       }
@@ -2467,31 +2673,29 @@ void jogarStreetFighter() {
       int d = lerDirecaoJoystick();
       if (d == 3 || d == 1) {
         p2Char = (p2Char + (d == 3 ? 3 : 1)) % 4;
-        tocarSom(pinoBuzzer, 620, 25);
+        beep(620, 25);
         esperarVoltarAoCentro();
       }
       if (botaoAPressionado() || botao8Pressionado()) {
         while (botaoAPressionado() || botao8Pressionado()) delay(10);
-        tocarSom(pinoBuzzer, 940, 60);
+        beep(940, 60);
         break;
       }
     }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    telaLimpa();
     display.setCursor(4, 2);
-    if (etapaSel == 0) display.print(F("ESCOLHA P1"));
+    if (etapaSel == 0) display.print("ESCOLHA P1");
     else display.print(modo == 1 ? F("ESCOLHA P2 (TV)") : F("ESCOLHA RIVAL"));
-    display.drawFastHLine(0, 12, 128, SSD1306_WHITE);
+    lnH(0, 12, 128);
     display.setTextSize(2);
     display.setCursor(12, 20);
     int curC = (etapaSel == 0) ? p1Char : p2Char;
     display.print(nomesChar[curC]);
     display.setTextSize(1);
     display.setCursor(4, 40); display.print(descChar[curC]);
-    display.setCursor(4, 52);
-    display.print(F("P1:")); display.print(nomesChar[p1Char]);
-    display.print(F(" vs ")); display.print(nomesChar[p2Char]);
+    txtAt(4, 52, "P1:"); display.print(nomesChar[p1Char]);
+    display.print(" vs "); display.print(nomesChar[p2Char]);
     display.display();
     esperarFrameMillis(25);
   }
@@ -2525,8 +2729,8 @@ void jogarStreetFighter() {
     }
   };
 
-  tocarSom(pinoBuzzer, 520, 80);
-  tocarSom(pinoBuzzer, 780, 100);
+  beep(520, 80);
+  beep(780, 100);
 
   while (true) {
     atualizarMusicaFundo(false);
@@ -2535,15 +2739,15 @@ void jogarStreetFighter() {
 
     if (botaoBPressionado()) {
       pararMusicaFundo();
-      tocarSom(pinoBuzzer, 320, 120);
+      beep(320, 120);
       delay(200);
       return;
     }
 
     unsigned long decorrido = agora - inicioPartida;
     if (decorrido >= duracaoMs) {
-      if (p1HP >= p2HP) { tocarSom(pinoBuzzer, 1240, 200); darCoins(25, "TEMPO: P1 WINS!"); }
-      else { tocarSom(pinoBuzzer, 220, 300); darCoins(5, "TEMPO: RIVAL!"); }
+      if (p1HP >= p2HP) { beep(1240, 200); darCoins(25, "TEMPO: P1 WINS!"); }
+      else { beep(220, 300); darCoins(5, "TEMPO: RIVAL!"); }
       return;
     }
     int segRestantes = (duracaoMs - decorrido) / 1000 + 1;
@@ -2558,19 +2762,19 @@ void jogarStreetFighter() {
       if (dir1 == 3 && p1X > 8) p1X -= vel1;
       if (dir1 == 1 && p1X < 120) p1X += vel1;
     }
-    if (dir1 == 0 && p1Y >= 54) { p1Vy = -5.8f; tocarSom(pinoBuzzer, 680, 25); }
+    if (dir1 == 0 && p1Y >= 54) { p1Vy = -5.8f; beep(680, 25); }
 
     // Ataque normal no botao A (diferente por personagem)
     if (botaoAPressionado() && agora > p1Cd && !p1Def) {
       p1AtkTipo = (p1Char == 1) ? 2 : 1; // SCORP chute/lanca longa, outros soco/golpe
       p1AtkTimer = 7;
       p1Cd = agora + (p1Char == 3 ? 340 : 260);
-      tocarSom(pinoBuzzer, p1Char == 3 ? 520 : 920, 40);
+      beep(p1Char == 3 ? 520 : 920, 40);
       float alcance = (p1Char == 1) ? 31.0f : (p1Char == 3 ? 25.0f : 27.0f);
       int danoNormal = (p1Char == 3) ? 10 : (p1Char == 1 ? 7 : 8);
       if (abs(p1X - p2X) <= alcance && abs(p1Y - p2Y) < 18) {
         aplicarDano(true, danoNormal, face1 * 8);
-        tocarSom(pinoBuzzer, 1400, 45);
+        beep(1400, 45);
       }
     }
 
@@ -2584,20 +2788,20 @@ void jogarStreetFighter() {
         p1ProjAtivo = true;
         p1ProjX = p1X + face1 * 8;
         p1ProjDir = face1;
-        tocarSom(pinoBuzzer, p1Char == 0 ? 1150 : 1420, 70);
+        beep(p1Char == 0 ? 1150 : 1420, 70);
       } else if (p1Char == 1) {
         // SCORP: Corrente longa (puxa e da dano moderado)
-        tocarSom(pinoBuzzer, 820, 70);
+        beep(820, 70);
         if (abs(p1X - p2X) <= 46.0f && abs(p1Y - p2Y) < 20) {
           aplicarDano(true, 8, -face1 * 12); // puxa o rival pra perto
-          tocarSom(pinoBuzzer, 1300, 50);
+          beep(1300, 50);
         }
       } else {
         // TITAN: Onda de choque no chao (alcance medio, empurra)
-        tocarSom(pinoBuzzer, 240, 100);
+        beep(240, 100);
         if (abs(p1X - p2X) <= 38.0f && p2Y >= 48) {
           aplicarDano(true, 9, face1 * 16);
-          tocarSom(pinoBuzzer, 1100, 50);
+          beep(1100, 50);
         }
       }
     }
@@ -2608,7 +2812,7 @@ void jogarStreetFighter() {
       if (abs(p1ProjX - p2X) < 8 && abs(p2Y - 54) < 16) {
         p1ProjAtivo = false;
         aplicarDano(true, 7, p1ProjDir * 6);
-        tocarSom(pinoBuzzer, 1480, 50);
+        beep(1480, 50);
       } else if (p1ProjX < 0 || p1ProjX > 128) {
         p1ProjAtivo = false;
       }
@@ -2624,12 +2828,12 @@ void jogarStreetFighter() {
       if (p2Cima && p2Y >= 54) p2Vy = -5.8f;
       if (p2BotaoA && agora > p2Cd && !p2Def) {
         p2AtkTipo = (p2Char == 1) ? 2 : 1; p2AtkTimer = 7; p2Cd = agora + 280;
-        tocarSom(pinoBuzzer, 820, 35);
+        beep(820, 35);
         float alc2 = (p2Char == 1) ? 31.0f : 27.0f;
         int dano2 = (p2Char == 3) ? 10 : 7;
         if (abs(p1X - p2X) <= alc2 && abs(p1Y - p2Y) < 18) {
           aplicarDano(false, dano2, face2 * 8);
-          tocarSom(pinoBuzzer, 500, 50);
+          beep(500, 50);
         }
       }
       // Especial / Hadouken do P2 no Botao 8 (cooldown 2.5s)
@@ -2640,18 +2844,18 @@ void jogarStreetFighter() {
           p2ProjAtivo = true;
           p2ProjX = p2X + face2 * 8;
           p2ProjDir = face2;
-          tocarSom(pinoBuzzer, p2Char == 0 ? 1050 : 1320, 70);
+          beep(p2Char == 0 ? 1050 : 1320, 70);
         } else if (p2Char == 1) {
-          tocarSom(pinoBuzzer, 760, 70);
+          beep(760, 70);
           if (abs(p1X - p2X) <= 46.0f && abs(p1Y - p2Y) < 20) {
             aplicarDano(false, 8, -face2 * 12);
-            tocarSom(pinoBuzzer, 520, 50);
+            beep(520, 50);
           }
         } else {
-          tocarSom(pinoBuzzer, 240, 100);
+          beep(240, 100);
           if (abs(p1X - p2X) <= 38.0f && p1Y >= 48) {
             aplicarDano(false, 9, face2 * 16);
-            tocarSom(pinoBuzzer, 460, 50);
+            beep(460, 50);
           }
         }
       }
@@ -2663,7 +2867,7 @@ void jogarStreetFighter() {
         p2ProjX = p2X + face2 * 8;
         p2ProjDir = face2;
         p2AtkTipo = 3; p2AtkTimer = 8;
-        tocarSom(pinoBuzzer, 700, 50);
+        beep(700, 50);
       } else if (abs(dist) > 22 && p2AtkTimer == 0) {
         p2X += (dist > 0 ? -1.8f : 1.8f);
         p2Def = false;
@@ -2672,7 +2876,7 @@ void jogarStreetFighter() {
         else {
           p2Def = false; p2AtkTipo = 1; p2AtkTimer = 7;
           p2Cd = agora + (modo == 2 ? 420 : 560);
-          if (abs(dist) <= 28.0f) { aplicarDano(false, 6, face2 * 8); tocarSom(pinoBuzzer, 460, 45); }
+          if (abs(dist) <= 28.0f) { aplicarDano(false, 6, face2 * 8); beep(460, 45); }
         }
       }
     }
@@ -2682,7 +2886,7 @@ void jogarStreetFighter() {
       if (abs(p2ProjX - p1X) < 8 && abs(p1Y - 54) < 16) {
         p2ProjAtivo = false;
         aplicarDano(false, 6, p2ProjDir * 6);
-        tocarSom(pinoBuzzer, 380, 50);
+        beep(380, 50);
       } else if (p2ProjX < 0 || p2ProjX > 128) {
         p2ProjAtivo = false;
       }
@@ -2704,63 +2908,62 @@ void jogarStreetFighter() {
       rivaisRestantes--;
       if (rivaisRestantes > 0) {
         p2HP = 60; p2X = 112; p2Char = (p2Char + 1) % 4;
-        tocarSom(pinoBuzzer, 1100, 140);
+        beep(1100, 140);
       } else {
-        tocarSom(pinoBuzzer, 1318, 220);
+        beep(1318, 220);
         darCoins(30, "K.O. / FATALITY!");
         return;
       }
     }
     if (p1HP <= 0) {
-      tocarSom(pinoBuzzer, 170, 350);
+      beep(170, 350);
       darCoins(4, "DERROTADO!");
       return;
     }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.drawFastHLine(0, 58, 128, SSD1306_WHITE);
+    telaLimpa();
+    lnH(0, 58, 128);
 
     // Barras de HP e tempo
-    display.drawRect(1, 1, 52, 6, SSD1306_WHITE);
-    display.fillRect(2, 2, max(0, (p1HP * 50) / 65), 4, SSD1306_WHITE);
-    display.drawRect(75, 1, 52, 6, SSD1306_WHITE);
+    drR(1, 1, 52, 6);
+    flR(2, 2, max(0, (p1HP * 50) / 65), 4);
+    drR(75, 1, 52, 6);
     int w2 = max(0, (p2HP * 50) / 65);
-    display.fillRect(76 + (50 - w2), 2, w2, 4, SSD1306_WHITE);
+    flR(76 + (50 - w2), 2, w2, 4);
     display.setCursor(56, 1);
-    if (segRestantes < 10) display.print(F("0"));
+    if (segRestantes < 10) display.print("0");
     display.print(segRestantes);
 
     // Indicador de cooldown do especial (8) do P1
     display.setCursor(2, 9);
-    if (agora >= p1EspCd) display.print(F("[8]OK"));
-    else { display.print(F("CD:")); display.print((p1EspCd - agora) / 1000 + 1); display.print(F("s")); }
+    if (agora >= p1EspCd) display.print("[8]OK");
+    else { display.print("CD:"); display.print((p1EspCd - agora) / 1000 + 1); display.print("s"); }
 
     auto desenharLutadorMK = [&](int x, int y, int dir, int atkTimer, int atkTipo, bool def, bool preenchido, int ch) {
-      display.fillCircle(x, y - 16, 3, SSD1306_WHITE);
-      if (preenchido) display.fillRect(x - 3, y - 12, 6, 9, SSD1306_WHITE);
-      else display.drawRect(x - 3, y - 12, 6, 9, SSD1306_WHITE);
+      flC(x, y - 16, 3);
+      if (preenchido) flR(x - 3, y - 12, 6, 9);
+      else drR(x - 3, y - 12, 6, 9);
 
       if (def) {
-        display.drawFastVLine(x + dir * 5, y - 15, 12, SSD1306_WHITE);
-        display.drawFastVLine(x - 2, y - 3, 7, SSD1306_WHITE);
-        display.drawFastVLine(x + 2, y - 3, 7, SSD1306_WHITE);
+        lnV(x + dir * 5, y - 15, 12);
+        lnV(x - 2, y - 3, 7);
+        lnV(x + 2, y - 3, 7);
         return;
       }
 
       if (atkTimer > 0 && atkTipo == 1) {
         int reach = (ch == 3) ? 16 : 19;
-        display.drawLine(x + dir * 3, y - 10, x + dir * reach, y - 10, SSD1306_WHITE);
-        display.fillRect(x + dir * reach - 2, y - 12, 4, 4, SSD1306_WHITE);
+        drL(x + dir * 3, y - 10, x + dir * reach, y - 10);
+        flR(x + dir * reach - 2, y - 12, 4, 4);
       } else if (atkTimer > 0 && atkTipo == 2) {
-        display.drawLine(x + dir * 3, y - 9, x + dir * 24, y - 9, SSD1306_WHITE);
+        drL(x + dir * 3, y - 9, x + dir * 24, y - 9);
       } else if (atkTimer > 0 && atkTipo == 3) {
-        if (ch == 1) display.drawLine(x + dir * 4, y - 10, x + dir * 36, y - 10, SSD1306_WHITE);
-        else if (ch == 3) display.drawFastHLine(x - 24, 56, 48, SSD1306_WHITE);
-        else display.drawLine(x + dir * 3, y - 10, x + dir * 10, y - 10, SSD1306_WHITE);
+        if (ch == 1) drL(x + dir * 4, y - 10, x + dir * 36, y - 10);
+        else if (ch == 3) lnH(x - 24, 56, 48);
+        else drL(x + dir * 3, y - 10, x + dir * 10, y - 10);
       }
-      display.drawFastVLine(x - 2, y - 3, 7, SSD1306_WHITE);
-      display.drawFastVLine(x + 2, y - 3, 7, SSD1306_WHITE);
+      lnV(x - 2, y - 3, 7);
+      lnV(x + 2, y - 3, 7);
     };
 
     desenharLutadorMK((int)p1X, (int)p1Y, face1, p1AtkTimer, p1AtkTipo, p1Def, false, p1Char);
@@ -2768,12 +2971,12 @@ void jogarStreetFighter() {
 
     // Desenha Hadouken / Bola de Gelo
     if (p1ProjAtivo) {
-      display.drawCircle((int)p1ProjX, 44, 4, SSD1306_WHITE);
-      display.fillCircle((int)p1ProjX, 44, 2, SSD1306_WHITE);
+      drC((int)p1ProjX, 44, 4);
+      flC((int)p1ProjX, 44, 2);
     }
     if (p2ProjAtivo) {
-      display.drawCircle((int)p2ProjX, 44, 4, SSD1306_WHITE);
-      display.fillCircle((int)p2ProjX, 44, 2, SSD1306_WHITE);
+      drC((int)p2ProjX, 44, 4);
+      flC((int)p2ProjX, 44, 2);
     }
 
     display.display();
@@ -2802,26 +3005,25 @@ void jogarPescaria() {
         while (botaoAPressionado() || botao8Pressionado() || p2BotaoA) delay(10);
         if (barX >= zonaX && barX <= zonaX + zonaW) {
           acertos++;
-          tocarSom(pinoBuzzer, 1250, 70);
+          beep(1250, 70);
           zonaX = random(28, 82);
         } else {
           erros++;
-          tocarSom(pinoBuzzer, 200, 120);
+          beep(200, 120);
         }
       }
 
-      display.clearDisplay();
-      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-      display.setCursor(16, 4); display.print(F("CLIQUE [A] NA ZONA!"));
-      display.setCursor(14, 18); display.print(F("Acertos:")); display.print(acertos); display.print(F("/")); display.print(acertosNec);
-      display.setCursor(78, 18); display.print(F("Erros:")); display.print(erros); display.print(F("/2"));
+      telaLimpa();
+      txtAt(16, 4, "CLIQUE [A] NA ZONA!");
+      txtAt(14, 18, "Acertos:"); display.print(acertos); display.print("/"); display.print(acertosNec);
+      txtAt(78, 18, "Erros:"); display.print(erros); display.print("/2");
 
       // Barra e zona alvo
-      display.drawRect(10, 34, 108, 12, SSD1306_WHITE);
-      display.fillRect(zonaX, 35, zonaW, 10, SSD1306_WHITE);
+      drR(10, 34, 108, 12);
+      flR(zonaX, 35, zonaW, 10);
       // Indicador correndo
       display.fillRect(barX - 1, 31, 3, 18, SSD1306_BLACK);
-      display.drawFastVLine(barX, 31, 18, SSD1306_WHITE);
+      lnV(barX, 31, 18);
       display.display();
       esperarFrameMillis(22);
     }
@@ -2847,10 +3049,10 @@ void jogarPescaria() {
           if (minigameFisgar(pTipo[i])) {
             peixesBolsa++;
             valorBolsa += (pTipo[i] == 0 ? 4 : (pTipo[i] == 1 ? 8 : 18));
-            tocarSom(pinoBuzzer, 1400, 90);
+            beep(1400, 90);
           } else {
-            display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-            display.setCursor(22, 28); display.print(F("O PEIXE ESCAPOU!"));
+            telaLimpa();
+            txtAt(22, 28, "O PEIXE ESCAPOU!");
             display.display(); delay(650);
           }
           pX[i] = random(14, 114); pY[i] = random(18, 52); pTipo[i] = random(0, 3);
@@ -2858,10 +3060,10 @@ void jogarPescaria() {
         }
       }
     }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("PESCA:")); display.print(peixesBolsa); display.setCursor(62, 0); display.print(F("Bolsa:")); display.print(valorBolsa);
-    for (int i = 0; i < 4; i++) display.drawCircle(pX[i], pY[i], 3, SSD1306_WHITE);
-    display.drawRect(curX - 4, curY - 4, 9, 9, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "PESCA:"); display.print(peixesBolsa); txtAt(62, 0, "Bolsa:"); display.print(valorBolsa);
+    for (int i = 0; i < 4; i++) drC(pX[i], pY[i], 3);
+    drR(curX - 4, curY - 4, 9, 9);
     display.display(); esperarFrameMillis(25);
   }
 }
@@ -2901,8 +3103,8 @@ void jogarShooter() {
 
     if (botao8Pressionado() && municao < 8) {
       municao = 8;
-      tocarSom(pinoBuzzer, 480, 60);
-      tocarSom(pinoBuzzer, 760, 70);
+      beep(480, 60);
+      beep(760, 70);
       while (botao8Pressionado()) delay(10);
     }
 
@@ -2916,8 +3118,8 @@ void jogarShooter() {
       municao--;
       recuoFrames = 5;
       flashFrames = 3;
-      tocarSom(pinoBuzzer, 1100, 25);
-      tocarSom(pinoBuzzer, 260, 35);
+      beep(1100, 25);
+      beep(260, 35);
 
       for (int i = 0; i < 3; i++) {
         float sx = 64.0f + (alvos[i].yaw - camYaw) * 2.0f;
@@ -2926,7 +3128,7 @@ void jogarShooter() {
         if (hypot(sx - 64.0f, sy - 32.0f) <= raio + 2) {
           int ganho = (alvos[i].dist > 2.0f) ? 10 : 5;
           pontos += ganho;
-          tocarSom(pinoBuzzer, 1450, 45);
+          beep(1450, 45);
           alvos[i].yaw = random(-48, 49);
           alvos[i].pitch = random(-10, 11);
           alvos[i].dist = random(11, 29) / 10.0f;
@@ -2939,23 +3141,21 @@ void jogarShooter() {
     if (recuoFrames > 0) recuoFrames--;
     if (flashFrames > 0) flashFrames--;
 
-    display.clearDisplay();
-    display.setTextSize(1);
-    display.setTextColor(SSD1306_WHITE);
+    telaLimpa();
 
     // HUD topo
-    display.setCursor(0, 0); display.print(F("FPS:")); display.print(pontos);
-    display.setCursor(52, 0); display.print(F("BALA:")); display.print(municao);
-    display.setCursor(102, 0); display.print((fim - millis()) / 1000); display.print(F("s"));
-    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    txtAt(0, 0, "FPS:"); display.print(pontos);
+    txtAt(52, 0, "BALA:"); display.print(municao);
+    display.setCursor(102, 0); display.print((fim - millis()) / 1000); display.print("s");
+    lnH(0, 9, 128);
 
     // Linha do horizonte e grade de perspectiva 3D
     int horizY = constrain(34 - (int)(camPitch * 0.9f), 14, 52);
-    display.drawFastHLine(0, horizY, 128, SSD1306_WHITE);
+    lnH(0, horizY, 128);
     for (int g = -3; g <= 3; g++) {
       int gxTop = 64 + g * 20 - (int)(camYaw * 0.8f);
       int gxBot = 64 + g * 46 - (int)(camYaw * 1.6f);
-      display.drawLine(gxTop, horizY, gxBot, 63, SSD1306_WHITE);
+      drL(gxTop, horizY, gxBot, 63);
     }
 
     // Alvos em 3D (tamanho conforme distancia)
@@ -2965,16 +3165,16 @@ void jogarShooter() {
       int r = constrain((int)(14.0f / alvos[i].dist), 4, 12);
       if (sx + r < 0 || sx - r > 127 || sy + r < 10 || sy - r > 63) continue;
       display.fillCircle(sx, sy, r, SSD1306_BLACK);
-      display.drawCircle(sx, sy, r, SSD1306_WHITE);
-      if (r >= 6) display.drawCircle(sx, sy, r / 2, SSD1306_WHITE);
-      display.fillCircle(sx, sy, 1, SSD1306_WHITE);
+      drC(sx, sy, r);
+      if (r >= 6) drC(sx, sy, r / 2);
+      flC(sx, sy, 1);
     }
 
     // Mira central (crosshair)
-    display.drawFastHLine(59, 32, 4, SSD1306_WHITE);
-    display.drawFastHLine(66, 32, 4, SSD1306_WHITE);
-    display.drawFastVLine(64, 27, 4, SSD1306_WHITE);
-    display.drawFastVLine(64, 34, 4, SSD1306_WHITE);
+    lnH(59, 32, 4);
+    lnH(66, 32, 4);
+    lnV(64, 27, 4);
+    lnV(64, 34, 4);
 
     // Arma em primeira pessoa na base da tela com recuo e flash
     int gunOffX = (dir == 3 ? -3 : (dir == 1 ? 3 : 0));
@@ -2983,20 +3183,19 @@ void jogarShooter() {
     // Cano e corpo da arma em perspectiva
     display.fillTriangle(gx - 10, 64, gx - 4, gunY, gx + 4, gunY, SSD1306_BLACK);
     display.fillTriangle(gx + 10, 64, gx + 4, gunY, gx - 10, 64, SSD1306_BLACK);
-    display.drawLine(gx - 10, 64, gx - 4, gunY, SSD1306_WHITE);
-    display.drawLine(gx + 10, 64, gx + 4, gunY, SSD1306_WHITE);
-    display.drawFastHLine(gx - 4, gunY, 9, SSD1306_WHITE);
-    display.drawFastVLine(gx, gunY - 2, 3, SSD1306_WHITE); // massa de mira
+    drL(gx - 10, 64, gx - 4, gunY);
+    drL(gx + 10, 64, gx + 4, gunY);
+    lnH(gx - 4, gunY, 9);
+    lnV(gx, gunY - 2, 3); // massa de mira
 
     if (flashFrames > 0) {
-      display.drawLine(gx, gunY - 2, gx - 7, gunY - 9, SSD1306_WHITE);
-      display.drawLine(gx, gunY - 2, gx + 7, gunY - 9, SSD1306_WHITE);
-      display.drawLine(gx, gunY - 2, gx, gunY - 12, SSD1306_WHITE);
+      drL(gx, gunY - 2, gx - 7, gunY - 9);
+      drL(gx, gunY - 2, gx + 7, gunY - 9);
+      drL(gx, gunY - 2, gx, gunY - 12);
     }
 
     if (municao == 0) {
-      display.setCursor(32, 13);
-      display.print(F("[8] RECARREGAR"));
+      txtAt(32, 13, "[8] RECARREGAR");
     }
 
     display.display();
@@ -3008,11 +3207,11 @@ void jogarShooter() {
 // --- JOGOS DE RACIOCINIO ---
 
 void desenharSwooshNike(int x, int y) {
-  display.drawLine(x, y + 5, x + 3, y + 8, SSD1306_WHITE);
-  display.drawLine(x + 1, y + 5, x + 3, y + 7, SSD1306_WHITE);
-  display.drawLine(x + 3, y + 8, x + 11, y + 1, SSD1306_WHITE);
-  display.drawLine(x + 3, y + 7, x + 10, y + 1, SSD1306_WHITE);
-  display.drawLine(x + 3, y + 6, x + 9, y + 1, SSD1306_WHITE);
+  drL(x, y + 5, x + 3, y + 8);
+  drL(x + 1, y + 5, x + 3, y + 7);
+  drL(x + 3, y + 8, x + 11, y + 1);
+  drL(x + 3, y + 7, x + 10, y + 1);
+  drL(x + 3, y + 6, x + 9, y + 1);
 }
 
 void jogarJogoDaSenha() {
@@ -3025,24 +3224,24 @@ void jogarJogoDaSenha() {
   int pos = 0;
   int tentativas = 8;
 
-  tocarSom(pinoBuzzer, NOTE_C5, 90);
-  tocarSom(pinoBuzzer, NOTE_E5, 90);
+  beep(NOTE_C5, 90);
+  beep(NOTE_E5, 90);
 
   while (tentativas > 0) {
     atualizarMusicaFundo(true);
     processarControleP2();
     if (botaoBPressionado()) {
       pararMusicaFundo();
-      tocarSom(pinoBuzzer, NOTE_C4, 120);
+      beep(NOTE_C4, 120);
       delay(200);
       return;
     }
 
     int dir = lerDirecaoJoystick();
-    if (dir == 0) { palpite[pos] = (palpite[pos] + 1) % 10; tocarSom(pinoBuzzer, 620, 25); esperarVoltarAoCentro(); }
-    if (dir == 2) { palpite[pos] = (palpite[pos] + 9) % 10; tocarSom(pinoBuzzer, 520, 25); esperarVoltarAoCentro(); }
-    if (dir == 3) { pos = (pos + 3) % 4; tocarSom(pinoBuzzer, 440, 20); esperarVoltarAoCentro(); }
-    if (dir == 1) { pos = (pos + 1) % 4; tocarSom(pinoBuzzer, 480, 20); esperarVoltarAoCentro(); }
+    if (dir == 0) { palpite[pos] = (palpite[pos] + 1) % 10; beep(620, 25); esperarVoltarAoCentro(); }
+    if (dir == 2) { palpite[pos] = (palpite[pos] + 9) % 10; beep(520, 25); esperarVoltarAoCentro(); }
+    if (dir == 3) { pos = (pos + 3) % 4; beep(440, 20); esperarVoltarAoCentro(); }
+    if (dir == 1) { pos = (pos + 1) % 4; beep(480, 20); esperarVoltarAoCentro(); }
 
     if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
       while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
@@ -3076,35 +3275,31 @@ void jogarJogoDaSenha() {
       mostrouFeedback = true;
 
       if (certos == 4) {
-        tocarSom(pinoBuzzer, NOTE_C5, 110);
-        tocarSom(pinoBuzzer, NOTE_E5, 110);
-        tocarSom(pinoBuzzer, NOTE_Gs, 220);
+        beep(NOTE_C5, 110);
+        beep(NOTE_E5, 110);
+        beep(NOTE_Gs, 220);
         darCoins(25, "SENHA QUEBRADA!");
         return;
       }
 
       tentativas--;
       if (certos > 0) {
-        tocarSom(pinoBuzzer, 980, 90);
-        tocarSom(pinoBuzzer, 1240, 120);
+        beep(980, 90);
+        beep(1240, 120);
       } else {
-        tocarSom(pinoBuzzer, 220, 180);
+        beep(220, 180);
       }
     }
 
-    display.clearDisplay();
-    display.setTextSize(1);
-    display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0);
-    display.print(F("SENHA | Tent:"));
+    telaLimpa();
+    txtAt(0, 0, "SENHA | Tent:");
     display.print(tentativas);
-    display.setCursor(92, 0);
-    display.print(F("[A] OK"));
-    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    txtAt(92, 0, "[A] OK");
+    lnH(0, 10, 128);
 
     for (int i = 0; i < 4; i++) {
       int boxX = 8 + i * 29;
-      if (i == pos) display.drawRect(boxX, 14, 20, 24, SSD1306_WHITE);
+      if (i == pos) drR(boxX, 14, 20, 24);
       display.setTextSize(2);
       display.setCursor(boxX + 4, 18);
       display.print(palpite[i]);
@@ -3112,8 +3307,8 @@ void jogarJogoDaSenha() {
       if (mostrouFeedback) {
         display.setTextSize(1);
         if (feedback[i] == 3) desenharSwooshNike(boxX + 4, 44);
-        else if (feedback[i] == 2) { display.setCursor(boxX + 7, 46); display.print(F("*")); }
-        else if (feedback[i] == 1) { display.setCursor(boxX + 7, 46); display.print(F("X")); }
+        else if (feedback[i] == 2) { txtAt(boxX + 7, 46, "*"); }
+        else if (feedback[i] == 1) { txtAt(boxX + 7, 46, "X"); }
       }
     }
     display.display();
@@ -3151,8 +3346,8 @@ namespace XadrezInterno {
       for (int c = 0; c < 6; c++) {
         bool bit = (sprites[idx][r] >> (5 - c)) & 1;
         if (bit) {
-          if (p > 0) display.fillRect(x + c * scale, y + r * scale, scale, scale, SSD1306_WHITE);
-          else if ((r + c) % 2 == 0 || r == 5 || c == 0 || c == 5) display.fillRect(x + c * scale, y + r * scale, scale, scale, SSD1306_WHITE);
+          if (p > 0) flR(x + c * scale, y + r * scale, scale, scale);
+          else if ((r + c) % 2 == 0 || r == 5 || c == 0 || c == 5) flR(x + c * scale, y + r * scale, scale, scale);
         }
       }
     }
@@ -3308,25 +3503,25 @@ void jogarXadrez() {
   unsigned long iaJogaEm = 0;
   const char* statusMsg = "SUA VEZ";
 
-  tocarSom(pinoBuzzer, NOTE_G4, 80);
-  tocarSom(pinoBuzzer, NOTE_C5, 110);
+  beep(NOTE_G4, 80);
+  beep(NOTE_C5, 110);
 
   while (true) {
     atualizarMusicaFundo(true);
     processarControleP2();
     if (botaoBPressionado()) {
       pararMusicaFundo();
-      tocarSom(pinoBuzzer, NOTE_C4, 120);
+      beep(NOTE_C4, 120);
       delay(200);
       return;
     }
 
     if (turnoBrancas) {
       int dir = lerDirecaoJoystick();
-      if (dir == 0) { curR = (curR + 7) % 8; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
-      if (dir == 2) { curR = (curR + 1) % 8; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
-      if (dir == 3) { curC = (curC + 7) % 8; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
-      if (dir == 1) { curC = (curC + 1) % 8; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
+      if (dir == 0) { curR = (curR + 7) % 8; beep(520, 15); esperarVoltarAoCentro(); }
+      if (dir == 2) { curR = (curR + 1) % 8; beep(520, 15); esperarVoltarAoCentro(); }
+      if (dir == 3) { curC = (curC + 7) % 8; beep(520, 15); esperarVoltarAoCentro(); }
+      if (dir == 1) { curC = (curC + 1) % 8; beep(520, 15); esperarVoltarAoCentro(); }
 
       if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
         while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
@@ -3336,16 +3531,16 @@ void jogarXadrez() {
             selR = curR; selC = curC;
             pecaSegurada = board[curR][curC];
             statusMsg = "SOLTAR ONDE?";
-            tocarSom(pinoBuzzer, 880, 45);
+            beep(880, 45);
           } else {
             statusMsg = "SO BRANCAS";
-            tocarSom(pinoBuzzer, 260, 90);
+            beep(260, 90);
           }
         } else {
           if (curR == selR && curC == selC) {
             selR = -1; selC = -1; pecaSegurada = 0;
             statusMsg = "SOLTOU";
-            tocarSom(pinoBuzzer, 420, 40);
+            beep(420, 40);
           } else if (movimentoLegal(board, selR, selC, curR, curC)) {
             bool capturou = (board[curR][curC] != 0);
             board[curR][curC] = board[selR][selC];
@@ -3357,8 +3552,8 @@ void jogarXadrez() {
             iaPensando = true;
             iaJogaEm = millis() + random(500, 2001);
 
-            if (capturou) { tocarSom(pinoBuzzer, 1180, 70); tocarSom(pinoBuzzer, 1420, 90); }
-            else { tocarSom(pinoBuzzer, 760, 60); }
+            if (capturou) { beep(1180, 70); beep(1420, 90); }
+            else { beep(760, 60); }
 
             if (materialInsuficiente(board)) {
               darCoins(12, "EMPATE MATERIAL!");
@@ -3366,12 +3561,12 @@ void jogarXadrez() {
             }
             if (emXeque(board, false)) {
               if (!temMovimentoLegal(board, false)) {
-                tocarSom(pinoBuzzer, NOTE_C5, 120); tocarSom(pinoBuzzer, NOTE_E5, 120); tocarSom(pinoBuzzer, NOTE_Gs, 260);
+                beep(NOTE_C5, 120); beep(NOTE_E5, 120); beep(NOTE_Gs, 260);
                 darCoins(40, "XEQUE-MATE!");
                 return;
               }
               statusMsg = "XEQUE! IA...";
-              tocarSom(pinoBuzzer, 1320, 140);
+              beep(1320, 140);
             } else if (!temMovimentoLegal(board, false)) {
               darCoins(15, "AFOGAMENTO!");
               return;
@@ -3380,7 +3575,7 @@ void jogarXadrez() {
             }
           } else {
             statusMsg = "ILEGAL!";
-            tocarSom(pinoBuzzer, 200, 120);
+            beep(200, 120);
           }
         }
       }
@@ -3408,7 +3603,7 @@ void jogarXadrez() {
       if (br2 == 7 && board[br2][bc2] == -1) board[br2][bc2] = -5;
 
       turnoBrancas = true;
-      tocarSom(pinoBuzzer, capturou ? 460 : 580, capturou ? 90 : 60);
+      beep(capturou ? 460 : 580, capturou ? 90 : 60);
 
       if (materialInsuficiente(board)) {
         darCoins(12, "EMPATE MATERIAL!");
@@ -3416,12 +3611,12 @@ void jogarXadrez() {
       }
       if (emXeque(board, true)) {
         if (!temMovimentoLegal(board, true)) {
-          tocarSom(pinoBuzzer, 180, 350);
+          beep(180, 350);
           darCoins(5, "MATE PRETAS!");
           return;
         }
         statusMsg = "XEQUE EM VC";
-        tocarSom(pinoBuzzer, 320, 160);
+        beep(320, 160);
       } else if (!temMovimentoLegal(board, true)) {
         darCoins(10, "EMPATE!");
         return;
@@ -3430,9 +3625,7 @@ void jogarXadrez() {
       }
     }
 
-    display.clearDisplay();
-    display.setTextSize(1);
-    display.setTextColor(SSD1306_WHITE);
+    telaLimpa();
 
     const int cell = 8;
     for (int r = 0; r < 8; r++) {
@@ -3440,18 +3633,17 @@ void jogarXadrez() {
         int x = c * cell;
         int y = r * cell;
         bool escura = ((r + c) % 2 == 1);
-        if (escura) display.drawRect(x, y, cell, cell, SSD1306_WHITE);
+        if (escura) drR(x, y, cell, cell);
         int8_t p = board[r][c];
         if (p != 0) desenharSpritePeca(x + 1, y + 1, p, 1, escura);
       }
     }
 
-    if (selR != -1) display.drawRect(selC * cell, selR * cell, cell, cell, SSD1306_WHITE);
-    display.drawRect(curC * cell + 1, curR * cell + 1, cell - 2, cell - 2, SSD1306_WHITE);
+    if (selR != -1) drR(selC * cell, selR * cell, cell, cell);
+    drR(curC * cell + 1, curR * cell + 1, cell - 2, cell - 2);
 
-    display.setCursor(68, 1);
-    display.print(F("MAO:"));
-    display.drawRect(68, 10, 20, 20, SSD1306_WHITE);
+    txtAt(68, 1, "MAO:");
+    drR(68, 10, 20, 20);
     int8_t pecaMostrar = (pecaSegurada != 0) ? pecaSegurada : board[curR][curC];
     if (pecaMostrar != 0) {
       desenharSpritePeca(72, 14, pecaMostrar, 2, false);
@@ -3459,11 +3651,10 @@ void jogarXadrez() {
 
     display.setCursor(68, 33);
     if (pecaSegurada != 0) display.print(nomePeca(pecaSegurada));
-    else display.print(F("---"));
+    else display.print("---");
     display.setCursor(68, 44);
     display.print(statusMsg);
-    display.setCursor(68, 55);
-    display.print(F("[B] Sair"));
+    txtAt(68, 55, "[B] Sair");
 
     display.display();
     esperarFrameMillis(25);
@@ -3477,15 +3668,15 @@ void jogarCortaFios() {
     processarControleP2();
     if (botaoBPressionado()) { pararMusicaFundo(); return; }
     int dir = lerDirecaoJoystick();
-    if (dir == 0) { sel = (sel + 3) % 4; tocarSom(pinoBuzzer, 550, 20); esperarVoltarAoCentro(); }
-    if (dir == 2) { sel = (sel + 1) % 4; tocarSom(pinoBuzzer, 500, 20); esperarVoltarAoCentro(); }
+    if (dir == 0) { sel = (sel + 3) % 4; beep(550, 20); esperarVoltarAoCentro(); }
+    if (dir == 2) { sel = (sel + 1) % 4; beep(500, 20); esperarVoltarAoCentro(); }
     if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
-      if (sel == fioCerto) { tocarSom(pinoBuzzer, 1200, 200); darCoins(15, "BOMBA DESARMADA!"); return; }
-      tocarSom(pinoBuzzer, 140, 500); darCoins(0, "BOOM!"); return;
+      if (sel == fioCerto) { beep(1200, 200); darCoins(15, "BOMBA DESARMADA!"); return; }
+      beep(140, 500); darCoins(0, "BOOM!"); return;
     }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("CORTA FIOS"));
+    telaLimpa();
+    txtAt(0, 0, "CORTA FIOS");
     for (int i = 0; i < 4; i++) {
       display.setCursor(12, 18 + i * 11);
       display.print(sel == i ? F("> FIO ") : F("  FIO "));
@@ -3513,21 +3704,21 @@ void jogarCampoMinado() {
 
     if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
-      if (mina[cy][cx]) { tocarSom(pinoBuzzer, 140, 500); darCoins(max(1, seguros), "EXPLODIU!"); return; }
-      if (!revelado[cy][cx]) { revelado[cy][cx] = true; seguros++; tocarSom(pinoBuzzer, 950, 30); }
+      if (mina[cy][cx]) { beep(140, 500); darCoins(max(1, seguros), "EXPLODIU!"); return; }
+      if (!revelado[cy][cx]) { revelado[cy][cx] = true; seguros++; beep(950, 30); }
       if (seguros >= 18) { darCoins(25, "CAMPO LIMPO!"); return; }
     }
 
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("MINAS | Seg:")); display.print(seguros);
+    telaLimpa();
+    txtAt(0, 0, "MINAS | Seg:"); display.print(seguros);
     for (int r = 0; r < 5; r++) {
       for (int c = 0; c < 5; c++) {
         int x = 34 + c * 12, y = 13 + r * 10;
-        if (revelado[r][c]) display.drawRect(x, y, 10, 8, SSD1306_WHITE);
-        else display.fillRect(x, y, 10, 8, SSD1306_WHITE);
+        if (revelado[r][c]) drR(x, y, 10, 8);
+        else flR(x, y, 10, 8);
       }
     }
-    display.drawRect(32 + cx * 12, 11 + cy * 10, 14, 12, SSD1306_WHITE);
+    drR(32 + cx * 12, 11 + cy * 10, 14, 12);
     display.display(); esperarFrameMillis(25);
   }
 }
@@ -3545,7 +3736,7 @@ void jogarJogoDaVelha() {
     if (dir == 1) { cx = (cx + 1) % 3; esperarVoltarAoCentro(); }
     if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
-      if (g[cy][cx] == 0) { g[cy][cx] = turno; turno = -turno; tocarSom(pinoBuzzer, 750, 40); }
+      if (g[cy][cx] == 0) { g[cy][cx] = turno; turno = -turno; beep(750, 40); }
     }
     for (int i = 0; i < 3; i++) {
       int sL = g[i][0] + g[i][1] + g[i][2], sC = g[0][i] + g[1][i] + g[2][i];
@@ -3555,13 +3746,13 @@ void jogarJogoDaVelha() {
     int d1 = g[0][0] + g[1][1] + g[2][2], d2 = g[0][2] + g[1][1] + g[2][0];
     if (d1 == 3 || d2 == 3) { darCoins(15, "X VENCEU!"); return; }
     if (d1 == -3 || d2 == -3) { darCoins(5, "O VENCEU!"); return; }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("VELHA"));
+    telaLimpa();
+    txtAt(0, 0, "VELHA");
     for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) {
       display.setCursor(38 + c * 20, 16 + r * 15);
       display.print(g[r][c] == 1 ? F("X") : (g[r][c] == -1 ? F("O") : F(".")));
     }
-    display.drawRect(35 + cx * 20, 13 + cy * 15, 13, 13, SSD1306_WHITE);
+    drR(35 + cx * 20, 13 + cy * 15, 13, 13);
     display.display(); esperarFrameMillis(25);
   }
 }
@@ -3579,13 +3770,13 @@ void jogarMatematica() {
       if (dir == 2) { pal--; esperarVoltarAoCentro(); }
       if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
         while (botaoAPressionado() || botao8Pressionado()) delay(10);
-        if (pal == resp) { pontos++; tocarSom(pinoBuzzer, 1100, 80); }
-        else { tocarSom(pinoBuzzer, 200, 250); }
+        if (pal == resp) { pontos++; beep(1100, 80); }
+        else { beep(200, 250); }
         break;
       }
-      display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-      display.setCursor(0, 0); display.print(F("MATH ")); display.print(q + 1); display.print(F("/8 Pts:")); display.print(pontos);
-      display.setCursor(16, 20); display.print(a); display.print(F(" + ")); display.print(b); display.print(F(" = ?"));
+      telaLimpa();
+      txtAt(0, 0, "MATH "); display.print(q + 1); display.print("/8 Pts:"); display.print(pontos);
+      display.setCursor(16, 20); display.print(a); display.print(" + "); display.print(b); display.print(" = ?");
       display.setTextSize(2); display.setCursor(44, 38); display.print(pal);
       display.display(); esperarFrameMillis(25);
     }
@@ -3607,10 +3798,10 @@ void jogarDesenhar() {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
       tela[cy][cx] = 1 - tela[cy][cx];
     }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("PIXEL ART [B] Sair"));
-    for (int r = 0; r < 6; r++) for (int c = 0; c < 16; c++) if (tela[r][c]) display.fillRect(c * 8, 13 + r * 8, 6, 6, SSD1306_WHITE);
-    display.drawRect(cx * 8, 13 + cy * 8, 8, 8, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "PIXEL ART [B] Sair");
+    for (int r = 0; r < 6; r++) for (int c = 0; c < 16; c++) if (tela[r][c]) flR(c * 8, 13 + r * 8, 6, 6);
+    drR(cx * 8, 13 + cy * 8, 8, 8);
     display.display(); esperarFrameMillis(25);
   }
 }
@@ -3636,13 +3827,13 @@ void jogar2048() {
       int er = random(0, 4), ec = random(0, 4);
       if (g[er][ec] == 0) g[er][ec] = 2;
       score += 4;
-      tocarSom(pinoBuzzer, 700, 25);
+      beep(700, 25);
     }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("2048 Score:")); display.print(score);
+    telaLimpa();
+    txtAt(0, 0, "2048 Score:"); display.print(score);
     for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) {
       display.setCursor(4 + c * 31, 14 + r * 12);
-      if (g[r][c]) display.print(g[r][c]); else display.print(F("."));
+      if (g[r][c]) display.print(g[r][c]); else display.print(".");
     }
     display.display(); esperarFrameMillis(30);
   }
@@ -3657,7 +3848,7 @@ void jogarMemoria() {
       display.setCursor(48, 22);
       const char* setas[4] = {"^", ">", "v", "<"};
       display.print(setas[seq[i]]); display.display();
-      tocarSom(pinoBuzzer, 500 + seq[i] * 180, 260); delay(160);
+      beep(500 + seq[i] * 180, 260); delay(160);
     }
     for (int i = 0; i < len; i++) {
       int entrada = -1;
@@ -3666,8 +3857,8 @@ void jogarMemoria() {
         entrada = lerDirecaoJoystick(); esperarFrameMillis(15);
       }
       esperarVoltarAoCentro();
-      if (entrada != seq[i]) { tocarSom(pinoBuzzer, 160, 400); darCoins(len * 2, "ERROU SEQ!"); return; }
-      tocarSom(pinoBuzzer, 900, 120);
+      if (entrada != seq[i]) { beep(160, 400); darCoins(len * 2, "ERROU SEQ!"); return; }
+      beep(900, 120);
     }
     len++; delay(500);
   }
@@ -3675,10 +3866,10 @@ void jogarMemoria() {
 }
 
 void jogarReflexoDuplo() {
-  display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-  display.setCursor(10, 24); display.print(F("AGUARDE O AGORA...")); display.display();
+  telaLimpa();
+  txtAt(10, 24, "AGUARDE O AGORA..."); display.display();
   delay(random(1800, 4200));
-  display.clearDisplay(); display.setTextSize(2); display.setCursor(32, 22); display.print(F("AGORA!")); display.display();
+  display.clearDisplay(); display.setTextSize(2); txtAt(32, 22, "AGORA!"); display.display();
   unsigned long t0 = millis();
   while (!botaoAPressionado() && !botao8Pressionado()) { if (botaoBPressionado()) return; delay(5); }
   unsigned long ms = millis() - t0;
@@ -3694,7 +3885,7 @@ void jogarBlackjack() {
     int dir = lerDirecaoJoystick();
     if (dir == 0 || botaoAPressionado() || botao8Pressionado()) {
       esperarVoltarAoCentro(); while (botaoAPressionado() || botao8Pressionado()) delay(10);
-      mao += random(1, 11); tocarSom(pinoBuzzer, 850, 60);
+      mao += random(1, 11); beep(850, 60);
       if (mao > 21) { darCoins(0, "ESTOUROU!"); return; }
       if (mao == 21) { darCoins(25, "BLACKJACK!"); return; }
     }
@@ -3704,10 +3895,10 @@ void jogarBlackjack() {
       else darCoins(2, "BANCA GANHOU");
       return;
     }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("21 | Mao: ")); display.print(mao);
-    display.setCursor(0, 28); display.print(F("[A/Cima] Comprar"));
-    display.setCursor(0, 42); display.print(F("[Dir] Parar"));
+    telaLimpa();
+    txtAt(0, 0, "21 | Mao: "); display.print(mao);
+    txtAt(0, 28, "[A/Cima] Comprar");
+    txtAt(0, 42, "[Dir] Parar");
     display.display(); esperarFrameMillis(25);
   }
 }
@@ -3725,10 +3916,10 @@ void jogarFugaPrisao() {
     if (gy < py) gy += 2; else if (gy > py) gy -= 2;
     passos++;
     if (abs(px - gx) < 5 && abs(py - gy) < 5) { darCoins(max(1, passos / 5), "CAPTURADO!"); return; }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("FUGA ")); display.print(passos); display.print(F("/60"));
+    telaLimpa();
+    txtAt(0, 0, "FUGA "); display.print(passos); display.print("/60");
     desenharPlayerEmJogo(px, py);
-    display.fillRect(gx - 3, gy - 3, 6, 6, SSD1306_WHITE);
+    flR(gx - 3, gy - 3, 6, 6);
     display.display(); esperarFrameMillis(35);
   }
   darCoins(25, "FUGIU!");
@@ -3748,20 +3939,20 @@ void rodarEditorOuJogarMapa(int slotMapa) {
     if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
       mapa[cy][cx] = (mapa[cy][cx] + 1) % 3;
-      tocarSom(pinoBuzzer, 780, 25);
+      beep(780, 25);
     }
-    display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("MAPA ")); display.print(slotMapa + 1);
-    for (int r = 0; r < 6; r++) for (int c = 0; c < 16; c++) if (mapa[r][c] == 1) display.fillRect(c * 8, 14 + r * 8, 6, 6, SSD1306_WHITE);
-    display.drawRect(cx * 8, 14 + cy * 8, 8, 8, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "MAPA "); display.print(slotMapa + 1);
+    for (int r = 0; r < 6; r++) for (int c = 0; c < 16; c++) if (mapa[r][c] == 1) flR(c * 8, 14 + r * 8, 6, 6);
+    drR(cx * 8, 14 + cy * 8, 8, 8);
     display.display(); esperarFrameMillis(25);
   }
 }
 
 void gerenciarArmazenamento(int slot) {
   deletarMapaDaEEPROM(slot);
-  display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-  display.setCursor(16, 28); display.print(F("SLOT ")); display.print(slot + 1); display.print(F(" LIMPO!"));
+  telaLimpa();
+  txtAt(16, 28, "SLOT "); display.print(slot + 1); display.print(" LIMPO!");
   display.display(); delay(1000);
 }
 
@@ -3792,19 +3983,18 @@ void jogarBedWars3D() {
   const char* nomesModo[4] = {"SOLO (4x1)", "DUOS (4x2)", "SQUADS (4x4)", "1v1 (2x1)"};
   while (true) {
     processarControleP2();
-    if (botaoBPressionado() || p2BotaoB) { tocarSom(pinoBuzzer, 380, 40); delay(180); return; }
+    if (botaoBPressionado() || p2BotaoB) { beep(380, 40); delay(180); return; }
     int d = lerDirecaoJoystick();
-    if (d == 2 || d == 1 || p2Baixo || p2Dir) { modoBW = (modoBW + 1) % 4; tocarSom(pinoBuzzer, 620, 25); esperarVoltarAoCentro(); esperarFrameMillis(150); }
-    if (d == 0 || d == 3 || p2Cima || p2Esq) { modoBW = (modoBW + 3) % 4; tocarSom(pinoBuzzer, 540, 25); esperarVoltarAoCentro(); esperarFrameMillis(150); }
+    if (d == 2 || d == 1 || p2Baixo || p2Dir) { modoBW = (modoBW + 1) % 4; beep(620, 25); esperarVoltarAoCentro(); esperarFrameMillis(150); }
+    if (d == 0 || d == 3 || p2Cima || p2Esq) { modoBW = (modoBW + 3) % 4; beep(540, 25); esperarVoltarAoCentro(); esperarFrameMillis(150); }
     if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
       while (botaoAPressionado() || botao8Pressionado() || p2BotaoA) { processarControleP2(); delay(10); }
-      tocarSom(pinoBuzzer, 920, 60);
+      beep(920, 60);
       break;
     }
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(16, 2); display.print(F("BEDWARS 3D - MODO"));
-    display.drawFastHLine(0, 12, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(16, 2, "BEDWARS 3D - MODO");
+    lnH(0, 12, 128);
     for (int i = 0; i < 4; i++) {
       display.setCursor(10, 18 + i * 11);
       display.print(modoBW == i ? F("> ") : F("  "));
@@ -3882,7 +4072,7 @@ void jogarBedWars3D() {
     if (botaoBPressionado() || p2BotaoB) {
       if (bPressStart == 0) bPressStart = agora;
       if (agora - bPressStart > 900) {
-        tocarSom(pinoBuzzer, 360, 50);
+        beep(360, 50);
         return;
       }
     } else {
@@ -3906,8 +4096,8 @@ void jogarBedWars3D() {
 
     float nx = px, ny = py;
     float vel = 0.14f;
-    if (dir == 0 || p2Cima)  { nx += cos(pang) * vel; ny += sin(pang) * vel; }
-    if (dir == 2 || p2Baixo) { nx -= cos(pang) * vel; ny -= sin(pang) * vel; }
+    if (dir == 0 || p2Cima)  { nx += cosf(pang) * vel; ny += sinf(pang) * vel; }
+    if (dir == 2 || p2Baixo) { nx -= cosf(pang) * vel; ny -= sinf(pang) * vel; }
 
     int mx = (int)nx, my = (int)ny;
     if (mx >= 0 && mx < 24 && my >= 0 && my < 24) {
@@ -3920,14 +4110,14 @@ void jogarBedWars3D() {
 
     // Queda no Void (celula == 0)
     if (px < 0 || px >= 24 || py < 0 || py >= 24 || mapa[(int)py][(int)px] == 0) {
-      tocarSom(pinoBuzzer, 160, 140);
+      beep(160, 140);
       if (suaCamaViva) {
         px = 11.5f; py = 20.2f; pang = -1.57f; hp = maxHp;
         msgHud = "CAIU NO VOID! RESPAWN"; msgAte = agora + 1300;
       } else {
-        display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-        display.setCursor(16, 22); display.print(F("ELIMINADO NO VOID!"));
-        display.setCursor(20, 38); display.print(F("Sua cama caiu!"));
+        telaLimpa();
+        txtAt(16, 22, "ELIMINADO NO VOID!");
+        txtAt(20, 38, "Sua cama caiu!");
         display.display(); delay(1800); return;
       }
     }
@@ -3937,8 +4127,8 @@ void jogarBedWars3D() {
     int alvoX = -1, alvoY = -1;
     float alvoDist = 99.0f;
     for (float d = 0.4f; d < 4.2f; d += 0.2f) {
-      int tx = (int)(px + cos(pang) * d);
-      int ty = (int)(py + sin(pang) * d);
+      int tx = (int)(px + cosf(pang) * d);
+      int ty = (int)(py + sinf(pang) * d);
       if (tx < 0 || tx >= 24 || ty < 0 || ty >= 24) break;
       uint8_t c = mapa[ty][tx];
       if (c >= 2 && c <= 5) {
@@ -3964,8 +4154,8 @@ void jogarBedWars3D() {
         while (true) {
           processarControleP2();
           int dl = lerDirecaoJoystick();
-          if (dl == 0 || p2Cima) { itemLoja = (itemLoja + 4) % 5; tocarSom(pinoBuzzer, 620, 20); esperarVoltarAoCentro(); esperarFrameMillis(150); }
-          if (dl == 2 || p2Baixo) { itemLoja = (itemLoja + 1) % 5; tocarSom(pinoBuzzer, 560, 20); esperarVoltarAoCentro(); esperarFrameMillis(150); }
+          if (dl == 0 || p2Cima) { itemLoja = (itemLoja + 4) % 5; beep(620, 20); esperarVoltarAoCentro(); esperarFrameMillis(150); }
+          if (dl == 2 || p2Baixo) { itemLoja = (itemLoja + 1) % 5; beep(560, 20); esperarVoltarAoCentro(); esperarFrameMillis(150); }
           if (botaoBPressionado() || p2BotaoB) {
             while (botaoBPressionado() || p2BotaoB) { processarControleP2(); delay(10); }
             break;
@@ -3978,42 +4168,41 @@ void jogarBedWars3D() {
             else if (itemLoja == 2 && diamante >= 2 && nivelEspada < 2) { diamante -= 2; nivelEspada = 2; comprou = true; }
             else if (itemLoja == 3 && diamante >= 2 && nivelArmadura < 2) { diamante -= 2; nivelArmadura++; comprou = true; }
             else if (itemLoja == 4 && esmeralda >= 2 && nivelEspada < 3) { esmeralda -= 2; nivelEspada = 3; comprou = true; }
-            tocarSom(pinoBuzzer, comprou ? 1046 : 220, 50);
+            beep(comprou ? 1046 : 220, 50);
           }
-          display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-          display.setCursor(0, 0);
-          display.print(F("SHEREX Fe:")); display.print(ferro);
-          display.print(F(" Di:")); display.print(diamante);
-          display.print(F(" Em:")); display.print(esmeralda);
-          display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+          telaLimpa();
+          txtAt(0, 0, "SHEREX Fe:"); display.print(ferro);
+          display.print(" Di:"); display.print(diamante);
+          display.print(" Em:"); display.print(esmeralda);
+          lnH(0, 9, 128);
           for (int i = 0; i < 5; i++) {
             display.setCursor(0, 12 + i * 9);
             display.print(itemLoja == i ? F(">") : F(" "));
             display.print(itensLoja[i]);
           }
-          display.setCursor(0, 56); display.print(F("[A] Comprar  [B] Sair"));
+          txtAt(0, 56, "[A] Comprar  [B] Sair");
           display.display();
           esperarFrameMillis(25);
         }
       } else if (blocos > 0) {
         // Colocar bloco de ponte/parede na frente do jogador
-        int bx = (int)(px + cos(pang) * 1.35f);
-        int by = (int)(py + sin(pang) * 1.35f);
+        int bx = (int)(px + cosf(pang) * 1.35f);
+        int by = (int)(py + sinf(pang) * 1.35f);
         if (bx >= 1 && bx < 23 && by >= 1 && by < 23) {
           if (mapa[by][bx] == 0) {
             mapa[by][bx] = 7; // cria bloco de ponte colocado sobre o void!
             blocos--;
-            tocarSom(pinoBuzzer, 520, 25);
+            beep(520, 25);
             msgHud = "BLOCO PONTE COLOCADO!"; msgAte = agora + 700;
           } else if ((mapa[by][bx] == 1 || mapa[by][bx] == 7) && !(bx == (int)px && by == (int)py)) {
             mapa[by][bx] = 2; // coloca muro/protecao!
             blocos--;
-            tocarSom(pinoBuzzer, 460, 25);
+            beep(460, 25);
             msgHud = "BLOCO COLOCADO!"; msgAte = agora + 700;
           }
         }
       } else {
-        tocarSom(pinoBuzzer, 200, 30);
+        beep(200, 30);
         msgHud = "SEM BLOCOS! VA A LOJA"; msgAte = agora + 900;
       }
     }
@@ -4021,7 +4210,7 @@ void jogarBedWars3D() {
     // BOTAO 8: Bater (atacar bots inimigos ou quebrar cama/bloco inimigo!)
     if ((botao8Pressionado() || p2Botao8) && agora - ultimoAtk > 350) {
       ultimoAtk = agora;
-      tocarSom(pinoBuzzer, 340, 30);
+      beep(340, 30);
       int dano = (nivelEspada == 0) ? 4 : (nivelEspada == 1 ? 6 : (nivelEspada == 2 ? 8 : 11));
       bool acertouBot = false;
 
@@ -4029,14 +4218,14 @@ void jogarBedWars3D() {
         if (!bots[i].vivo) continue;
         float dx = bots[i].x - px, dy = bots[i].y - py;
         float dist = hypot(dx, dy);
-        float angB = atan2(dy, dx) - pang;
+        float angB = atan2f(dy, dx) - pang;
         while (angB > 3.14159f) angB -= 6.28318f;
         while (angB < -3.14159f) angB += 6.28318f;
-        if (dist < 2.6f && fabs(angB) < 0.52f) {
+        if (dist < 2.6f && fabsf(angB) < 0.52f) {
           bots[i].hp -= dano;
           bots[i].x += (dx / max(0.2f, dist)) * 0.55f;
           bots[i].y += (dy / max(0.2f, dist)) * 0.55f;
-          tocarSom(pinoBuzzer, 680, 40);
+          beep(680, 40);
           acertouBot = true;
           if (bots[i].hp <= 0) {
             bots[i].vivo = false;
@@ -4052,20 +4241,20 @@ void jogarBedWars3D() {
         if (alvoMira == 5 && alvoX >= 0) {
           mapa[alvoY][alvoX] = 1;
           camasInimigas--;
-          tocarSom(pinoBuzzer, 1046, 90);
-          tocarSom(pinoBuzzer, 1318, 90);
+          beep(1046, 90);
+          beep(1318, 90);
           msgHud = "CAMA INIMIGA QUEBRADA!"; msgAte = agora + 1500;
           if (camasInimigas <= 0) {
             darCoins(12, "VITORIA BEDWARS 3D!");
-            display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-            display.setCursor(16, 20); display.print(F("VITORIA BEDWARS 3D!"));
-            display.setCursor(14, 38); display.print(F("Todas camas caidas!"));
+            telaLimpa();
+            txtAt(16, 20, "VITORIA BEDWARS 3D!");
+            txtAt(14, 38, "Todas camas caidas!");
             display.display(); delay(2000); return;
           }
         } else if (alvoMira == 2 && alvoX >= 0) {
           mapa[alvoY][alvoX] = 1;
           blocos = min(64, blocos + 1);
-          tocarSom(pinoBuzzer, 400, 30);
+          beep(400, 30);
         }
       }
     }
@@ -4095,14 +4284,14 @@ void jogarBedWars3D() {
         bots[i].ultimoAtk = agora;
         int danoRec = max(1, 5 - nivelArmadura * 2);
         hp -= danoRec;
-        tocarSom(pinoBuzzer, 150, 70);
+        beep(150, 70);
         if (hp <= 0) {
           if (suaCamaViva) {
             px = 11.5f; py = 20.2f; pang = -1.57f; hp = maxHp;
             msgHud = "MORREU! RESPAWN NA CAMA"; msgAte = agora + 1300;
           } else {
-            display.clearDisplay(); display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-            display.setCursor(22, 26); display.print(F("FIM DE JOGO!"));
+            telaLimpa();
+            txtAt(22, 26, "FIM DE JOGO!");
             display.display(); delay(1600); return;
           }
         }
@@ -4112,12 +4301,12 @@ void jogarBedWars3D() {
     // ===== RENDERIZACAO 3D RAYCASTER + CHAO/BORDAS + BLOCOS TEXTURIZADOS =====
     display.clearDisplay();
     // Horizonte pontilhado discreto
-    for (int hx = 0; hx < 128; hx += 4) display.drawPixel(hx, 33, SSD1306_WHITE);
+    for (int hx = 0; hx < 128; hx += 4) pxW(hx, 33);
 
     for (int col = 0; col < 32; col++) {
       float rayAng = (pang - 0.54f) + ((float)col / 31.0f) * 1.08f;
-      float rx = cos(rayAng), ry = sin(rayAng);
-      float cosCorr = cos(rayAng - pang);
+      float rx = cosf(rayAng), ry = sinf(rayAng);
+      float cosCorr = cosf(rayAng - pang);
       if (cosCorr < 0.2f) cosCorr = 0.2f;
       int x0 = col * 4;
 
@@ -4134,8 +4323,8 @@ void jogarBedWars3D() {
         uint8_t c = mapa[ty][tx];
         if (c == 2 || c == 4 || c == 5) {
           hit = c;
-          hitFx = wx - floor(wx);
-          hitFy = wy - floor(wy);
+          hitFx = wx - floorf(wx);
+          hitFy = wy - floorf(wy);
           break;
         }
         dist += 0.15f;
@@ -4160,8 +4349,8 @@ void jogarBedWars3D() {
         if (fx == 0 || fx == 23 || fy == 0 || fy == 23 ||
             mapa[fy][fx - 1] == 0 || mapa[fy][fx + 1] == 0 ||
             mapa[fy - 1][fx] == 0 || mapa[fy + 1][fx] == 0) {
-          float fracX = wx - floor(wx);
-          float fracY = wy - floor(wy);
+          float fracX = wx - floorf(wx);
+          float fracY = wy - floorf(wy);
           if ((fx > 0 && mapa[fy][fx - 1] == 0 && fracX < 0.22f) ||
               (fx < 23 && mapa[fy][fx + 1] == 0 && fracX > 0.78f) ||
               (fy > 0 && mapa[fy - 1][fx] == 0 && fracY < 0.22f) ||
@@ -4172,18 +4361,18 @@ void jogarBedWars3D() {
 
         if (ehBorda) {
           // Borda da ilha / ponte: linha branca forte bem visivel!
-          display.drawFastHLine(x0, y, 4, SSD1306_WHITE);
-          display.drawFastHLine(x0, y + 1, 4, SSD1306_WHITE);
+          lnH(x0, y, 4);
+          lnH(x0, y + 1, 4);
         } else if (fc == 7) {
           // Bloco de ponte colocado pelo jogador: padrao xadrez/tijolo brilhante
-          if (((fx + fy + (y / 2)) & 1) == 0) display.drawFastHLine(x0, y, 3, SSD1306_WHITE);
-          else display.drawPixel(x0 + 1, y, SSD1306_WHITE);
+          if (((fx + fy + (y / 2)) & 1) == 0) lnH(x0, y, 3);
+          else pxW(x0 + 1, y);
         } else if (fc == 6) {
           // Gerador central
-          display.drawFastHLine(x0, y, 3, SSD1306_WHITE);
+          lnH(x0, y, 3);
         } else {
           // Chao normal da ilha: pontilhado leve (contrasta com o void preto e com a borda branca)
-          if (((col + (y / 2)) & 1) == 0) display.drawPixel(x0 + 1, y, SSD1306_WHITE);
+          if (((col + (y / 2)) & 1) == 0) pxW(x0 + 1, y);
         }
       }
 
@@ -4198,24 +4387,24 @@ void jogarBedWars3D() {
         if (hit == 4 || hit == 5) {
           // Cama (bloco baixo preenchido com contorno)
           int bh = min(16, max(4, h));
-          display.fillRect(x0, y0, 4, bh, SSD1306_WHITE);
+          flR(x0, y0, 4, bh);
           display.drawFastHLine(x0, y0 + 1, 4, SSD1306_BLACK);
         } else if (hit == 2) {
           // BLOCO COLOCADO: textura de tijolo/cubo bem clara e solida!
           display.fillRect(x0, y0, 4, h, SSD1306_BLACK); // limpa fundo
-          display.drawFastHLine(x0, y0, 4, SSD1306_WHITE);             // topo solido
-          display.drawFastHLine(x0, y0 + h - 1, 4, SSD1306_WHITE);     // base solida
+          lnH(x0, y0, 4);             // topo solido
+          lnH(x0, y0 + h - 1, 4);     // base solida
           bool aresta = (hitFx < 0.14f || hitFx > 0.86f || hitFy < 0.14f || hitFy > 0.86f);
           if (aresta) {
             // Aresta vertical do cubo bem marcada
-            display.drawFastVLine(x0, y0, h, SSD1306_WHITE);
-            display.drawFastVLine(x0 + 1, y0, h, SSD1306_WHITE);
+            lnV(x0, y0, h);
+            lnV(x0 + 1, y0, h);
           } else {
             // Padrao de tijolos/grade dentro do bloco colocado
             for (int by = y0 + 2; by < y0 + h - 1; by += 4) {
-              display.drawFastHLine(x0, by, 4, SSD1306_WHITE);
-              if ((((by - y0) / 4) & 1) == 0) display.drawPixel(x0 + 1, by + 2, SSD1306_WHITE);
-              else display.drawPixel(x0 + 3, by + 2, SSD1306_WHITE);
+              lnH(x0, by, 4);
+              if ((((by - y0) / 4) & 1) == 0) pxW(x0 + 1, by + 2);
+              else pxW(x0 + 3, by + 2);
             }
           }
         }
@@ -4240,10 +4429,10 @@ void jogarBedWars3D() {
       float dx = lojaX[l] - px, dy = lojaY[l] - py;
       float d = hypot(dx, dy);
       if (d > 11.5f || d < 0.35f) continue;
-      float angL = atan2(dy, dx) - pang;
+      float angL = atan2f(dy, dx) - pang;
       while (angL > 3.14159f) angL -= 6.28318f;
       while (angL < -3.14159f) angL += 6.28318f;
-      if (fabs(angL) > 0.58f) continue;
+      if (fabsf(angL) > 0.58f) continue;
       int col = (int)(((angL + 0.54f) / 1.08f) * 31.0f);
       if (col < 0 || col >= 32 || d >= zBuf[col]) continue;
       int tam = (int)(36.0f / d);
@@ -4256,7 +4445,7 @@ void jogarBedWars3D() {
         uint8_t row = spriteSherex[pyS];
         for (int pxS = 0; pxS < 8; pxS++) {
           if (row & (0x80 >> pxS)) {
-            display.fillRect(sx + pxS * pSize, sy + pyS * pSize, pSize, pSize, SSD1306_WHITE);
+            flR(sx + pxS * pSize, sy + pyS * pSize, pSize, pSize);
           }
         }
       }
@@ -4268,10 +4457,10 @@ void jogarBedWars3D() {
       float dx = bots[i].x - px, dy = bots[i].y - py;
       float d = hypot(dx, dy);
       if (d > 11.0f || d < 0.35f) continue;
-      float angB = atan2(dy, dx) - pang;
+      float angB = atan2f(dy, dx) - pang;
       while (angB > 3.14159f) angB -= 6.28318f;
       while (angB < -3.14159f) angB += 6.28318f;
-      if (fabs(angB) > 0.56f) continue;
+      if (fabsf(angB) > 0.56f) continue;
       int col = (int)(((angB + 0.54f) / 1.08f) * 31.0f);
       if (col < 0 || col >= 32 || d >= zBuf[col]) continue;
       int sh = (int)(36.0f / d);
@@ -4279,7 +4468,7 @@ void jogarBedWars3D() {
       int sw = max(4, sh / 3);
       int sx = col * 4 - sw / 2;
       int sy = 34 - sh / 2;
-      display.fillRect(sx, sy, sw, sh, SSD1306_WHITE);
+      flR(sx, sy, sw, sh);
       if (sw >= 4) {
         display.drawPixel(sx + 1, sy + 2, SSD1306_BLACK);
         display.drawPixel(sx + sw - 2, sy + 2, SSD1306_BLACK);
@@ -4289,7 +4478,7 @@ void jogarBedWars3D() {
     // Mini-mapa 17x17 no canto superior direito (mostra ilhas, pontes e void ao redor!)
     const int mmX = 110, mmY = 10;
     display.fillRect(mmX - 1, mmY - 1, 18, 18, SSD1306_BLACK);
-    display.drawRect(mmX - 1, mmY - 1, 18, 18, SSD1306_WHITE);
+    drR(mmX - 1, mmY - 1, 18, 18);
     for (int dy = -4; dy <= 4; dy++) {
       for (int dx = -4; dx <= 4; dx++) {
         int gx = (int)px + dx, gy = (int)py + dy;
@@ -4297,55 +4486,54 @@ void jogarBedWars3D() {
           int pxM = mmX + (dx + 4) * 2;
           int pyM = mmY + (dy + 4) * 2;
           if (mapa[gy][gx] == 2 || mapa[gy][gx] == 7) {
-            display.fillRect(pxM, pyM, 2, 2, SSD1306_WHITE); // bloco colocado
+            flR(pxM, pyM, 2, 2); // bloco colocado
           } else {
-            display.drawPixel(pxM, pyM, SSD1306_WHITE);      // ilha normal
+            pxW(pxM, pyM);      // ilha normal
           }
         }
       }
     }
     // Jogador piscando no centro do mini-mapa
-    if ((agora / 200) & 1) display.fillRect(mmX + 8, mmY + 8, 2, 2, SSD1306_WHITE);
+    if ((agora / 200) & 1) flR(mmX + 8, mmY + 8, 2, 2);
 
     // Checar se ha VOID bem na frente do jogador (aviso de borda!)
-    int frX = (int)(px + cos(pang) * 0.95f);
-    int frY = (int)(py + sin(pang) * 0.95f);
+    int frX = (int)(px + cosf(pang) * 0.95f);
+    int frY = (int)(py + sinf(pang) * 0.95f);
     bool pertoDoVoid = (frX < 0 || frX >= 24 || frY < 0 || frY >= 24 || mapa[frY][frX] == 0);
 
     // Mira personalizada + Espada na mao direita
     if (mira3DSelecionada == 1) {
-      display.fillRect(63, 32, 3, 3, SSD1306_WHITE);
+      flR(63, 32, 3, 3);
     } else if (mira3DSelecionada == 2) {
-      display.drawRect(61, 30, 7, 7, SSD1306_WHITE);
-      display.drawPixel(64, 33, SSD1306_WHITE);
+      drR(61, 30, 7, 7);
+      pxW(64, 33);
     } else {
-      display.drawFastHLine(62, 33, 5, SSD1306_WHITE);
-      display.drawFastVLine(64, 31, 5, SSD1306_WHITE);
+      lnH(62, 33, 5);
+      lnV(64, 31, 5);
     }
-    display.drawLine(104, 54, 118, 40, SSD1306_WHITE);
+    drL(104, 54, 118, 40);
 
     // HUD superior
     display.fillRect(0, 0, 128, 9, SSD1306_BLACK);
     display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0);
-    display.print(F("HP")); display.print(hp);
-    display.print(F(" Fe")); display.print(ferro);
-    display.print(F(" Bl")); display.print(blocos);
-    display.print(F(" C:")); display.print(camasInimigas);
+    txtAt(0, 0, "HP"); display.print(hp);
+    display.print(" Fe"); display.print(ferro);
+    display.print(" Bl"); display.print(blocos);
+    display.print(" C:"); display.print(camasInimigas);
 
     // HUD inferior (aviso de Loja, Cama ou Borda do Void)
     display.fillRect(0, 55, 128, 9, SSD1306_BLACK);
     display.setCursor(0, 56);
     if (alvoMira == 3 && alvoDist < 3.6f) {
-      display.print(F("[A] LOJA SHEREX!"));
+      display.print("[A] LOJA SHEREX!");
     } else if (alvoMira == 5 && alvoDist < 2.5f) {
-      display.print(F("[8] QUEBRAR CAMA!"));
+      display.print("[8] QUEBRAR CAMA!");
     } else if (pertoDoVoid) {
-      display.print(F("! BORDA VOID [A]PONTE"));
+      display.print("! BORDA VOID [A]PONTE");
     } else if (agora < msgAte) {
       display.print(msgHud);
     } else {
-      display.print(F("A:Bloco 8:Bater B:Sair"));
+      display.print("A:Bloco 8:Bater B:Sair");
     }
 
     display.display();
@@ -4385,7 +4573,7 @@ void jogarAsteroides() {
     if ((botaoAPressionado() || botao8Pressionado() || p2BotaoA) && bx < 0) {
       bx = px; by = py;
       bvx = faceX * 5.0f; bvy = faceY * 5.0f;
-      tocarSom(pinoBuzzer, 1100, 25);
+      beep(1100, 25);
     }
 
     if (bx >= 0) {
@@ -4403,30 +4591,29 @@ void jogarAsteroides() {
       if (bx >= 0 && hypot(bx - ast[i].x, by - ast[i].y) < ast[i].r + 2) {
         bx = -1;
         pontos += 5;
-        tocarSom(pinoBuzzer, 1350, 40);
+        beep(1350, 40);
         ast[i].x = random(0, 2) ? 2 : 125;
         ast[i].y = random(14, 60);
         ast[i].r = random(4, 8);
       }
       if (hypot(px - ast[i].x, py - ast[i].y) < ast[i].r + 3) {
         vidas--;
-        tocarSom(pinoBuzzer, 160, 250);
+        beep(160, 250);
         px = 64; py = 36;
         ast[i].x = 4; ast[i].y = 14;
         if (vidas <= 0) { darCoins(max(1, pontos / 3), "NAVE DESTRUIDA!"); return; }
       }
     }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("AST Pts:")); display.print(pontos);
-    display.setCursor(96, 0); display.print(F("V:")); display.print(vidas);
-    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "AST Pts:"); display.print(pontos);
+    txtAt(96, 0, "V:"); display.print(vidas);
+    lnH(0, 9, 128);
 
-    for (int i = 0; i < 5; i++) display.drawCircle((int)ast[i].x, (int)ast[i].y, ast[i].r, SSD1306_WHITE);
-    if (bx >= 0) display.fillCircle((int)bx, (int)by, 1, SSD1306_WHITE);
-    display.fillCircle((int)px, (int)py, 2, SSD1306_WHITE);
-    display.drawLine((int)px, (int)py, (int)px + faceX * 5, (int)py + faceY * 5, SSD1306_WHITE);
+    for (int i = 0; i < 5; i++) drC((int)ast[i].x, (int)ast[i].y, ast[i].r);
+    if (bx >= 0) flC((int)bx, (int)by, 1);
+    flC((int)px, (int)py, 2);
+    drL((int)px, (int)py, (int)px + faceX * 5, (int)py + faceY * 5);
     display.display();
     esperarFrameMillis(25);
   }
@@ -4447,17 +4634,17 @@ void jogarFrogger() {
     if (botaoBPressionado()) { pararMusicaFundo(); return; }
 
     int dir = lerDirecaoJoystick();
-    if (dir == 0 && fy > 10) { fy -= 8; tocarSom(pinoBuzzer, 680, 18); esperarVoltarAoCentro(); }
-    if (dir == 2 && fy < 56) { fy += 8; tocarSom(pinoBuzzer, 520, 18); esperarVoltarAoCentro(); }
-    if (dir == 3 && fx > 6) { fx -= 8; tocarSom(pinoBuzzer, 600, 15); esperarVoltarAoCentro(); }
-    if (dir == 1 && fx < 120) { fx += 8; tocarSom(pinoBuzzer, 600, 15); esperarVoltarAoCentro(); }
+    if (dir == 0 && fy > 10) { fy -= 8; beep(680, 18); esperarVoltarAoCentro(); }
+    if (dir == 2 && fy < 56) { fy += 8; beep(520, 18); esperarVoltarAoCentro(); }
+    if (dir == 3 && fx > 6) { fx -= 8; beep(600, 15); esperarVoltarAoCentro(); }
+    if (dir == 1 && fx < 120) { fx += 8; beep(600, 15); esperarVoltarAoCentro(); }
 
     for (int i = 0; i < 3; i++) {
       carroX[i] += carroV[i];
       if (carroX[i] > 134) carroX[i] = -14;
       if (carroX[i] < -14) carroX[i] = 134;
       if (abs(fy - carroY[i]) < 4 && abs(fx - (int)carroX[i]) < 10) {
-        vidas--; tocarSom(pinoBuzzer, 160, 260); fx = 64; fy = 56;
+        vidas--; beep(160, 260); fx = 64; fy = 56;
         if (vidas <= 0) { darCoins(max(1, pontos * 3), "ATROPELADO!"); return; }
       }
     }
@@ -4474,26 +4661,25 @@ void jogarFrogger() {
       }
     }
     if (noRio && !emTronco) {
-      vidas--; tocarSom(pinoBuzzer, 180, 260); fx = 64; fy = 56;
+      vidas--; beep(180, 260); fx = 64; fy = 56;
       if (vidas <= 0) { darCoins(max(1, pontos * 3), "CAIU NO RIO!"); return; }
     }
 
     if (fy <= 10) {
       pontos++;
-      tocarSom(pinoBuzzer, 1200, 90);
+      beep(1200, 90);
       fx = 64; fy = 56;
     }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("FROGGER Pts:")); display.print(pontos);
-    display.setCursor(98, 0); display.print(F("V:")); display.print(vidas);
-    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
-    display.drawFastHLine(0, 27, 128, SSD1306_WHITE);
-    display.drawFastHLine(0, 53, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "FROGGER Pts:"); display.print(pontos);
+    txtAt(98, 0, "V:"); display.print(vidas);
+    lnH(0, 9, 128);
+    lnH(0, 27, 128);
+    lnH(0, 53, 128);
 
-    for (int i = 0; i < 3; i++) display.fillRect((int)carroX[i] - 6, carroY[i] - 2, 12, 5, SSD1306_WHITE);
-    for (int i = 0; i < 2; i++) display.drawRect((int)troncoX[i], troncoY[i] - 2, 24, 5, SSD1306_WHITE);
+    for (int i = 0; i < 3; i++) flR((int)carroX[i] - 6, carroY[i] - 2, 12, 5);
+    for (int i = 0; i < 2; i++) drR((int)troncoX[i], troncoY[i] - 2, 24, 5);
     desenharPlayerEmJogo(fx - 2, fy - 2);
     display.display();
     esperarFrameMillis(28);
@@ -4535,7 +4721,7 @@ void jogarBattleRoyale() {
     if ((botaoAPressionado() || botao8Pressionado() || p2BotaoA) && bx < 0 && agora - lastShot > 220) {
       lastShot = agora;
       bx = px; by = py; bvx = faceX * 4.5f; bvy = faceY * 4.5f;
-      tocarSom(pinoBuzzer, 1050, 20);
+      beep(1050, 20);
     }
 
     if (bx >= 0) {
@@ -4546,7 +4732,7 @@ void jogarBattleRoyale() {
     if (temMed && hypot(px - medX, py - medY) < 6) {
       hp = min(100, hp + 35);
       temMed = false;
-      tocarSom(pinoBuzzer, 1300, 60);
+      beep(1300, 60);
     }
 
     if (agora - lastStorm > 350) {
@@ -4554,7 +4740,7 @@ void jogarBattleRoyale() {
       if (stormR > 12.0f) stormR -= 0.7f;
       if (hypot(px - 64.0f, py - 36.0f) > stormR) {
         hp -= 4;
-        tocarSom(pinoBuzzer, 220, 20);
+        beep(220, 20);
       }
       for (int i = 0; i < 7; i++) {
         if (!bots[i].vivo) continue;
@@ -4569,14 +4755,14 @@ void jogarBattleRoyale() {
       vivos++;
       float alvoX = (hypot(bots[i].x - 64.0f, bots[i].y - 36.0f) > stormR - 4) ? 64.0f : px;
       float alvoY = (hypot(bots[i].x - 64.0f, bots[i].y - 36.0f) > stormR - 4) ? 36.0f : py;
-      float ang = atan2(alvoY - bots[i].y, alvoX - bots[i].x);
-      bots[i].x += cos(ang) * 0.75f;
-      bots[i].y += sin(ang) * 0.75f;
+      float ang = atan2f(alvoY - bots[i].y, alvoX - bots[i].x);
+      bots[i].x += cosf(ang) * 0.75f;
+      bots[i].y += sinf(ang) * 0.75f;
 
       if (bx >= 0 && hypot(bx - bots[i].x, by - bots[i].y) < 5) {
         bx = -1;
         bots[i].hp -= 25;
-        tocarSom(pinoBuzzer, 1400, 30);
+        beep(1400, 30);
         if (bots[i].hp <= 0) { bots[i].vivo = false; kills++; }
       }
       if (hypot(px - bots[i].x, py - bots[i].y) < 5) {
@@ -4584,21 +4770,20 @@ void jogarBattleRoyale() {
       }
     }
 
-    if (hp <= 0) { tocarSom(pinoBuzzer, 150, 350); darCoins(max(2, kills * 4), "ELIMINADO!"); return; }
-    if (vivos == 1) { tocarSom(pinoBuzzer, 1200, 200); darCoins(35 + kills * 3, "VITORIA ROYALE!"); return; }
+    if (hp <= 0) { beep(150, 350); darCoins(max(2, kills * 4), "ELIMINADO!"); return; }
+    if (vivos == 1) { beep(1200, 200); darCoins(35 + kills * 3, "VITORIA ROYALE!"); return; }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("HP:")); display.print(hp);
-    display.setCursor(46, 0); display.print(F("K:")); display.print(kills);
-    display.setCursor(82, 0); display.print(F("Vivos:")); display.print(vivos);
-    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "HP:"); display.print(hp);
+    txtAt(46, 0, "K:"); display.print(kills);
+    txtAt(82, 0, "Vivos:"); display.print(vivos);
+    lnH(0, 9, 128);
 
-    display.drawCircle(64, 36, (int)stormR, SSD1306_WHITE);
-    if (temMed) { display.drawFastHLine(medX - 2, medY, 5, SSD1306_WHITE); display.drawFastVLine(medX, medY - 2, 5, SSD1306_WHITE); }
-    for (int i = 0; i < 7; i++) if (bots[i].vivo) display.fillRect((int)bots[i].x - 2, (int)bots[i].y - 2, 4, 4, SSD1306_WHITE);
-    if (bx >= 0) display.fillCircle((int)bx, (int)by, 1, SSD1306_WHITE);
-    display.drawCircle((int)px, (int)py, 2, SSD1306_WHITE);
+    drC(64, 36, (int)stormR);
+    if (temMed) { lnH(medX - 2, medY, 5); lnV(medX, medY - 2, 5); }
+    for (int i = 0; i < 7; i++) if (bots[i].vivo) flR((int)bots[i].x - 2, (int)bots[i].y - 2, 4, 4);
+    if (bx >= 0) flC((int)bx, (int)by, 1);
+    drC((int)px, (int)py, 2);
     display.display();
     esperarFrameMillis(26);
   }
@@ -4620,7 +4805,7 @@ void jogarSubmarino() {
     if (dir == 2 && sy < 58) sy += 3;
     if ((botaoAPressionado() || botao8Pressionado() || p2BotaoA) && tx < 0) {
       tx = 24; ty = sy;
-      tocarSom(pinoBuzzer, 900, 25);
+      beep(900, 25);
     }
 
     if (tx >= 0) { tx += 6; if (tx > 128) tx = -1; }
@@ -4629,7 +4814,7 @@ void jogarSubmarino() {
     if (tesX < -6) { tesX = random(130, 170); tesY = random(16, 56); }
     if (abs(tesX - 18) < 8 && abs(tesY - sy) < 7) {
       pontos += 10;
-      tocarSom(pinoBuzzer, 1320, 50);
+      beep(1320, 50);
       tesX = random(130, 170); tesY = random(16, 56);
     }
 
@@ -4638,27 +4823,26 @@ void jogarSubmarino() {
       if (minaX[i] < -6) { minaX[i] = random(130, 170); minaY[i] = random(16, 58); }
       if (tx >= 0 && abs(tx - minaX[i]) < 7 && abs(ty - minaY[i]) < 6) {
         tx = -1; pontos += 5;
-        tocarSom(pinoBuzzer, 1150, 35);
+        beep(1150, 35);
         minaX[i] = random(130, 170); minaY[i] = random(16, 58);
       }
       if (abs(minaX[i] - 18) < 8 && abs(minaY[i] - sy) < 6) {
-        vidas--; tocarSom(pinoBuzzer, 150, 280);
+        vidas--; beep(150, 280);
         minaX[i] = random(130, 170); minaY[i] = random(16, 58);
         if (vidas <= 0) { darCoins(max(1, pontos / 3), "AFUNDOU!"); return; }
       }
     }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("SUB Pts:")); display.print(pontos);
-    display.setCursor(98, 0); display.print(F("V:")); display.print(vidas);
-    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "SUB Pts:"); display.print(pontos);
+    txtAt(98, 0, "V:"); display.print(vidas);
+    lnH(0, 9, 128);
 
     display.fillRoundRect(12, sy - 3, 12, 6, 2, SSD1306_WHITE);
-    display.drawFastVLine(18, sy - 6, 3, SSD1306_WHITE);
-    if (tx >= 0) display.drawFastHLine(tx, ty, 5, SSD1306_WHITE);
-    display.drawRect(tesX - 3, tesY - 2, 6, 5, SSD1306_WHITE);
-    for (int i = 0; i < 3; i++) display.fillCircle(minaX[i], minaY[i], 3, SSD1306_WHITE);
+    lnV(18, sy - 6, 3);
+    if (tx >= 0) lnH(tx, ty, 5);
+    drR(tesX - 3, tesY - 2, 6, 5);
+    for (int i = 0; i < 3; i++) flC(minaX[i], minaY[i], 3);
     display.display();
     esperarFrameMillis(25);
   }
@@ -4729,38 +4913,37 @@ void jogarLabirinto() {
       if (dir != -1) {
         if (mapas[fase][ny][nx] != 1) {
           px = nx; py = ny;
-          tocarSom(pinoBuzzer, 520, 15);
+          beep(520, 15);
           if (mapas[fase][py][px] == 2 && !temChave) {
             temChave = true;
-            tocarSom(pinoBuzzer, 1200, 90);
+            beep(1200, 90);
           }
           if (mapas[fase][py][px] == 3 && temChave) {
-            tocarSom(pinoBuzzer, 1400, 150);
+            beep(1400, 150);
             break; // proxima fase!
           }
         } else {
-          tocarSom(pinoBuzzer, 200, 25);
+          beep(200, 25);
         }
         esperarVoltarAoCentro();
       }
 
-      display.clearDisplay();
-      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-      display.setCursor(0, 0); display.print(F("F")); display.print(fase + 1); display.print(F("/10 "));
+      telaLimpa();
+      txtAt(0, 0, "F"); display.print(fase + 1); display.print("/10 ");
       display.print(temChave ? F("[OK]") : F("[K?]"));
-      display.setCursor(100, 0); display.print((fim - millis()) / 1000); display.print(F("s"));
-      display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+      display.setCursor(100, 0); display.print((fim - millis()) / 1000); display.print("s");
+      lnH(0, 9, 128);
 
       for (int r = 0; r < 7; r++) {
         for (int c = 0; c < 12; c++) {
           if (abs(c - px) > 2 || abs(r - py) > 2) continue;
           int sx = 16 + c * 8, sy = 11 + r * 7;
-          if (mapas[fase][r][c] == 1) display.fillRect(sx, sy, 7, 6, SSD1306_WHITE);
-          else if (mapas[fase][r][c] == 2 && !temChave) { display.setCursor(sx + 1, sy); display.print(F("K")); }
-          else if (mapas[fase][r][c] == 3) { display.setCursor(sx + 1, sy); display.print(F("E")); }
+          if (mapas[fase][r][c] == 1) flR(sx, sy, 7, 6);
+          else if (mapas[fase][r][c] == 2 && !temChave) { txtAt(sx + 1, sy, "K"); }
+          else if (mapas[fase][r][c] == 3) { txtAt(sx + 1, sy, "E"); }
         }
       }
-      display.fillCircle(16 + px * 8 + 3, 11 + py * 7 + 3, 2, SSD1306_WHITE);
+      flC(16 + px * 8 + 3, 11 + py * 7 + 3, 2);
       display.display();
       esperarFrameMillis(25);
     }
@@ -4788,10 +4971,10 @@ void jogarBatalhaNaval() {
     if (botaoBPressionado()) { pararMusicaFundo(); return; }
 
     int dir = lerDirecaoJoystick();
-    if (dir == 0) { cy = (cy + 5) % 6; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
-    if (dir == 2) { cy = (cy + 1) % 6; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
-    if (dir == 3) { cx = (cx + 5) % 6; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
-    if (dir == 1) { cx = (cx + 1) % 6; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
+    if (dir == 0) { cy = (cy + 5) % 6; beep(520, 15); esperarVoltarAoCentro(); }
+    if (dir == 2) { cy = (cy + 1) % 6; beep(520, 15); esperarVoltarAoCentro(); }
+    if (dir == 3) { cx = (cx + 5) % 6; beep(520, 15); esperarVoltarAoCentro(); }
+    if (dir == 1) { cx = (cx + 1) % 6; beep(520, 15); esperarVoltarAoCentro(); }
 
     if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
       while (botaoAPressionado() || botao8Pressionado() || p2BotaoA) delay(10);
@@ -4799,30 +4982,29 @@ void jogarBatalhaNaval() {
         balas--;
         if (navios[cy][cx] == 1) {
           tiros[cy][cx] = 2; acertos++;
-          tocarSom(pinoBuzzer, 1250, 80);
+          beep(1250, 80);
           if (acertos >= totalAlvos) { darCoins(30, "FROTA AFUNDADA!"); return; }
         } else {
           tiros[cy][cx] = 1;
-          tocarSom(pinoBuzzer, 260, 60);
+          beep(260, 60);
         }
       }
     }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("NAVAL ")); display.print(acertos); display.print(F("/6"));
-    display.setCursor(76, 0); display.print(F("Tiro:")); display.print(balas);
-    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "NAVAL "); display.print(acertos); display.print("/6");
+    txtAt(76, 0, "Tiro:"); display.print(balas);
+    lnH(0, 9, 128);
 
     for (int r = 0; r < 6; r++) {
       for (int c = 0; c < 6; c++) {
         int sx = 28 + c * 12, sy = 12 + r * 8;
-        display.drawRect(sx, sy, 10, 7, SSD1306_WHITE);
-        if (tiros[r][c] == 1) display.drawPixel(sx + 5, sy + 3, SSD1306_WHITE);
-        else if (tiros[r][c] == 2) display.fillRect(sx + 2, sy + 2, 6, 3, SSD1306_WHITE);
+        drR(sx, sy, 10, 7);
+        if (tiros[r][c] == 1) pxW(sx + 5, sy + 3);
+        else if (tiros[r][c] == 2) flR(sx + 2, sy + 2, 6, 3);
       }
     }
-    display.drawRect(27 + cx * 12, 11 + cy * 8, 12, 9, SSD1306_WHITE);
+    drR(27 + cx * 12, 11 + cy * 8, 12, 9);
     display.display();
     esperarFrameMillis(25);
   }
@@ -4892,20 +5074,20 @@ void jogarMinicraft3D() {
       int mx23 = (x2 + x3) / 2, my23 = (y2 + y3) / 2;
       int mx12 = (x1 + x2) / 2, my12 = (y1 + y2) / 2;
       int mx30 = (x3 + x0) / 2, my30 = (y3 + y0) / 2;
-      display.drawLine(mx12, my12, mx30, my30, SSD1306_WHITE);
-      display.drawLine(mx01, my01, (mx01 + mx23) / 2, (my01 + my23) / 2, SSD1306_WHITE);
+      drL(mx12, my12, mx30, my30);
+      drL(mx01, my01, (mx01 + mx23) / 2, (my01 + my23) / 2);
     } else if (tipo == 2) {
       // Madeira: listra vertical no meio
       int mx01 = (x0 + x1) / 2, my01 = (y0 + y1) / 2;
       int mx23 = (x2 + x3) / 2, my23 = (y2 + y3) / 2;
-      display.drawLine(mx01, my01, mx23, my23, SSD1306_WHITE);
+      drL(mx01, my01, mx23, my23);
     } else if (tipo == 3) {
       // Folha: X suave no centro
       int cx = (x0 + x1 + x2 + x3) / 4;
       int cy = (y0 + y1 + y2 + y3) / 4;
-      display.drawPixel(cx, cy, SSD1306_WHITE);
-      display.drawPixel((cx + x0) / 2, (cy + y0) / 2, SSD1306_WHITE);
-      display.drawPixel((cx + x2) / 2, (cy + y2) / 2, SSD1306_WHITE);
+      pxW(cx, cy);
+      pxW((cx + x0) / 2, (cy + y0) / 2);
+      pxW((cx + x2) / 2, (cy + y2) / 2);
     }
   };
 
@@ -4921,8 +5103,8 @@ void jogarMinicraft3D() {
   const char* msgAcao = "";
   unsigned long msgAte = 0;
 
-  tocarSom(pinoBuzzer, NOTE_C5, 70);
-  tocarSom(pinoBuzzer, NOTE_E5, 90);
+  beep(NOTE_C5, 70);
+  beep(NOTE_E5, 90);
 
   while (true) {
     atualizarMusicaFundo(true);
@@ -4963,7 +5145,7 @@ void jogarMinicraft3D() {
       unsigned long dur = agora - bPressStart;
       if (dur >= 1300) {
         pararMusicaFundo();
-        tocarSom(pinoBuzzer, 360, 80);
+        beep(360, 80);
         while (botaoBPressionado()) delay(10);
         return;
       } else if (dur >= 350 && !bJaQuebrouNesteHold) {
@@ -4973,12 +5155,12 @@ void jogarMinicraft3D() {
           if (blocosColocados > 0) blocosColocados--;
           msgAcao = "QUEBROU!";
           msgAte = agora + 700;
-          tocarSom(pinoBuzzer, 300, 45);
-          tocarSom(pinoBuzzer, 200, 45);
+          beep(300, 45);
+          beep(200, 45);
         } else {
           msgAcao = "SEM ALVO";
           msgAte = agora + 500;
-          tocarSom(pinoBuzzer, 180, 35);
+          beep(180, 35);
         }
       }
     } else if (!bDown && bEstavaPressionado) {
@@ -4998,9 +5180,9 @@ void jogarMinicraft3D() {
             blocosColocados++;
             msgAcao = "+BLOCO";
             msgAte = agora + 500;
-            tocarSom(pinoBuzzer, 780, 30);
+            beep(780, 30);
           } else {
-            tocarSom(pinoBuzzer, 240, 30);
+            beep(240, 30);
           }
         }
       }
@@ -5042,7 +5224,7 @@ void jogarMinicraft3D() {
     if (botao8Pressionado() && noChao) {
       vy = 0.30f;
       noChao = false;
-      tocarSom(pinoBuzzer, 680, 25);
+      beep(680, 25);
     }
 
     // Gravidade e colisao vertical (permite pousar em cima de qualquer bloco)
@@ -5074,23 +5256,20 @@ void jogarMinicraft3D() {
     float syaw = sinf(yaw), cyaw = cosf(yaw);
     float spitch = sinf(pitch), cpitch = cosf(pitch);
 
-    display.clearDisplay();
-    display.setTextSize(1);
-    display.setTextColor(SSD1306_WHITE);
+    telaLimpa();
 
     // HUD
     display.setCursor(0, 0);
     if (bDown && (agora - bPressStart) >= 800) {
-      display.print(F("SEGURE P/ SAIR..."));
+      display.print("SEGURE P/ SAIR...");
     } else if (agora < msgAte) {
       display.print(msgAcao);
     } else {
-      display.print(F("MC3D Y:")); display.print((int)py);
-      display.print(F(" B:")); display.print(blocosColocados);
+      display.print("MC3D Y:"); display.print((int)py);
+      display.print(" B:"); display.print(blocosColocados);
     }
-    display.setCursor(86, 0);
-    display.print(F("B:Col/Q"));
-    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    txtAt(86, 0, "B:Col/Q");
+    lnH(0, 9, 128);
 
     int minX = max(0, (int)px - 6), maxX = min(WX - 1, (int)px + 6);
     int minZ = max(0, (int)pz - 6), maxZ = min(WZ - 1, (int)pz + 6);
@@ -5122,7 +5301,7 @@ void jogarMinicraft3D() {
             int a = arestas[e][0], b = arestas[e][1];
             if ((vx[a] < 0 && vx[b] < 0) || (vx[a] > 127 && vx[b] > 127)) continue;
             if ((vy2[a] < 10 && vy2[b] < 10) || (vy2[a] > 63 && vy2[b] > 63)) continue;
-            display.drawLine(vx[a], vy2[a], vx[b], vy2[b], SSD1306_WHITE);
+            drL(vx[a], vy2[a], vx[b], vy2[b]);
           }
 
           // Textura nas faces visiveis quando o bloco esta perto (dist2 <= 25)
@@ -5143,7 +5322,7 @@ void jogarMinicraft3D() {
         int gx, gy;
         if (projetar3D((float)x, 1.0f, (float)z, eyeX, eyeY, eyeZ, syaw, cyaw, spitch, cpitch, gx, gy)) {
           if (gx >= 0 && gx < 128 && gy >= 10 && gy < 64) {
-            display.drawPixel(gx, gy, SSD1306_WHITE);
+            pxW(gx, gy);
           }
         }
       }
@@ -5151,10 +5330,10 @@ void jogarMinicraft3D() {
 
     // Mira central (muda para quadrado se estiver mirando um bloco quebravel)
     if (achouAlvo && hitY >= 1) {
-      display.drawRect(61, 32, 7, 7, SSD1306_WHITE);
+      drR(61, 32, 7, 7);
     } else {
-      display.drawFastHLine(61, 35, 7, SSD1306_WHITE);
-      display.drawFastVLine(64, 32, 7, SSD1306_WHITE);
+      lnH(61, 35, 7);
+      lnV(64, 32, 7);
     }
 
     display.display();
@@ -5281,14 +5460,14 @@ void jogarDoom3D() {
 
     display.clearDisplay();
     display.setTextSize(2); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(16, 10); display.print(F("DOOM 3D"));
+    txtAt(16, 10, "DOOM 3D");
     display.setTextSize(1);
     display.setCursor(8, 34); display.print(nomesFase[fase]);
-    display.setCursor(32, 48); display.print(F("FASE ")); display.print(fase + 1); display.print(F(" / 6"));
+    txtAt(32, 48, "FASE "); display.print(fase + 1); display.print(" / 6");
     display.display();
-    tocarSom(pinoBuzzer, 220, 100);
-    if (d[0].boss) { tocarSom(pinoBuzzer, 165, 160); tocarSom(pinoBuzzer, 130, 220); }
-    else { tocarSom(pinoBuzzer, 330, 120); }
+    beep(220, 100);
+    if (d[0].boss) { beep(165, 160); beep(130, 220); }
+    else { beep(330, 120); }
     delay(1100);
 
     unsigned long lastHit = 0;
@@ -5313,14 +5492,14 @@ void jogarDoom3D() {
       }
 
       if ((botao8Pressionado() || p2Botao8) && municao < maxMun) {
-        municao = maxMun; tocarSom(pinoBuzzer, 520, 60);
+        municao = maxMun; beep(520, 60);
         while (botao8Pressionado() || p2Botao8) { processarControleP2(); delay(10); }
       }
 
       if ((botaoAPressionado() || p2BotaoA) && municao > 0) {
         while (botaoAPressionado() || p2BotaoA) { processarControleP2(); delay(10); }
         municao--; flash = 3;
-        tocarSom(pinoBuzzer, 980, 25); tocarSom(pinoBuzzer, 240, 35);
+        beep(980, 25); beep(240, 35);
         // Checa se acertou algum inimigo na mira central
         for (int i = 0; i < 4; i++) {
           if (!d[i].vivo) continue;
@@ -5332,10 +5511,10 @@ void jogarDoom3D() {
           float hitAng = d[i].boss ? 0.30f : 0.22f;
           if (fabsf(diff) < hitAng && dist < 6.0f) {
             d[i].hp--;
-            tocarSom(pinoBuzzer, d[i].boss ? 880 : 1380, 40);
+            beep(d[i].boss ? 880 : 1380, 40);
             if (d[i].hp <= 0) {
               d[i].vivo = false;
-              if (d[i].boss) { tocarSom(pinoBuzzer, 110, 180); tocarSom(pinoBuzzer, 80, 220); }
+              if (d[i].boss) { beep(110, 180); beep(80, 220); }
             }
             break;
           }
@@ -5360,7 +5539,7 @@ void jogarDoom3D() {
         } else if (dist <= 0.78f && agora - lastHit > 700) {
           lastHit = agora;
           hp -= d[i].dano;
-          tocarSom(pinoBuzzer, 150, 90);
+          beep(150, 90);
           if (hp <= 0) { darCoins(5 + fase * 8, "MORREU NO DOOM!"); return; }
         }
       }
@@ -5369,19 +5548,18 @@ void jogarDoom3D() {
       if (flash > 0) flash--;
 
       // Renderizacao Wireframe
-      display.clearDisplay();
-      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-      display.setCursor(0, 0); display.print(F("F")); display.print(fase + 1);
-      display.print(F(" HP:")); display.print(hp);
-      display.print(F(" B:")); display.print(municao);
-      display.print(F(" E:")); display.print(vivos);
-      display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+      telaLimpa();
+      txtAt(0, 0, "F"); display.print(fase + 1);
+      display.print(" HP:"); display.print(hp);
+      display.print(" B:"); display.print(municao);
+      display.print(" E:"); display.print(vivos);
+      lnH(0, 9, 128);
 
       // Barra de vida do Boss (se houver Boss vivo na fase)
       if (bossIdx != -1) {
         int bw = map(d[bossIdx].hp, 0, d[bossIdx].maxHp, 0, 96);
-        display.drawRect(4, 11, 98, 4, SSD1306_WHITE);
-        if (bw > 0) display.fillRect(5, 12, bw, 2, SSD1306_WHITE);
+        drR(4, 11, 98, 4);
+        if (bw > 0) flR(5, 12, bw, 2);
       }
 
       const int RAYS = 32;
@@ -5407,10 +5585,10 @@ void jogarDoom3D() {
         int sx = r * 4;
 
         if (prevTop != -1) {
-          display.drawLine(prevX, prevTop, sx, top, SSD1306_WHITE);
-          display.drawLine(prevX, prevBot, sx, bot, SSD1306_WHITE);
+          drL(prevX, prevTop, sx, top);
+          drL(prevX, prevBot, sx, bot);
           if (abs(top - prevTop) > 4 || r % 4 == 0) {
-            display.drawFastVLine(sx, top, bot - top, SSD1306_WHITE);
+            lnV(sx, top, bot - top);
           }
         }
         prevTop = top; prevBot = bot; prevX = sx;
@@ -5430,14 +5608,14 @@ void jogarDoom3D() {
           if (dist < zBuf[rIdx] + (d[i].boss ? 0.65f : 0.35f)) {
             int sz = d[i].boss ? constrain((int)(34.0f / dist), 10, 36) : constrain((int)(22.0f / dist), 4, 22);
             int topY = 36 - sz / 2;
-            display.drawRect(sx - sz / 2, topY, sz, sz, SSD1306_WHITE);
-            display.drawLine(sx - sz / 2, topY, sx + sz / 2, topY + sz, SSD1306_WHITE);
-            display.drawLine(sx + sz / 2, topY, sx - sz / 2, topY + sz, SSD1306_WHITE);
+            drR(sx - sz / 2, topY, sz, sz);
+            drL(sx - sz / 2, topY, sx + sz / 2, topY + sz);
+            drL(sx + sz / 2, topY, sx - sz / 2, topY + sz);
             if (d[i].boss) {
               // Borda dupla + chifres para destacar o Boss!
-              display.drawRect(sx - sz / 2 + 2, topY + 2, max(2, sz - 4), max(2, sz - 4), SSD1306_WHITE);
-              display.drawLine(sx - sz / 2, topY, sx - sz / 2 - 3, topY - 4, SSD1306_WHITE);
-              display.drawLine(sx + sz / 2, topY, sx + sz / 2 + 3, topY - 4, SSD1306_WHITE);
+              drR(sx - sz / 2 + 2, topY + 2, max(2, sz - 4), max(2, sz - 4));
+              drL(sx - sz / 2, topY, sx - sz / 2 - 3, topY - 4);
+              drL(sx + sz / 2, topY, sx + sz / 2 + 3, topY - 4);
             }
           }
         }
@@ -5446,12 +5624,12 @@ void jogarDoom3D() {
       // MINI-MAPA 8x8 no canto superior direito (3px por celula = 24x24 + borda)
       const int mmX = 102, mmY = 11;
       display.fillRect(mmX - 1, mmY - 1, 26, 26, SSD1306_BLACK);
-      display.drawRect(mmX - 1, mmY - 1, 26, 26, SSD1306_WHITE);
+      drR(mmX - 1, mmY - 1, 26, 26);
       // Paredes internas como pontos sutis (1px) para nao confundir com inimigos/boss
       for (int my = 1; my < 7; my++) {
         for (int mx = 1; mx < 7; mx++) {
           if (mapas[fase][my][mx] == 1) {
-            display.drawPixel(mmX + mx * 3 + 1, mmY + my * 3 + 1, SSD1306_WHITE);
+            pxW(mmX + mx * 3 + 1, mmY + my * 3 + 1);
           }
         }
       }
@@ -5461,39 +5639,39 @@ void jogarDoom3D() {
         int ex = mmX + (int)(d[i].x * 3.0f);
         int ey = mmY + (int)(d[i].y * 3.0f);
         if (d[i].boss) {
-          display.drawRect(ex - 2, ey - 2, 5, 5, SSD1306_WHITE);
+          drR(ex - 2, ey - 2, 5, 5);
           if ((agora / 150) & 1) {
-            display.fillRect(ex - 1, ey - 1, 3, 3, SSD1306_WHITE);
+            flR(ex - 1, ey - 1, 3, 3);
           } else {
-            display.drawPixel(ex, ey, SSD1306_WHITE);
+            pxW(ex, ey);
           }
         } else if ((agora / 130) & 1) {
-          display.fillRect(ex, ey, 2, 2, SSD1306_WHITE);
+          flR(ex, ey, 2, 2);
         }
       }
       // Jogador + linha de direcao da mira no mini-mapa
       int jx = mmX + (int)(px * 3.0f);
       int jy = mmY + (int)(py * 3.0f);
-      display.fillRect(jx - 1, jy - 1, 2, 2, SSD1306_WHITE);
-      display.drawLine(jx, jy, jx + (int)(cosf(ang) * 4.0f), jy + (int)(sinf(ang) * 4.0f), SSD1306_WHITE);
+      flR(jx - 1, jy - 1, 2, 2);
+      drL(jx, jy, jx + (int)(cosf(ang) * 4.0f), jy + (int)(sinf(ang) * 4.0f));
 
       // Mira personalizada e arma wireframe
       if (mira3DSelecionada == 1) {
-        display.fillRect(63, 35, 3, 3, SSD1306_WHITE);
+        flR(63, 35, 3, 3);
       } else if (mira3DSelecionada == 2) {
-        display.drawRect(61, 33, 7, 7, SSD1306_WHITE);
-        display.drawPixel(64, 36, SSD1306_WHITE);
+        drR(61, 33, 7, 7);
+        pxW(64, 36);
       } else {
-        display.drawFastHLine(61, 36, 7, SSD1306_WHITE);
-        display.drawFastVLine(64, 33, 7, SSD1306_WHITE);
+        lnH(61, 36, 7);
+        lnV(64, 33, 7);
       }
       int gy = 50 + flash * 2;
-      display.drawLine(56, 63, 61, gy, SSD1306_WHITE);
-      display.drawLine(72, 63, 67, gy, SSD1306_WHITE);
-      display.drawFastHLine(61, gy, 7, SSD1306_WHITE);
+      drL(56, 63, 61, gy);
+      drL(72, 63, 67, gy);
+      lnH(61, gy, 7);
       if (flash > 0) {
-        display.drawLine(64, gy, 58, gy - 8, SSD1306_WHITE);
-        display.drawLine(64, gy, 70, gy - 8, SSD1306_WHITE);
+        drL(64, gy, 58, gy - 8);
+        drL(64, gy, 70, gy - 8);
       }
 
       display.display();
@@ -5517,18 +5695,17 @@ void jogarHelicoptero() {
     vy = constrain(vy, -3.5f, 3.5f);
     hy += vy;
     obsX -= 4;
-    if (obsX < -10) { obsX = 128; obsY = random(16, 44); pontos++; tocarSom(pinoBuzzer, 1050, 20); }
+    if (obsX < -10) { obsX = 128; obsY = random(16, 44); pontos++; beep(1050, 20); }
     if (hy < 12 || hy > 58 || (obsX < 28 && obsX > 10 && abs((int)hy - obsY) < 9)) {
-      tocarSom(pinoBuzzer, 150, 320); darCoins(max(1, pontos * 2), "HELI CAIU!"); return;
+      beep(150, 320); darCoins(max(1, pontos * 2), "HELI CAIU!"); return;
     }
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("HELI Pts:")); display.print(pontos);
-    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
-    display.drawFastHLine(0, 62, 128, SSD1306_WHITE);
-    display.drawRect(14, (int)hy - 3, 10, 5, SSD1306_WHITE);
-    display.drawFastHLine(12, (int)hy - 5, 14, SSD1306_WHITE);
-    display.fillRect(obsX, obsY - 7, 8, 14, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "HELI Pts:"); display.print(pontos);
+    lnH(0, 10, 128);
+    lnH(0, 62, 128);
+    drR(14, (int)hy - 3, 10, 5);
+    lnH(12, (int)hy - 5, 14);
+    flR(obsX, obsY - 7, 8, 14);
     display.display(); esperarFrameMillis(25);
   }
 }
@@ -5545,11 +5722,11 @@ void jogarDefesaTorre() {
     if (dir == 0 && miraY > 12) miraY -= 4; if (dir == 2 && miraY < 56) miraY += 4;
     if (dir == 3 && miraX > 6) miraX -= 4; if (dir == 1 && miraX < 122) miraX += 4;
     if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
-      tocarSom(pinoBuzzer, 1100, 20);
+      beep(1100, 20);
       for (int i = 0; i < 4; i++) {
         if (hypot(miraX - inX[i], miraY - inY[i]) < 9) {
           pontos += 5; inX[i] = random(10, 118); inY[i] = random(-15, 12);
-          tocarSom(pinoBuzzer, 1400, 30); break;
+          beep(1400, 30); break;
         }
       }
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
@@ -5558,18 +5735,17 @@ void jogarDefesaTorre() {
       inY[i] += 0.65f;
       if (inY[i] >= 56) {
         hpBase--; inX[i] = random(10, 118); inY[i] = 10;
-        tocarSom(pinoBuzzer, 180, 120);
+        beep(180, 120);
         if (hpBase <= 0) { darCoins(max(1, pontos / 3), "BASE DESTRUIDA!"); return; }
       }
     }
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("TORRE Pts:")); display.print(pontos);
-    display.setCursor(90, 0); display.print(F("HP:")); display.print(hpBase);
-    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
-    display.drawFastHLine(0, 58, 128, SSD1306_WHITE);
-    for (int i = 0; i < 4; i++) if (inY[i] >= 10) display.fillRect((int)inX[i] - 2, (int)inY[i] - 2, 5, 5, SSD1306_WHITE);
-    display.drawCircle(miraX, miraY, 5, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "TORRE Pts:"); display.print(pontos);
+    txtAt(90, 0, "HP:"); display.print(hpBase);
+    lnH(0, 9, 128);
+    lnH(0, 58, 128);
+    for (int i = 0; i < 4; i++) if (inY[i] >= 10) flR((int)inX[i] - 2, (int)inY[i] - 2, 5, 5);
+    drC(miraX, miraY, 5);
     display.display(); esperarFrameMillis(25);
   }
 }
@@ -5585,10 +5761,10 @@ void jogarEsquivaLaser() {
     if (dir == 0 && py > 14) py -= 3; if (dir == 2 && py < 58) py += 3;
     if (dir == 3 && px > 6) px -= 3; if (dir == 1 && px < 122) px += 3;
     lTimer--;
-    if (lTimer == 10) tocarSom(pinoBuzzer, 1300, 40);
+    if (lTimer == 10) beep(1300, 40);
     if (lTimer <= 10 && lTimer > 0) {
       if ((lTipo == 0 && abs(py - lPos) < 4) || (lTipo == 1 && abs(px - lPos) < 4)) {
-        tocarSom(pinoBuzzer, 150, 320); darCoins(max(1, pontos * 2), "QUEIMADO!"); return;
+        beep(150, 320); darCoins(max(1, pontos * 2), "QUEIMADO!"); return;
       }
     }
     if (lTimer <= 0) {
@@ -5597,16 +5773,15 @@ void jogarEsquivaLaser() {
       lPos = (lTipo == 0) ? random(16, 56) : random(12, 116);
       lTimer = max(18, 36 - pontos / 2);
     }
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("LASER Pts:")); display.print(pontos);
-    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "LASER Pts:"); display.print(pontos);
+    lnH(0, 9, 128);
     if (lTimer > 10) {
-      if (lTipo == 0) { display.setCursor(2, lPos - 3); display.print(F("!")); }
-      else { display.setCursor(lPos - 2, 12); display.print(F("!")); }
+      if (lTipo == 0) { txtAt(2, lPos - 3, "!"); }
+      else { txtAt(lPos - 2, 12, "!"); }
     } else {
-      if (lTipo == 0) display.fillRect(0, lPos - 1, 128, 3, SSD1306_WHITE);
-      else display.fillRect(lPos - 1, 10, 3, 54, SSD1306_WHITE);
+      if (lTipo == 0) flR(0, lPos - 1, 128, 3);
+      else flR(lPos - 1, 10, 3, 54);
     }
     desenharPlayerEmJogo(px - 2, py - 2);
     display.display(); esperarFrameMillis(25);
@@ -5625,23 +5800,22 @@ void jogarNinjaJump() {
     if (dir == 3) lado = 0;
     else if (dir == 1) lado = 1;
     else if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
-      lado = 1 - lado; tocarSom(pinoBuzzer, 760, 20);
+      lado = 1 - lado; beep(760, 20);
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
     }
     for (int i = 0; i < 3; i++) {
       espY[i] += 3;
-      if (espY[i] > 64) { espY[i] = -8; espLado[i] = random(0, 2); pontos++; tocarSom(pinoBuzzer, 1000, 15); }
+      if (espY[i] > 64) { espY[i] = -8; espLado[i] = random(0, 2); pontos++; beep(1000, 15); }
       if (espLado[i] == lado && espY[i] >= 44 && espY[i] <= 56) {
-        tocarSom(pinoBuzzer, 150, 320); darCoins(max(1, pontos), "NINJA KO!"); return;
+        beep(150, 320); darCoins(max(1, pontos), "NINJA KO!"); return;
       }
     }
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("NINJA Pts:")); display.print(pontos);
-    display.drawFastVLine(24, 10, 54, SSD1306_WHITE);
-    display.drawFastVLine(104, 10, 54, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "NINJA Pts:"); display.print(pontos);
+    lnV(24, 10, 54);
+    lnV(104, 10, 54);
     int px = (lado == 0) ? 26 : 96;
-    display.fillRect(px, 48, 6, 6, SSD1306_WHITE);
+    flR(px, 48, 6, 6);
     for (int i = 0; i < 3; i++) {
       if (espY[i] < 10) continue;
       if (espLado[i] == 0) display.fillTriangle(25, espY[i], 33, espY[i] + 3, 25, espY[i] + 6, SSD1306_WHITE);
@@ -5666,13 +5840,13 @@ void jogarTankArena() {
     if (dir == 1 && px < 120) { px += 2; fX = 1; fY = 0; }
     if ((botaoAPressionado() || botao8Pressionado() || p2BotaoA) && bx < 0) {
       bx = px; by = py; bvx = fX * 5; bvy = fY * 5;
-      tocarSom(pinoBuzzer, 920, 25);
+      beep(920, 25);
     }
     if (bx >= 0) {
       bx += bvx; by += bvy;
       if (bx < 0 || bx > 128 || by < 10 || by > 64) bx = -1;
       else if (abs(bx - ex) < 7 && abs(by - ey) < 7) {
-        bx = -1; pontos += 10; tocarSom(pinoBuzzer, 1380, 60);
+        bx = -1; pontos += 10; beep(1380, 60);
         ex = random(14, 114); ey = random(16, 56);
       }
     }
@@ -5681,19 +5855,18 @@ void jogarTankArena() {
       if (ey < py) ey++; else if (ey > py) ey--;
     }
     if (abs(px - ex) < 7 && abs(py - ey) < 7) {
-      vidas--; tocarSom(pinoBuzzer, 150, 260);
+      vidas--; beep(150, 260);
       ex = 110; ey = 16;
       if (vidas <= 0) { darCoins(max(1, pontos / 3), "TANK DESTRUIDO!"); return; }
     }
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("TANK Pts:")); display.print(pontos);
-    display.setCursor(98, 0); display.print(F("V:")); display.print(vidas);
-    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
-    display.drawRect(px - 3, py - 3, 7, 7, SSD1306_WHITE);
-    display.drawLine(px, py, px + fX * 6, py + fY * 6, SSD1306_WHITE);
-    display.fillRect(ex - 3, ey - 3, 7, 7, SSD1306_WHITE);
-    if (bx >= 0) display.fillCircle(bx, by, 1, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "TANK Pts:"); display.print(pontos);
+    txtAt(98, 0, "V:"); display.print(vidas);
+    lnH(0, 9, 128);
+    drR(px - 3, py - 3, 7, 7);
+    drL(px, py, px + fX * 6, py + fY * 6);
+    flR(ex - 3, ey - 3, 7, 7);
+    if (bx >= 0) flC(bx, by, 1);
     display.display(); esperarFrameMillis(26);
   }
 }
@@ -5709,39 +5882,38 @@ void jogarTorreHanoi() {
     processarControleP2();
     if (botaoBPressionado()) { pararMusicaFundo(); return; }
     int dir = lerDirecaoJoystick();
-    if (dir == 3) { sel = (sel + 2) % 3; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
-    if (dir == 1) { sel = (sel + 1) % 3; tocarSom(pinoBuzzer, 580, 15); esperarVoltarAoCentro(); }
+    if (dir == 3) { sel = (sel + 2) % 3; beep(520, 15); esperarVoltarAoCentro(); }
+    if (dir == 1) { sel = (sel + 1) % 3; beep(580, 15); esperarVoltarAoCentro(); }
     if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
       if (mao == 0 && tam[sel] > 0) {
         mao = pinos[sel][tam[sel] - 1];
         pinos[sel][--tam[sel]] = 0;
-        tocarSom(pinoBuzzer, 820, 30);
+        beep(820, 30);
       } else if (mao != 0) {
         if (tam[sel] == 0 || pinos[sel][tam[sel] - 1] > mao) {
           pinos[sel][tam[sel]++] = mao;
           mao = 0; movs++;
-          tocarSom(pinoBuzzer, 1050, 35);
+          beep(1050, 35);
           if (tam[2] == 3) { darCoins(30, "HANOI RESOLVIDO!"); return; }
         } else {
-          tocarSom(pinoBuzzer, 200, 80);
+          beep(200, 80);
         }
       }
     }
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("HANOI Movs:")); display.print(movs);
-    display.drawFastHLine(0, 56, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "HANOI Movs:"); display.print(movs);
+    lnH(0, 56, 128);
     for (int p = 0; p < 3; p++) {
       int cx = 24 + p * 40;
-      display.drawFastVLine(cx, 24, 32, SSD1306_WHITE);
+      lnV(cx, 24, 32);
       if (p == sel) {
-        display.setCursor(cx - 2, 12); display.print(F("v"));
-        if (mao != 0) display.fillRect(cx - mao * 4, 20, mao * 8, 3, SSD1306_WHITE);
+        txtAt(cx - 2, 12, "v");
+        if (mao != 0) flR(cx - mao * 4, 20, mao * 8, 3);
       }
       for (int k = 0; k < tam[p]; k++) {
         int d = pinos[p][k];
-        display.fillRect(cx - d * 4, 51 - k * 6, d * 8, 4, SSD1306_WHITE);
+        flR(cx - d * 4, 51 - k * 6, d * 8, 4);
       }
     }
     display.display(); esperarFrameMillis(25);
@@ -5770,20 +5942,19 @@ void jogarLightsOut() {
     if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
       toggle(cy, cx); toggle(cy - 1, cx); toggle(cy + 1, cx); toggle(cy, cx - 1); toggle(cy, cx + 1);
-      movs++; tocarSom(pinoBuzzer, 780, 25);
+      movs++; beep(780, 25);
       int acesas = 0;
       for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) acesas += g[r][c];
       if (acesas == 0) { darCoins(28, "LUZES APAGADAS!"); return; }
     }
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("LIGHTS OUT M:")); display.print(movs);
+    telaLimpa();
+    txtAt(0, 0, "LIGHTS OUT M:"); display.print(movs);
     for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) {
       int sx = 34 + c * 15, sy = 14 + r * 12;
-      if (g[r][c]) display.fillRect(sx, sy, 11, 9, SSD1306_WHITE);
-      else display.drawRect(sx, sy, 11, 9, SSD1306_WHITE);
+      if (g[r][c]) flR(sx, sy, 11, 9);
+      else drR(sx, sy, 11, 9);
     }
-    display.drawRect(32 + cx * 15, 12 + cy * 12, 15, 13, SSD1306_WHITE);
+    drR(32 + cx * 15, 12 + cy * 12, 15, 13);
     display.display(); esperarFrameMillis(25);
   }
 }
@@ -5805,7 +5976,7 @@ void jogarSudokuMini() {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
       if (fixo[cy][cx] == 0) {
         tab[cy][cx] = (tab[cy][cx] % 4) + 1;
-        tocarSom(pinoBuzzer, 760, 25);
+        beep(760, 25);
         // Checa se completou corretamente
         bool ok = true;
         for (int i = 0; i < 4; i++) {
@@ -5819,16 +5990,15 @@ void jogarSudokuMini() {
         if (ok) { darCoins(30, "SUDOKU COMPLETO!"); return; }
       }
     }
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("SUDOKU 4x4 [A]Num"));
-    display.drawFastHLine(34, 37, 60, SSD1306_WHITE);
-    display.drawFastVLine(63, 13, 48, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "SUDOKU 4x4 [A]Num");
+    lnH(34, 37, 60);
+    lnV(63, 13, 48);
     for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) {
       display.setCursor(39 + c * 15, 16 + r * 12);
-      if (tab[r][c]) display.print(tab[r][c]); else display.print(F("."));
+      if (tab[r][c]) display.print(tab[r][c]); else display.print(".");
     }
-    display.drawRect(36 + cx * 15, 13 + cy * 12, 12, 11, SSD1306_WHITE);
+    drR(36 + cx * 15, 13 + cy * 12, 12, 11);
     display.display(); esperarFrameMillis(25);
   }
 }
@@ -5844,32 +6014,30 @@ void jogarForca() {
     processarControleP2();
     if (botaoBPressionado()) { pararMusicaFundo(); return; }
     int dir = lerDirecaoJoystick();
-    if (dir == 1 || dir == 0) { letraIdx = (letraIdx + 1) % 26; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
-    if (dir == 3 || dir == 2) { letraIdx = (letraIdx + 25) % 26; tocarSom(pinoBuzzer, 480, 15); esperarVoltarAoCentro(); }
+    if (dir == 1 || dir == 0) { letraIdx = (letraIdx + 1) % 26; beep(520, 15); esperarVoltarAoCentro(); }
+    if (dir == 3 || dir == 2) { letraIdx = (letraIdx + 25) % 26; beep(480, 15); esperarVoltarAoCentro(); }
     if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
       char ch = 'A' + letraIdx;
       bool achou = false;
       for (int i = 0; i < len; i++) if (pal[i] == ch) { rev[i] = true; achou = true; }
       if (achou) {
-        tocarSom(pinoBuzzer, 1100, 60);
+        beep(1100, 60);
         bool venceu = true;
         for (int i = 0; i < len; i++) if (!rev[i] && pal[i] >= 'A' && pal[i] <= 'Z') venceu = false;
         if (venceu) { darCoins(22, "ACERTOU PALAVRA!"); return; }
       } else {
-        erros++; tocarSom(pinoBuzzer, 200, 100);
+        erros++; beep(200, 100);
       }
     }
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("FORCA Erros:")); display.print(erros); display.print(F("/6"));
+    telaLimpa();
+    txtAt(0, 0, "FORCA Erros:"); display.print(erros); display.print("/6");
     display.setTextSize(2); display.setCursor(10, 18);
     for (int i = 0; i < len; i++) {
       if (rev[i] || pal[i] < 'A' || pal[i] > 'Z') display.print(pal[i]);
-      else display.print(F("_"));
+      else display.print("_");
     }
-    display.setTextSize(1); display.setCursor(10, 46);
-    display.print(F("Letra: < ")); display.print((char)('A' + letraIdx)); display.print(F(" > [A]"));
+    display.setTextSize(1); txtAt(10, 46, "Letra: < "); display.print((char)('A' + letraIdx)); display.print(" > [A]");
     display.display(); esperarFrameMillis(25);
   }
   darCoins(2, "ENFORCADO!");
@@ -5889,14 +6057,13 @@ void jogarAdivinhaNum() {
     if (dir == 3 && palpite >= 11) { palpite -= 10; esperarVoltarAoCentro(); }
     if (botaoAPressionado() || botao8Pressionado() || p2BotaoA) {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
-      if (palpite == segredo) { tocarSom(pinoBuzzer, 1300, 150); darCoins(25, "ACERTOU O NUM!"); return; }
+      if (palpite == segredo) { beep(1300, 150); darCoins(25, "ACERTOU O NUM!"); return; }
       tent--;
       dica = (palpite < segredo) ? "MAIOR!" : "MENOR!";
-      tocarSom(pinoBuzzer, palpite < segredo ? 700 : 400, 60);
+      beep(palpite < segredo ? 700 : 400, 60);
     }
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("ADIVINHA Tent:")); display.print(tent);
+    telaLimpa();
+    txtAt(0, 0, "ADIVINHA Tent:"); display.print(tent);
     display.setCursor(18, 16); display.print(dica);
     display.setTextSize(2); display.setCursor(44, 34); display.print(palpite);
     display.display(); esperarFrameMillis(20);
@@ -5918,20 +6085,19 @@ struct ZniInimigo {
 };
 
 void zniMostrarCartao(const char* l1, const char* l2, const char* l3, const char* l4) {
-  display.clearDisplay();
-  display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+  telaLimpa();
   display.setCursor(0, 0);  display.print(l1);
-  display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+  lnH(0, 10, 128);
   display.setCursor(0, 15); display.print(l2);
   display.setCursor(0, 27); display.print(l3);
   display.setCursor(0, 39); display.print(l4);
-  display.setCursor(0, 54); display.print(F("[A] Continuar"));
+  txtAt(0, 54, "[A] Continuar");
   display.display();
   esperarFrameMillis(300);
   while (true) {
     processarControleP2();
     if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
-      tocarSom(pinoBuzzer, 820, 40);
+      beep(820, 40);
       while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) { processarControleP2(); delay(10); }
       return;
     }
@@ -5968,7 +6134,7 @@ void jogarFruitNinja() {
     if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
       cortou = true;
       slashTimer = 3;
-      tocarSom(pinoBuzzer, 1100, 18);
+      beep(1100, 18);
     }
     if (slashTimer > 0) slashTimer--;
 
@@ -5996,18 +6162,18 @@ void jogarFruitNinja() {
       if (cortou && abs((int)f[i].x - cx) < 11 && abs((int)f[i].y - cy) < 11) {
         f[i].ativa = false;
         if (f[i].bomba) {
-          tocarSom(pinoBuzzer, 120, 220);
+          beep(120, 220);
           darCoins(pontos, "CORTOU UMA BOMBA!");
           return;
         } else {
           pontos++;
-          tocarSom(pinoBuzzer, 1450, 30);
+          beep(1450, 30);
         }
       } else if (f[i].y > 68) {
         f[i].ativa = false;
         if (!f[i].bomba) {
           vidas--;
-          tocarSom(pinoBuzzer, 220, 70);
+          beep(220, 70);
           if (vidas <= 0) {
             darCoins(pontos, "FIM DE FRUIT NINJA!");
             return;
@@ -6016,30 +6182,29 @@ void jogarFruitNinja() {
       }
     }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("PTS:")); display.print(pontos);
-    display.setCursor(82, 0); display.print(F("VIDAS:")); display.print(vidas);
-    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "PTS:"); display.print(pontos);
+    txtAt(82, 0, "VIDAS:"); display.print(vidas);
+    lnH(0, 9, 128);
 
     for (int i = 0; i < 5; i++) {
       if (!f[i].ativa) continue;
       int fx = (int)f[i].x, fy = (int)f[i].y;
       if (f[i].bomba) {
-        display.fillCircle(fx, fy, 4, SSD1306_WHITE);
+        flC(fx, fy, 4);
         display.drawLine(fx - 2, fy - 2, fx + 2, fy + 2, SSD1306_BLACK);
         display.drawLine(fx + 2, fy - 2, fx - 2, fy + 2, SSD1306_BLACK);
-        display.drawPixel(fx, fy - 6, SSD1306_WHITE);
+        pxW(fx, fy - 6);
       } else {
-        display.drawCircle(fx, fy, 4, SSD1306_WHITE);
-        display.drawPixel(fx, fy - 5, SSD1306_WHITE);
+        drC(fx, fy, 4);
+        pxW(fx, fy - 5);
       }
     }
 
     // Cursor / Lamina
-    display.drawCircle(cx, cy, 4, SSD1306_WHITE);
+    drC(cx, cy, 4);
     if (slashTimer > 0) {
-      display.drawLine(cx - 8, cy + 6, cx + 8, cy - 6, SSD1306_WHITE);
+      drL(cx - 8, cy + 6, cx + 8, cy - 6);
     }
     display.display();
     esperarFrameMillis(28);
@@ -6066,11 +6231,11 @@ void jogarSubwayBolt() {
     if (botaoBPressionado() || p2BotaoB) { pararMusicaFundo(); return; }
 
     int d = lerDirecaoJoystick();
-    if ((d == 3 || p2Esq) && pista > 0) { pista--; tocarSom(pinoBuzzer, 520, 15); esperarVoltarAoCentro(); }
-    if ((d == 1 || p2Dir) && pista < 2) { pista++; tocarSom(pinoBuzzer, 620, 15); esperarVoltarAoCentro(); }
+    if ((d == 3 || p2Esq) && pista > 0) { pista--; beep(520, 15); esperarVoltarAoCentro(); }
+    if ((d == 1 || p2Dir) && pista < 2) { pista++; beep(620, 15); esperarVoltarAoCentro(); }
     if ((d == 0 || p2Cima || botaoAPressionado() || p2BotaoA || botao8Pressionado()) && puloY == 0) {
       puloVy = 4.6f;
-      tocarSom(pinoBuzzer, 820, 25);
+      beep(820, 25);
     }
 
     if (puloY > 0 || puloVy > 0) {
@@ -6102,9 +6267,9 @@ void jogarSubwayBolt() {
         if (o[i].moeda) {
           moedas++;
           o[i].ativo = false;
-          tocarSom(pinoBuzzer, 1320, 25);
+          beep(1320, 25);
         } else if (puloY < 8) {
-          tocarSom(pinoBuzzer, 150, 180);
+          beep(150, 180);
           darCoins(moedas * 2 + pontos / 40, "BATEU NO TREM!");
           return;
         }
@@ -6112,17 +6277,16 @@ void jogarSubwayBolt() {
       if (o[i].z > 1.15f) o[i].ativo = false;
     }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("DIST:")); display.print(pontos / 5);
-    display.setCursor(76, 0); display.print(F("MOEDAS:")); display.print(moedas);
-    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "DIST:"); display.print(pontos / 5);
+    txtAt(76, 0, "MOEDAS:"); display.print(moedas);
+    lnH(0, 10, 128);
 
     // Linhas de perspectiva das 3 pistas
-    display.drawLine(52, 12, 8, 63, SSD1306_WHITE);
-    display.drawLine(60, 12, 46, 63, SSD1306_WHITE);
-    display.drawLine(68, 12, 82, 63, SSD1306_WHITE);
-    display.drawLine(76, 12, 120, 63, SSD1306_WHITE);
+    drL(52, 12, 8, 63);
+    drL(60, 12, 46, 63);
+    drL(68, 12, 82, 63);
+    drL(76, 12, 120, 63);
 
     // Desenha obstaculos e moedas em perspectiva
     for (int i = 0; i < 5; i++) {
@@ -6133,16 +6297,16 @@ void jogarSubwayBolt() {
       int x = 64 + (int)(laneOffset * (8.0f + t * 28.0f));
       int sz = max(2, (int)(t * 14.0f));
       if (o[i].moeda) {
-        display.drawCircle(x, y - sz / 2, max(2, sz / 3), SSD1306_WHITE);
+        drC(x, y - sz / 2, max(2, sz / 3));
       } else {
-        display.fillRect(x - sz / 2, y - sz, sz, sz, SSD1306_WHITE);
+        flR(x - sz / 2, y - sz, sz, sz);
       }
     }
 
     // Jogador
     int px = 64 + (pista - 1) * 34;
     int py = 54 - (int)puloY;
-    display.fillRect(px - 4, py - 8, 8, 8, SSD1306_WHITE);
+    flR(px - 4, py - 8, 8, 8);
     display.drawPixel(px - 2, py - 6, SSD1306_BLACK);
     display.drawPixel(px + 2, py - 6, SSD1306_BLACK);
     display.display();
@@ -6201,40 +6365,39 @@ void jogarJetpackBolt() {
         if (l[i].moeda) {
           moedas++;
           l[i].ativo = false;
-          tocarSom(pinoBuzzer, 1380, 25);
+          beep(1380, 25);
         } else {
-          tocarSom(pinoBuzzer, 140, 180);
+          beep(140, 180);
           darCoins(moedas * 2 + dist / 35, "ATINGIDO PELO LASER!");
           return;
         }
       }
     }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0); display.print(F("M:")); display.print(dist / 4);
-    display.setCursor(74, 0); display.print(F("MOEDAS:")); display.print(moedas);
-    display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
-    display.drawFastHLine(0, 62, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(0, 0, "M:"); display.print(dist / 4);
+    txtAt(74, 0, "MOEDAS:"); display.print(moedas);
+    lnH(0, 10, 128);
+    lnH(0, 62, 128);
 
     for (int i = 0; i < 5; i++) {
       if (!l[i].ativo) continue;
       if (l[i].moeda) {
-        display.drawCircle((int)l[i].x, (int)l[i].y + 3, 3, SSD1306_WHITE);
+        drC((int)l[i].x, (int)l[i].y + 3, 3);
       } else {
-        display.fillRect((int)l[i].x, (int)l[i].y, 3, l[i].h, SSD1306_WHITE);
-        display.drawCircle((int)l[i].x + 1, (int)l[i].y, 2, SSD1306_WHITE);
-        display.drawCircle((int)l[i].x + 1, (int)l[i].y + l[i].h, 2, SSD1306_WHITE);
+        flR((int)l[i].x, (int)l[i].y, 3, l[i].h);
+        drC((int)l[i].x + 1, (int)l[i].y, 2);
+        drC((int)l[i].x + 1, (int)l[i].y + l[i].h, 2);
       }
     }
 
     // Personagem com Jetpack
     int iy = (int)py;
-    display.fillRect(18, iy, 6, 7, SSD1306_WHITE);
-    display.fillRect(15, iy + 2, 3, 5, SSD1306_WHITE); // mochila
+    flR(18, iy, 6, 7);
+    flR(15, iy + 2, 3, 5); // mochila
     if (voando) {
-      display.drawLine(16, iy + 7, 15, iy + 11 + (agora % 3), SSD1306_WHITE);
-      display.drawLine(17, iy + 7, 18, iy + 10 + (agora % 3), SSD1306_WHITE);
+      drL(16, iy + 7, 15, iy + 11 + (agora % 3));
+      drL(17, iy + 7, 18, iy + 10 + (agora % 3));
     }
     display.display();
     esperarFrameMillis(26);
@@ -6265,34 +6428,33 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
       return;
     }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.fillRect(0, 0, 128, 10, SSD1306_WHITE);
+    telaLimpa();
+    flR(0, 0, 128, 10);
     display.setTextColor(SSD1306_BLACK);
-    display.setCursor(2, 1); display.print(F("[>] ")); display.print(titulo);
+    txtAt(2, 1, "[>] "); display.print(titulo);
     display.setTextColor(SSD1306_WHITE);
 
     if (vidId == 0) {
       // 1. Stickman: Luta Epica
-      display.drawFastHLine(0, 52, 128, SSD1306_WHITE);
+      lnH(0, 52, 128);
       int x1 = (f < 40) ? (14 + f / 2) : (f < 90 ? 34 : 26);
       int x2 = (f < 40) ? (110 - f / 2) : (f < 110 ? 90 : 90 + (f - 110));
       int y1 = (f >= 45 && f < 65) ? 28 : 38;
-      display.drawCircle(x1, y1, 3, SSD1306_WHITE);
-      display.drawFastVLine(x1, y1 + 3, 7, SSD1306_WHITE);
-      display.drawLine(x1, y1 + 10, x1 - 3, y1 + 14, SSD1306_WHITE);
-      display.drawLine(x1, y1 + 10, x1 + 3, y1 + 14, SSD1306_WHITE);
-      display.drawLine(x1, y1 + 5, x1 + 6, y1 + 4, SSD1306_WHITE);
+      drC(x1, y1, 3);
+      lnV(x1, y1 + 3, 7);
+      drL(x1, y1 + 10, x1 - 3, y1 + 14);
+      drL(x1, y1 + 10, x1 + 3, y1 + 14);
+      drL(x1, y1 + 5, x1 + 6, y1 + 4);
       if (x2 < 126) {
-        display.drawCircle(x2, 38, 3, SSD1306_WHITE);
-        display.drawFastVLine(x2, 41, 7, SSD1306_WHITE);
-        display.drawLine(x2, 48, x2 - 3, 52, SSD1306_WHITE);
-        display.drawLine(x2, 48, x2 + 3, 52, SSD1306_WHITE);
-        display.drawLine(x2, 43, x2 - 6, 42, SSD1306_WHITE);
+        drC(x2, 38, 3);
+        lnV(x2, 41, 7);
+        drL(x2, 48, x2 - 3, 52);
+        drL(x2, 48, x2 + 3, 52);
+        drL(x2, 43, x2 - 6, 42);
       }
       if (f >= 75 && f < 130) {
         int beamW = min(90, (f - 75) * 4);
-        display.fillRect(x1 + 7, 40, beamW, 5, SSD1306_WHITE);
+        flR(x1 + 7, 40, beamW, 5);
         if (somLigado && f % 3 == 0) tone(pinoBuzzer, 320 + (f % 15) * 45, 35);
       } else if (somLigado && (f == 42 || f == 55 || f == 68)) {
         tone(pinoBuzzer, 180, 60);
@@ -6301,13 +6463,13 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
       // 2. Sans vs Frisk
       utAtualizarMusica(7, 0, musPasso, proxNota);
       utDesenharBoss(7, 57, 13, 1, (f % 20 < 10) ? -2 : 2);
-      display.drawRect(26, 26, 76, 26, SSD1306_WHITE);
+      drR(26, 26, 76, 26);
       int hx = 64 + (int)(sinf(f * 0.2f) * 24.0f);
       int hy = 38 + (int)(cosf(f * 0.25f) * 7.0f);
-      display.fillRect(hx, hy, 3, 3, SSD1306_WHITE);
+      flR(hx, hy, 3, 3);
       int ox = 28 + ((f * 3) % 70);
-      display.fillRect(ox, 42, 3, 9, SSD1306_WHITE);
-      if (f % 35 > 22) display.fillRect(27, 32, 74, 5, SSD1306_WHITE);
+      flR(ox, 42, 3, 9);
+      if (f % 35 > 22) flR(27, 32, 74, 5);
     } else if (vidId == 2) {
       // 3. Foguete ate a Lua
       if (f < 36) {
@@ -6317,16 +6479,16 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
       } else if (f < 105) {
         int ry = 52 - (f - 36);
         display.fillTriangle(64, ry - 10, 58, ry, 70, ry, SSD1306_WHITE);
-        display.fillRect(60, ry, 8, 8, SSD1306_WHITE);
-        display.drawLine(62, ry + 8, 60, ry + 14 + (f % 3), SSD1306_WHITE);
-        display.drawLine(66, ry + 8, 68, ry + 14 + (f % 3), SSD1306_WHITE);
-        for (int s = 0; s < 8; s++) display.drawPixel((s * 19 + f) % 128, (s * 13 + f * 2) % 44 + 11, SSD1306_WHITE);
+        flR(60, ry, 8, 8);
+        drL(62, ry + 8, 60, ry + 14 + (f % 3));
+        drL(66, ry + 8, 68, ry + 14 + (f % 3));
+        for (int s = 0; s < 8; s++) pxW((s * 19 + f) % 128, (s * 13 + f * 2) % 44 + 11);
         if (somLigado && f % 4 == 0) tone(pinoBuzzer, 160 + (f - 36) * 12, 35);
       } else {
-        display.drawCircle(64, 78, 34, SSD1306_WHITE);
-        display.drawFastVLine(64, 28, 16, SSD1306_WHITE);
-        display.fillRect(64, 28, 12, 7, SSD1306_WHITE);
-        display.setCursor(28, 16); display.print(F("POUSO NA LUA!"));
+        drC(64, 78, 34);
+        lnV(64, 28, 16);
+        flR(64, 28, 12, 7);
+        txtAt(28, 16, "POUSO NA LUA!");
         if (somLigado && f == 105) tone(pinoBuzzer, 1046, 180);
       }
     } else if (vidId == 3) {
@@ -6339,37 +6501,37 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
       int cy = 28 + ((f / 4) % 2) * 3;
       for (int rx = 0; rx < 56; rx += 4) {
         int wy = cy + ((rx / 4 + f / 3) % 2) * 2;
-        display.drawFastHLine(rx, wy, 4, SSD1306_WHITE);
-        display.drawFastHLine(rx, wy + 4, 4, SSD1306_WHITE);
-        display.drawFastHLine(rx, wy + 8, 4, SSD1306_WHITE);
+        lnH(rx, wy, 4);
+        lnH(rx, wy + 4, 4);
+        lnH(rx, wy + 8, 4);
       }
-      display.fillRect(56, cy - 1, 16, 12, SSD1306_WHITE);
-      display.fillRect(70, cy + 1, 9, 8, SSD1306_WHITE);
-      display.drawPixel(71, cy, SSD1306_WHITE); display.drawPixel(77, cy, SSD1306_WHITE);
+      flR(56, cy - 1, 16, 12);
+      flR(70, cy + 1, 9, 8);
+      pxW(71, cy); pxW(77, cy);
       display.drawPixel(73, cy + 4, SSD1306_BLACK); display.drawPixel(77, cy + 4, SSD1306_BLACK);
-      for (int s = 0; s < 6; s++) display.drawPixel((128 - (f * 3 + s * 23) % 128), 14 + (s * 7), SSD1306_WHITE);
+      for (int s = 0; s < 6; s++) pxW((128 - (f * 3 + s * 23) % 128), 14 + (s * 7));
     } else if (vidId == 4) {
       // 5. Corrida F1 Turbo
-      display.drawFastHLine(0, 24, 128, SSD1306_WHITE);
-      display.drawFastHLine(0, 48, 128, SSD1306_WHITE);
-      for (int lx = -(f * 6) % 20; lx < 128; lx += 20) display.drawFastHLine(lx, 36, 10, SSD1306_WHITE);
-      display.fillRect((f * 2) % 120, 27, 14, 6, SSD1306_WHITE);
-      display.fillRect((f * 3) % 120, 40, 14, 6, SSD1306_WHITE);
+      lnH(0, 24, 128);
+      lnH(0, 48, 128);
+      for (int lx = -(f * 6) % 20; lx < 128; lx += 20) lnH(lx, 36, 10);
+      flR((f * 2) % 120, 27, 14, 6);
+      flR((f * 3) % 120, 40, 14, 6);
       if (somLigado && f % 3 == 0) tone(pinoBuzzer, 180 + (f % 25) * 20, 30);
     } else if (vidId == 5) {
       // 6. Chuva de Meteoros
-      display.fillRect(6, 40, 14, 14, SSD1306_WHITE);
-      display.fillRect(26, 34, 16, 20, SSD1306_WHITE);
-      display.fillRect(50, 38, 18, 16, SSD1306_WHITE);
-      display.fillRect(76, 32, 16, 22, SSD1306_WHITE);
-      display.fillRect(100, 39, 20, 15, SSD1306_WHITE);
+      flR(6, 40, 14, 14);
+      flR(26, 34, 16, 20);
+      flR(50, 38, 18, 16);
+      flR(76, 32, 16, 22);
+      flR(100, 39, 20, 15);
       for (int m = 0; m < 3; m++) {
         int mx = (m * 42 + f * 2) % 120 + 4;
         int my = 12 + ((f * 3 + m * 17) % 24);
-        display.fillCircle(mx, my, 2, SSD1306_WHITE);
-        display.drawLine(mx, my, mx - 6, my - 6, SSD1306_WHITE);
+        flC(mx, my, 2);
+        drL(mx, my, mx - 6, my - 6);
         if (my > 30) {
-          display.drawLine(64, 38, mx, my, SSD1306_WHITE);
+          drL(64, 38, mx, my);
           if (somLigado && f % 4 == 0) tone(pinoBuzzer, 950 - my * 15, 25);
         }
       }
@@ -6377,12 +6539,12 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
       // 7. Pac-Man Perseguicao
       int px = (f * 2) % 140 - 10;
       int gx = px - 22;
-      for (int d = 8; d < 124; d += 12) if (d > px + 6) display.fillCircle(d, 33, 1, SSD1306_WHITE);
-      display.fillCircle(px, 33, 7, SSD1306_WHITE);
+      for (int d = 8; d < 124; d += 12) if (d > px + 6) flC(d, 33, 1);
+      flC(px, 33, 7);
       if ((f / 3) % 2 == 0) display.fillTriangle(px, 33, px + 8, 27, px + 8, 39, SSD1306_BLACK);
       if (gx > -8) {
-        display.fillCircle(gx, 31, 6, SSD1306_WHITE);
-        display.fillRect(gx - 6, 31, 13, 7, SSD1306_WHITE);
+        flC(gx, 31, 6);
+        flR(gx - 6, 31, 13, 7);
         display.drawPixel(gx - 2, 30, SSD1306_BLACK); display.drawPixel(gx + 2, 30, SSD1306_BLACK);
       }
       if (somLigado && f % 6 == 0) tone(pinoBuzzer, ((f / 6) % 2 == 0) ? 440 : 587, 35);
@@ -6397,68 +6559,68 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
       if (somLigado && f % 5 == 0) tone(pinoBuzzer, 700 + ((f * 73) % 600), 18);
     } else if (vidId == 8) {
       // 9. Duelo Sabre de Luz
-      display.drawFastHLine(0, 52, 128, SSD1306_WHITE);
+      lnH(0, 52, 128);
       int sway = (int)(sinf(f * 0.25f) * 10.0f);
       // Jedi 1
-      display.drawCircle(36, 34, 3, SSD1306_WHITE); display.drawFastVLine(36, 37, 9, SSD1306_WHITE);
-      display.drawLine(36, 46, 32, 52, SSD1306_WHITE); display.drawLine(36, 46, 40, 52, SSD1306_WHITE);
-      display.drawLine(40, 40, 62, 24 + sway, SSD1306_WHITE);
-      display.drawLine(40, 41, 62, 25 + sway, SSD1306_WHITE);
+      drC(36, 34, 3); lnV(36, 37, 9);
+      drL(36, 46, 32, 52); drL(36, 46, 40, 52);
+      drL(40, 40, 62, 24 + sway);
+      drL(40, 41, 62, 25 + sway);
       // Sith 2
-      display.drawCircle(92, 34, 3, SSD1306_WHITE); display.drawFastVLine(92, 37, 9, SSD1306_WHITE);
-      display.drawLine(92, 46, 88, 52, SSD1306_WHITE); display.drawLine(92, 46, 96, 52, SSD1306_WHITE);
-      display.drawLine(88, 40, 64, 24 + sway, SSD1306_WHITE);
+      drC(92, 34, 3); lnV(92, 37, 9);
+      drL(92, 46, 88, 52); drL(92, 46, 96, 52);
+      drL(88, 40, 64, 24 + sway);
       if (abs(sway) < 3) {
-        display.drawCircle(63, 25 + sway, 4, SSD1306_WHITE);
+        drC(63, 25 + sway, 4);
         if (somLigado) tone(pinoBuzzer, 1100, 25);
       } else if (somLigado && f % 4 == 0) tone(pinoBuzzer, 140 + abs(sway) * 12, 30);
     } else if (vidId == 9) {
       // 10. Dino vs Meteoro
-      display.drawFastHLine(0, 52, 128, SSD1306_WHITE);
+      lnH(0, 52, 128);
       int dx = 20 + (f / 2) % 85;
       int dy = (f % 24 < 8) ? 32 : 40;
-      display.fillRect(dx, dy, 8, 10, SSD1306_WHITE);
-      display.fillRect(dx + 5, dy - 4, 6, 5, SSD1306_WHITE);
+      flR(dx, dy, 8, 10);
+      flR(dx + 5, dy - 4, 6, 5);
       int mx = 120 - (f % 50) * 2;
       int my = 12 + (f % 50);
-      display.fillCircle(mx, my, 4, SSD1306_WHITE);
-      display.drawLine(mx, my, mx + 10, my - 10, SSD1306_WHITE);
+      flC(mx, my, 4);
+      drL(mx, my, mx + 10, my - 10);
       if (somLigado && f % 8 == 0) tone(pinoBuzzer, 300 + (my * 8), 25);
     } else if (vidId == 10) {
       // 11. Aquario de Peixes
       for (int p = 0; p < 4; p++) {
         int px = ((p % 2 == 0) ? (f * 2 + p * 30) : (128 - (f * 2 + p * 25) % 128)) % 128;
         int py = 18 + p * 9 + (int)(sinf(f * 0.15f + p) * 2.0f);
-        display.drawCircle(px, py, 3, SSD1306_WHITE);
-        display.drawLine(px - 3, py, px - 7, py - 3, SSD1306_WHITE);
-        display.drawLine(px - 3, py, px - 7, py + 3, SSD1306_WHITE);
+        drC(px, py, 3);
+        drL(px - 3, py, px - 7, py - 3);
+        drL(px - 3, py, px - 7, py + 3);
       }
       // Bolhas
-      for (int b = 0; b < 5; b++) display.drawCircle(20 + b * 22, 54 - ((f + b * 11) % 40), 1, SSD1306_WHITE);
+      for (int b = 0; b < 5; b++) drC(20 + b * 22, 54 - ((f + b * 11) % 40), 1);
       if (somLigado && f % 14 == 0) tone(pinoBuzzer, 800 + (f % 5) * 120, 20);
     } else if (vidId == 11) {
       // 12. Futebol: Golaco!
-      display.drawFastHLine(0, 52, 128, SSD1306_WHITE);
-      display.drawRect(102, 26, 22, 26, SSD1306_WHITE); // Trave
+      lnH(0, 52, 128);
+      drR(102, 26, 22, 26); // Trave
       int bx = (f < 25) ? 24 : min(114, 24 + (f - 25) * 3);
       int by = (f < 25) ? 48 : (int)(48 - sinf(min(3.14f, (f - 25) * 0.1f)) * 24.0f);
-      display.fillCircle(bx, by, 3, SSD1306_WHITE);
-      display.drawCircle(18, 38, 3, SSD1306_WHITE); display.drawFastVLine(18, 41, 11, SSD1306_WHITE);
+      flC(bx, by, 3);
+      drC(18, 38, 3); lnV(18, 41, 11);
       if (bx >= 102) {
-        display.setCursor(38, 16); display.print(F("GOOOOOL!!!"));
+        txtAt(38, 16, "GOOOOOL!!!");
         if (somLigado && f % 5 == 0) tone(pinoBuzzer, 988 + (f % 3) * 150, 35);
       } else if (somLigado && f == 25) tone(pinoBuzzer, 260, 50);
     } else if (vidId == 12) {
       // 13. Invasao OVNI
       int ux = 64 + (int)(sinf(f * 0.12f) * 38.0f);
-      display.drawCircle(ux, 20, 6, SSD1306_WHITE);
-      display.fillRect(ux - 12, 20, 25, 4, SSD1306_WHITE);
+      drC(ux, 20, 6);
+      flR(ux - 12, 20, 25, 4);
       if ((f / 10) % 2 == 0) {
         display.drawTriangle(ux, 24, ux - 14, 54, ux + 14, 54, SSD1306_WHITE);
-        display.fillCircle(ux, 52 - (f % 24), 2, SSD1306_WHITE); // abducao
+        flC(ux, 52 - (f % 24), 2); // abducao
         if (somLigado && f % 3 == 0) tone(pinoBuzzer, 500 + (f % 10) * 60, 25);
       }
-      display.drawFastHLine(0, 54, 128, SSD1306_WHITE);
+      lnH(0, 54, 128);
     } else if (vidId == 13) {
       // 14. Vulcao em Erupcao
       display.fillTriangle(64, 24, 34, 54, 94, 54, SSD1306_WHITE);
@@ -6467,7 +6629,7 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
         int t = (f + p * 7) % 24;
         int px = 64 + ((p % 2 == 0) ? 1 : -1) * (t * (1 + p % 3) / 2);
         int py = 24 - t + (t * t) / 14;
-        if (py > 10 && py < 55) display.fillCircle(px, py, 2, SSD1306_WHITE);
+        if (py > 10 && py < 55) flC(px, py, 2);
       }
       if (somLigado && f % 4 == 0) tone(pinoBuzzer, 110 + (f % 7) * 25, 35);
     } else if (vidId == 14) {
@@ -6479,28 +6641,28 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
       }
       int step = (f / 5) % 2;
       int rx = 56 + (step ? 4 : -4);
-      display.drawRect(rx, 16, 16, 12, SSD1306_WHITE);
-      display.fillRect(rx + 3, 20, 3, 3, SSD1306_WHITE); display.fillRect(rx + 10, 20, 3, 3, SSD1306_WHITE);
-      display.drawRect(rx - 2, 29, 20, 14, SSD1306_WHITE);
-      display.drawLine(rx - 2, 32, rx - 10, step ? 24 : 40, SSD1306_WHITE);
-      display.drawLine(rx + 18, 32, rx + 26, step ? 40 : 24, SSD1306_WHITE);
-      display.drawLine(rx + 3, 43, rx + (step ? 0 : 5), 54, SSD1306_WHITE);
-      display.drawLine(rx + 13, 43, rx + (step ? 16 : 11), 54, SSD1306_WHITE);
+      drR(rx, 16, 16, 12);
+      flR(rx + 3, 20, 3, 3); flR(rx + 10, 20, 3, 3);
+      drR(rx - 2, 29, 20, 14);
+      drL(rx - 2, 32, rx - 10, step ? 24 : 40);
+      drL(rx + 18, 32, rx + 26, step ? 40 : 24);
+      drL(rx + 3, 43, rx + (step ? 0 : 5), 54);
+      drL(rx + 13, 43, rx + (step ? 16 : 11), 54);
     } else if (vidId == 15) {
       // 16. Ninja das Shurikens
-      display.drawFastHLine(0, 52, 128, SSD1306_WHITE);
-      display.fillCircle(20, 38, 3, SSD1306_WHITE); display.drawFastVLine(20, 41, 11, SSD1306_WHITE);
+      lnH(0, 52, 128);
+      flC(20, 38, 3); lnV(20, 41, 11);
       int sx = 28 + (f * 5) % 92;
       int sy = 36 + (int)(sinf(f * 0.3f) * 6.0f);
-      display.drawLine(sx - 4, sy, sx + 4, sy, SSD1306_WHITE);
-      display.drawLine(sx, sy - 4, sx, sy + 4, SSD1306_WHITE);
-      display.drawRect(114, 30, 8, 22, SSD1306_WHITE);
+      drL(sx - 4, sy, sx + 4, sy);
+      drL(sx, sy - 4, sx, sy + 4);
+      drR(114, 30, 8, 22);
       if (somLigado && f % 6 == 0) tone(pinoBuzzer, 1200 - (sx * 4), 18);
     } else if (vidId == 16) {
       // 17. Trem Bala Expresso
-      display.drawFastHLine(0, 48, 128, SSD1306_WHITE);
-      for (int p = 0; p < 6; p++) display.drawFastVLine((128 - (f * 6 + p * 24) % 128), 14, 34, SSD1306_WHITE);
-      display.fillRect(18, 34, 82, 13, SSD1306_WHITE);
+      lnH(0, 48, 128);
+      for (int p = 0; p < 6; p++) lnV((128 - (f * 6 + p * 24) % 128), 14, 34);
+      flR(18, 34, 82, 13);
       display.fillTriangle(100, 34, 100, 47, 116, 47, SSD1306_WHITE);
       for (int w = 24; w < 94; w += 12) display.fillRect(w, 37, 7, 4, SSD1306_BLACK);
       if (somLigado && f % 8 == 0) tone(pinoBuzzer, 220, 25);
@@ -6509,23 +6671,23 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
       for (int s = 0; s < 14; s++) {
         int dist = (f * 3 + s * 11) % 60;
         float a = s * 0.45f;
-        display.drawPixel(64 + (int)(cosf(a) * dist), 33 + (int)(sinf(a) * dist * 0.5f), SSD1306_WHITE);
+        pxW(64 + (int)(cosf(a) * dist), 33 + (int)(sinf(a) * dist * 0.5f));
       }
       int tx = 64 + (int)(sinf(f * 0.1f) * 28.0f);
-      display.drawCircle(tx, 28, 7, SSD1306_WHITE);
+      drC(tx, 28, 7);
       if (f % 10 < 4) {
-        display.drawLine(10, 54, tx, 28, SSD1306_WHITE);
-        display.drawLine(118, 54, tx, 28, SSD1306_WHITE);
+        drL(10, 54, tx, 28);
+        drL(118, 54, tx, 28);
         if (somLigado) tone(pinoBuzzer, 900 - (f % 4) * 150, 20);
       }
     } else if (vidId == 18) {
       // 19. Pinguim no Gelo
-      display.drawFastHLine(0, 50, 128, SSD1306_WHITE);
+      lnH(0, 50, 128);
       int px = (f * 2) % 130 - 6;
       int py = 42 - abs((int)(sinf(f * 0.25f) * 10.0f));
-      display.fillCircle(px, py, 5, SSD1306_WHITE);
-      display.fillCircle(px, py - 6, 3, SSD1306_WHITE);
-      display.drawLine(px + 3, py - 6, px + 6, py - 5, SSD1306_WHITE);
+      flC(px, py, 5);
+      flC(px, py - 6, 3);
+      drL(px + 3, py - 6, px + 6, py - 5);
       if (somLigado && f % 10 == 0) tone(pinoBuzzer, 660 + (py % 5) * 40, 25);
     } else {
       // 20. Fogos de Artificio
@@ -6533,21 +6695,21 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
       int fx = 24 + ((f / 30) * 37) % 80;
       int fy = 18 + ((f / 30) * 19) % 20;
       if (ciclo < 12) {
-        display.drawPixel(fx, 54 - ciclo * 3, SSD1306_WHITE);
+        pxW(fx, 54 - ciclo * 3);
         if (somLigado && ciclo % 3 == 0) tone(pinoBuzzer, 400 + ciclo * 40, 18);
       } else {
         int r = (ciclo - 12) * 2;
         for (int k = 0; k < 8; k++) {
           float a = k * 0.785f;
-          display.drawPixel(fx + (int)(cosf(a) * r), fy + (int)(sinf(a) * r), SSD1306_WHITE);
+          pxW(fx + (int)(cosf(a) * r), fy + (int)(sinf(a) * r));
         }
         if (somLigado && ciclo == 12) tone(pinoBuzzer, 160, 70);
       }
     }
 
-    display.drawFastHLine(0, 56, 128, SSD1306_WHITE);
+    lnH(0, 56, 128);
     int progW = (f * 124) / TOTAL_FRAMES;
-    display.fillRect(2, 59, progW, 3, SSD1306_WHITE);
+    flR(2, 59, progW, 3);
     display.display();
     delay(42);
   }
@@ -6583,19 +6745,19 @@ void abrirYouTubeShorts() {
       shortNum++;
       frame = 0; curtiu = false;
       likesBase = 500 + ((shortNum * 7919UL) % 95000UL);
-      tocarSom(pinoBuzzer, 760, 20);
+      beep(760, 20);
       esperarVoltarAoCentro();
     } else if ((d == 0 || p2Cima) && shortNum > 1) {
       shortNum--;
       frame = 0; curtiu = false;
       likesBase = 500 + ((shortNum * 7919UL) % 95000UL);
-      tocarSom(pinoBuzzer, 520, 20);
+      beep(520, 20);
       esperarVoltarAoCentro();
     }
 
     if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
       curtiu = !curtiu;
-      tocarSom(pinoBuzzer, curtiu ? 1320 : 420, 35);
+      beep(curtiu ? 1320 : 420, 35);
       while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
     }
 
@@ -6605,87 +6767,86 @@ void abrirYouTubeShorts() {
     int vel = 1 + (int)((seed >> 4) % 3);
     int f = frame * vel;
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    telaLimpa();
 
     // Moldura vertical de Short no centro + barra lateral estilo YouTube Shorts
-    display.drawFastVLine(96, 0, 64, SSD1306_WHITE);
-    display.setCursor(99, 2); display.print(F("SHRT"));
-    display.setCursor(99, 12); display.print(F("#")); display.print(shortNum);
+    lnV(96, 0, 64);
+    txtAt(99, 2, "SHRT");
+    txtAt(99, 12, "#"); display.print(shortNum);
     display.setCursor(99, 26); display.print(curtiu ? F("<3*") : F("<3 "));
-    display.setCursor(99, 36); display.print((likesBase + (curtiu ? 1 : 0)) / 1000); display.print(F("K"));
-    display.setCursor(99, 50); display.print(F("^v"));
+    display.setCursor(99, 36); display.print((likesBase + (curtiu ? 1 : 0)) / 1000); display.print("K");
+    txtAt(99, 50, "^v");
 
     // Area da animacao (0..94, 0..52)
     if (estilo == 0) {
       // Parkour infinito
-      display.drawFastHLine(0, 46, 94, SSD1306_WHITE);
+      lnH(0, 46, 94);
       int ox = 94 - (f * 3) % 96;
-      display.fillRect(ox, 38, 6, 8, SSD1306_WHITE);
+      flR(ox, 38, 6, 8);
       int py = (ox > 16 && ox < 40) ? 26 : 36;
-      display.drawCircle(24, py, 3, SSD1306_WHITE); display.drawFastVLine(24, py + 3, 7, SSD1306_WHITE);
+      drC(24, py, 3); lnV(24, py + 3, 7);
     } else if (estilo == 1) {
       // Bola Quicando Satisfatoria
       int bx = 10 + abs(((f * 3) % 148) - 74);
       int by = 8 + abs(((f * 2) % 72) - 36);
-      display.drawRect(6, 4, 82, 44, SSD1306_WHITE);
-      display.fillCircle(bx, by, 4, SSD1306_WHITE);
+      drR(6, 4, 82, 44);
+      flC(bx, by, 4);
     } else if (estilo == 2) {
       // Espiral Hipnotica
       for (int i = 0; i < 16; i++) {
         float a = (f * 0.12f) + i * 0.45f;
         int r = 2 + i * 2;
-        display.drawPixel(48 + (int)(cosf(a) * r), 26 + (int)(sinf(a) * r * 0.65f), SSD1306_WHITE);
+        pxW(48 + (int)(cosf(a) * r), 26 + (int)(sinf(a) * r * 0.65f));
       }
     } else if (estilo == 3) {
       // Mini Dodge
-      display.drawRect(14, 8, 66, 36, SSD1306_WHITE);
+      drR(14, 8, 66, 36);
       int hx = 47 + (int)(sinf(f * 0.15f) * 20.0f);
       int hy = 26 + (int)(cosf(f * 0.2f) * 10.0f);
-      display.fillRect(hx, hy, 3, 3, SSD1306_WHITE);
-      display.fillRect(16 + (f * 3) % 60, 32, 3, 10, SSD1306_WHITE);
+      flR(hx, hy, 3, 3);
+      flR(16 + (f * 3) % 60, 32, 3, 10);
     } else if (estilo == 4) {
       // Chuva Neon
       for (int c = 0; c < 11; c++) {
         int y = (f * 2 + c * 13) % 48;
-        display.drawFastVLine(4 + c * 8, y, 6, SSD1306_WHITE);
+        lnV(4 + c * 8, y, 6);
       }
     } else if (estilo == 5) {
       // Foguetinho Loop
       int ry = 48 - (f * 2) % 48;
       display.fillTriangle(48, ry - 8, 43, ry, 53, ry, SSD1306_WHITE);
-      display.drawPixel(48, ry + 3, SSD1306_WHITE);
+      pxW(48, ry + 3);
     } else if (estilo == 6) {
       // Equalizador Musical
       for (int b = 0; b < 9; b++) {
         int h = 6 + abs((int)(sinf(f * 0.2f + b * 0.8f) * 34.0f));
-        display.fillRect(6 + b * 9, 48 - h, 6, h, SSD1306_WHITE);
+        flR(6 + b * 9, 48 - h, 6, h);
       }
     } else if (estilo == 7) {
       // Carinha Meme Piscando
-      display.drawCircle(48, 26, 18, SSD1306_WHITE);
-      display.fillCircle(41, 22, 2, SSD1306_WHITE);
-      if ((frame / 8) % 2 == 0) display.fillCircle(55, 22, 2, SSD1306_WHITE);
-      else display.drawFastHLine(52, 22, 6, SSD1306_WHITE);
-      display.drawLine(40, 33, 56, 33, SSD1306_WHITE);
+      drC(48, 26, 18);
+      flC(41, 22, 2);
+      if ((frame / 8) % 2 == 0) flC(55, 22, 2);
+      else lnH(52, 22, 6);
+      drL(40, 33, 56, 33);
     } else if (estilo == 8) {
       // Cubo 3D Girando
       int w = 6 + abs((int)(sinf(f * 0.1f) * 16.0f));
-      display.drawRect(48 - w, 12, w * 2, 28, SSD1306_WHITE);
-      display.drawRect(48 - w / 2, 16, w, 20, SSD1306_WHITE);
+      drR(48 - w, 12, w * 2, 28);
+      drR(48 - w / 2, 16, w, 20);
     } else if (estilo == 9) {
       // Portal Dimensional
-      for (int r = (f % 8); r < 24; r += 6) display.drawCircle(48, 26, r, SSD1306_WHITE);
+      for (int r = (f % 8); r < 24; r += 6) drC(48, 26, r);
     } else if (estilo == 10) {
       // Mini Carro Drift
-      display.drawFastHLine(0, 44, 94, SSD1306_WHITE);
+      lnH(0, 44, 94);
       int cx = (f * 3) % 82;
-      display.fillRect(cx, 36, 14, 6, SSD1306_WHITE);
-      display.drawCircle(cx - 3, 42, 2, SSD1306_WHITE);
+      flR(cx, 36, 14, 6);
+      drC(cx - 3, 42, 2);
     } else {
       // Slime Pulando
       int sy = 44 - abs((int)(sinf(f * 0.2f) * 20.0f));
-      display.fillCircle(48, sy, 7, SSD1306_WHITE);
+      flC(48, sy, 7);
       display.drawPixel(46, sy - 2, SSD1306_BLACK); display.drawPixel(50, sy - 2, SSD1306_BLACK);
     }
 
@@ -6698,7 +6859,7 @@ void abrirYouTubeShorts() {
     // Legenda no rodape do Short
     display.fillRect(0, 53, 95, 11, SSD1306_BLACK);
     display.setCursor(1, 55);
-    display.print(prefixos[(seed >> 8) % 8]); display.print(F(" ")); display.print(temas[estilo]);
+    display.print(prefixos[(seed >> 8) % 8]); display.print(" "); display.print(temas[estilo]);
 
     display.display();
     frame++;
@@ -6736,25 +6897,25 @@ void abrirMiniYouTube() {
   while (true) {
     processarControleP2();
     int d = lerDirecaoJoystick();
-    if (d == 1 || p2Dir) { aba = 1; tocarSom(pinoBuzzer, 700, 20); esperarVoltarAoCentro(); }
-    if (d == 3 || p2Esq) { aba = 0; tocarSom(pinoBuzzer, 600, 20); esperarVoltarAoCentro(); }
+    if (d == 1 || p2Dir) { aba = 1; beep(700, 20); esperarVoltarAoCentro(); }
+    if (d == 3 || p2Esq) { aba = 0; beep(600, 20); esperarVoltarAoCentro(); }
 
     if (aba == 0) {
-      if (d == 2 || p2Baixo) { sel = (sel + 1) % TOTAL_VIDEOS; tocarSom(pinoBuzzer, 580, 18); esperarVoltarAoCentro(); }
-      if (d == 0 || p2Cima) { sel = (sel + TOTAL_VIDEOS - 1) % TOTAL_VIDEOS; tocarSom(pinoBuzzer, 640, 18); esperarVoltarAoCentro(); }
+      if (d == 2 || p2Baixo) { sel = (sel + 1) % TOTAL_VIDEOS; beep(580, 18); esperarVoltarAoCentro(); }
+      if (d == 0 || p2Cima) { sel = (sel + TOTAL_VIDEOS - 1) % TOTAL_VIDEOS; beep(640, 18); esperarVoltarAoCentro(); }
       if (sel < top) top = sel;
       if (sel >= top + 4) top = sel - 3;
     }
 
     if (botaoBPressionado() || p2BotaoB) {
-      tocarSom(pinoBuzzer, 380, 40);
+      beep(380, 40);
       while (botaoBPressionado() || p2BotaoB) delay(10);
       return;
     }
 
     if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
       while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
-      tocarSom(pinoBuzzer, 920, 40);
+      beep(920, 40);
       if (aba == 1) {
         abrirYouTubeShorts();
       } else {
@@ -6764,10 +6925,9 @@ void abrirMiniYouTube() {
       }
     }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    telaLimpa();
     // Cabecalho com abas [VIDEOS] e [SHORTS]
-    display.fillRect(0, 0, 128, 10, SSD1306_WHITE);
+    flR(0, 0, 128, 10);
     display.setTextColor(SSD1306_BLACK);
     display.setCursor(2, 1);
     display.print(aba == 0 ? F("[VIDEOS]  SHORTS ") : F(" VIDEOS  [SHORTS]"));
@@ -6781,12 +6941,12 @@ void abrirMiniYouTube() {
         display.print(sel == idx ? F(">") : F(" "));
         display.print(videos[idx]);
       }
-      display.setCursor(0, 56); display.print(F("[A]Ver  <Esq/Dir>Aba"));
+      txtAt(0, 56, "[A]Ver  <Esq/Dir>Aba");
     } else {
-      display.setCursor(18, 18); display.print(F("YOUTUBE SHORTS"));
-      display.setCursor(10, 30); display.print(F("Feed INFINITO de"));
-      display.setCursor(10, 40); display.print(F("animacoes + som!"));
-      display.setCursor(0, 56); display.print(F("[A]Abrir Shorts [B]Sair"));
+      txtAt(18, 18, "YOUTUBE SHORTS");
+      txtAt(10, 30, "Feed INFINITO de");
+      txtAt(10, 40, "animacoes + som!");
+      txtAt(0, 56, "[A]Abrir Shorts [B]Sair");
     }
     display.display();
     delay(20);
@@ -6800,578 +6960,329 @@ void abrirMiniYouTube() {
 // Cada nota = {frequencia_Hz, duracao_ms} | {0, ms} = pausa/silencio
 // =========================================================================
 
-struct NotaUT {
-  uint16_t freq;
-  uint16_t dur;
+// Tabelas compactadas 12-bit: 3778 notas = 5854 B (antes: 15112 B)
+const uint16_t utFreqTab[35] PROGMEM = {
+  0,220,233,247,262,277,294,311,330,349,370,392,415,440,466,494,523,554,587,622,659,698,740,784,831,880,932,988,1047,1109,1175,1245,1319,1397,1568
+};
+const uint16_t utDurTab[54] PROGMEM = {
+  79,88,100,101,107,115,125,129,158,175,200,203,214,229,231,250,259,261,273,304,316,333,351,375,400,405,458,462,474,500,517,522,526,545,600,608,632,643,667,687,692,702,750,776,783,800,818,923,1000,1091,1250,1333,1385,2000
 };
 
-// utOnceUponATime: 160 notas (1:14 completos)
-const NotaUT utOnceUponATime[] PROGMEM = {
-  {262,462}, {523,462}, {392,462}, {349,462}, {523,462}, {262,462}, {0,231}, {262,231},
-  {349,462}, {523,462}, {494,462}, {392,462}, {330,462}, {392,462}, {0,462}, {262,462},
-  {523,462}, {392,462}, {349,462}, {523,462}, {587,462}, {659,462}, {523,462}, {392,692},
-  {349,231}, {330,462}, {294,462}, {262,923}, {0,462}, {262,462}, {523,462}, {392,462},
-  {349,462}, {523,462}, {262,462}, {0,231}, {262,231}, {349,462}, {523,462}, {494,462},
-  {392,462}, {330,462}, {392,462}, {0,462}, {262,462}, {523,462}, {392,462}, {349,462},
-  {523,462}, {587,462}, {659,462}, {523,462}, {392,692}, {349,231}, {330,462}, {294,462},
-  {262,923}, {0,462}, {330,231}, {349,231}, {392,462}, {523,462}, {494,462}, {440,462},
-  {392,462}, {330,462}, {349,462}, {392,462}, {440,462}, {392,462}, {349,462}, {330,462},
-  {294,692}, {0,231}, {330,231}, {349,231}, {392,462}, {523,462}, {587,462}, {659,462},
-  {587,462}, {523,462}, {392,462}, {440,462}, {494,462}, {523,923}, {0,462}, {523,462},
-  {1047,462}, {784,462}, {698,462}, {1047,462}, {523,462}, {0,231}, {523,231}, {698,462},
-  {1047,462}, {988,462}, {784,462}, {659,462}, {784,462}, {0,462}, {523,462}, {1047,462},
-  {784,462}, {698,462}, {1047,462}, {1175,462}, {1319,462}, {1047,462}, {784,692}, {698,231},
-  {659,462}, {587,462}, {523,923}, {0,462}, {659,231}, {698,231}, {784,462}, {1047,462},
-  {988,462}, {880,462}, {784,462}, {659,462}, {698,462}, {784,462}, {880,462}, {784,462},
-  {698,462}, {659,462}, {587,692}, {0,231}, {523,231}, {587,231}, {659,462}, {784,462},
-  {880,462}, {988,462}, {1047,923}, {784,462}, {659,462}, {587,462}, {523,1385}, {0,462},
-  {262,462}, {523,462}, {392,462}, {349,462}, {523,462}, {262,462}, {0,231}, {262,231},
-  {349,462}, {523,462}, {494,462}, {392,462}, {330,692}, {294,231}, {262,1385}, {0,462}
+const uint8_t utOnceUponATime[] PROGMEM = {
+  17,180,27,45,178,91,65,177,27,0,225,14,37,180,27,61,178,219,33,178,219,1,177,27,
+  65,178,219,37,180,27,73,181,27,65,178,232,36,226,27,25,177,47,1,177,27,65,178,219,
+  37,180,27,17,176,14,16,226,91,65,179,219,45,178,27,45,176,27,17,180,27,45,178,91,
+  65,180,155,81,180,27,46,130,78,33,177,155,18,240,27,32,226,78,45,180,27,61,179,91,
+  45,178,27,37,178,219,53,178,219,37,178,27,26,128,14,32,226,78,45,180,27,73,181,27,
+  73,180,27,45,179,91,61,180,47,1,180,27,113,181,219,85,183,27,65,176,14,64,229,91,
+  113,182,219,93,181,27,93,176,27,65,183,27,93,181,91,113,183,155,129,183,27,94,133,78,
+  81,180,155,66,240,27,80,229,78,93,183,27,109,182,91,93,181,27,85,181,219,101,181,219,
+  85,181,27,74,128,14,64,228,142,81,181,219,101,182,219,114,245,219,81,180,155,67,64,27,
+  17,180,27,45,178,91,65,177,27,0,225,14,37,180,27,61,178,219,34,129,142,19,64,27
 };
-const uint16_t utOnceUponATimeLen = sizeof(utOnceUponATime) / sizeof(NotaUT);
+const uint16_t utOnceUponATimeLen = 160;
 
-// utMegalovania: 457 notas (1:22 completos)
-const NotaUT utMegalovania[] PROGMEM = {
-  {294,125}, {294,125}, {587,250}, {440,250}, {0,125}, {415,125}, {0,125}, {392,125},
-  {0,125}, {349,250}, {294,125}, {349,125}, {392,125}, {262,125}, {262,125}, {587,250},
-  {440,250}, {0,125}, {415,125}, {0,125}, {392,125}, {0,125}, {349,250}, {294,125},
-  {349,125}, {392,125}, {247,125}, {247,125}, {587,250}, {440,250}, {0,125}, {415,125},
-  {0,125}, {392,125}, {0,125}, {349,250}, {294,125}, {349,125}, {392,125}, {233,125},
-  {233,125}, {587,250}, {440,250}, {0,125}, {415,125}, {0,125}, {392,125}, {0,125},
-  {349,250}, {294,125}, {349,125}, {392,125}, {294,125}, {294,125}, {587,250}, {440,250},
-  {0,125}, {415,125}, {0,125}, {392,125}, {0,125}, {349,250}, {294,125}, {349,125},
-  {392,125}, {262,125}, {262,125}, {587,250}, {440,250}, {0,125}, {415,125}, {0,125},
-  {392,125}, {0,125}, {349,250}, {294,125}, {349,125}, {392,125}, {247,125}, {247,125},
-  {587,250}, {440,250}, {0,125}, {415,125}, {0,125}, {392,125}, {0,125}, {349,250},
-  {294,125}, {349,125}, {392,125}, {233,125}, {233,125}, {587,250}, {440,250}, {0,125},
-  {415,125}, {0,125}, {392,125}, {0,125}, {349,250}, {294,125}, {349,125}, {392,125},
-  {349,125}, {349,125}, {349,125}, {0,125}, {349,250}, {349,250}, {294,250}, {294,500},
-  {0,250}, {349,125}, {349,125}, {349,125}, {0,125}, {392,250}, {415,250}, {392,125},
-  {349,125}, {294,125}, {349,125}, {392,250}, {0,250}, {349,125}, {349,125}, {349,125},
-  {0,125}, {392,250}, {415,250}, {440,250}, {523,250}, {440,250}, {0,250}, {587,125},
-  {587,125}, {587,125}, {440,125}, {587,250}, {523,500}, {0,250}, {440,125}, {440,125},
-  {440,125}, {0,125}, {440,250}, {440,250}, {392,250}, {392,500}, {0,250}, {440,125},
-  {440,125}, {440,125}, {0,125}, {440,250}, {392,250}, {440,250}, {587,250}, {440,125},
-  {392,375}, {0,125}, {587,125}, {440,125}, {392,125}, {349,125}, {523,250}, {392,250},
-  {349,250}, {330,250}, {349,125}, {392,125}, {440,125}, {523,125}, {466,250}, {440,250},
-  {392,250}, {349,250}, {330,250}, {0,250}, {587,125}, {0,125}, {698,125}, {0,125},
-  {784,250}, {880,250}, {784,125}, {698,125}, {587,250}, {698,250}, {0,250}, {523,125},
-  {0,125}, {659,125}, {0,125}, {784,250}, {880,250}, {784,125}, {659,125}, {523,250},
-  {659,250}, {0,250}, {466,125}, {0,125}, {587,125}, {0,125}, {698,250}, {784,250},
-  {698,125}, {587,125}, {466,250}, {587,250}, {0,250}, {440,125}, {554,125}, {659,125},
-  {880,125}, {784,250}, {698,250}, {659,250}, {554,250}, {440,250}, {0,250}, {587,125},
-  {698,125}, {587,125}, {523,125}, {587,250}, {440,250}, {415,125}, {392,125}, {349,250},
-  {294,125}, {349,125}, {392,125}, {523,125}, {659,125}, {523,125}, {440,125}, {523,250},
-  {392,250}, {349,125}, {330,125}, {349,250}, {392,250}, {466,125}, {587,125}, {698,125},
-  {880,125}, {784,250}, {698,250}, {659,250}, {587,250}, {523,250}, {440,250}, {587,125},
-  {659,125}, {698,125}, {784,125}, {880,250}, {831,125}, {784,125}, {698,250}, {587,250},
-  {0,250}, {698,125}, {784,125}, {880,125}, {1047,125}, {932,250}, {880,250}, {784,250},
-  {698,250}, {659,250}, {587,250}, {523,125}, {587,125}, {659,125}, {784,125}, {698,250},
-  {659,250}, {587,500}, {440,250}, {0,250}, {587,125}, {587,125}, {1175,250}, {880,250},
-  {0,125}, {831,125}, {0,125}, {784,125}, {0,125}, {698,250}, {587,125}, {698,125},
-  {784,125}, {523,125}, {523,125}, {1175,250}, {880,250}, {0,125}, {831,125}, {0,125},
-  {784,125}, {0,125}, {698,250}, {587,125}, {698,125}, {784,125}, {494,125}, {494,125},
-  {1175,250}, {880,250}, {0,125}, {831,125}, {0,125}, {784,125}, {0,125}, {698,250},
-  {587,125}, {698,125}, {784,125}, {466,125}, {466,125}, {1175,250}, {880,250}, {0,125},
-  {831,125}, {0,125}, {784,125}, {0,125}, {698,250}, {587,125}, {698,125}, {784,125},
-  {698,125}, {698,125}, {698,125}, {0,125}, {698,250}, {698,250}, {587,250}, {587,500},
-  {0,250}, {698,125}, {698,125}, {698,125}, {0,125}, {784,250}, {831,250}, {784,125},
-  {698,125}, {587,125}, {698,125}, {784,250}, {0,250}, {698,125}, {698,125}, {698,125},
-  {0,125}, {784,250}, {831,250}, {880,250}, {1047,250}, {880,250}, {0,250}, {1175,125},
-  {1175,125}, {1175,125}, {880,125}, {1175,250}, {1047,500}, {0,250}, {587,250}, {698,250},
-  {880,250}, {784,250}, {698,250}, {659,250}, {587,250}, {523,250}, {466,250}, {587,250},
-  {698,250}, {659,250}, {587,250}, {523,250}, {440,500}, {587,125}, {659,125}, {698,125},
-  {784,125}, {880,250}, {1047,250}, {932,250}, {880,250}, {784,250}, {698,250}, {659,250},
-  {698,250}, {784,250}, {880,250}, {1175,750}, {0,250}, {294,125}, {294,125}, {587,250},
-  {440,250}, {0,125}, {415,125}, {0,125}, {392,125}, {0,125}, {349,250}, {294,125},
-  {349,125}, {392,125}, {262,125}, {262,125}, {587,250}, {440,250}, {0,125}, {415,125},
-  {0,125}, {392,125}, {0,125}, {349,250}, {294,125}, {349,125}, {392,125}, {247,125},
-  {247,125}, {587,250}, {440,250}, {0,125}, {415,125}, {0,125}, {392,125}, {0,125},
-  {349,250}, {294,125}, {349,125}, {392,125}, {233,125}, {233,125}, {587,250}, {440,250},
-  {0,125}, {415,125}, {0,125}, {392,125}, {0,125}, {349,250}, {294,125}, {349,125},
-  {392,125}
+const uint8_t utMegalovania[] PROGMEM = {
+  24,97,134,72,243,79,0,99,6,0,98,198,0,98,79,24,98,70,44,97,6,16,100,143,
+  52,240,6,48,96,6,44,96,6,36,241,134,36,98,198,12,96,198,72,243,79,0,99,6,
+  0,98,198,0,98,79,24,98,70,44,96,134,8,100,143,52,240,6,48,96,6,44,96,6,
+  36,241,134,36,98,198,24,97,134,72,243,79,0,99,6,0,98,198,0,98,79,24,98,70,
+  44,97,6,16,100,143,52,240,6,48,96,6,44,96,6,36,241,134,36,98,198,12,96,198,
+  72,243,79,0,99,6,0,98,198,0,98,79,24,98,70,44,96,134,8,100,143,52,240,6,
+  48,96,6,44,96,6,36,241,134,36,98,198,36,98,70,36,96,6,36,242,79,24,241,157,
+  0,242,70,36,98,70,0,98,207,48,242,198,36,97,134,36,98,207,0,242,70,36,98,70,
+  0,98,207,48,243,79,64,243,79,0,244,134,72,100,134,52,100,143,65,208,15,52,99,70,
+  52,96,6,52,243,79,44,242,221,0,243,70,52,99,70,0,99,79,44,243,79,72,243,70,
+  45,112,6,72,99,70,44,98,70,64,242,207,36,242,15,36,98,198,52,100,6,56,243,79,
+  44,242,79,32,240,15,72,96,6,84,96,6,92,246,79,92,101,70,72,245,79,0,244,6,
+  0,101,6,0,101,207,100,245,198,80,100,15,80,240,15,56,96,6,72,96,6,84,245,207,
+  84,100,134,56,244,143,0,243,70,68,101,6,100,101,207,84,245,15,68,243,79,0,244,134,
+  84,100,134,64,100,143,52,243,6,44,98,79,24,98,70,44,100,6,80,100,6,52,100,15,
+  44,242,70,32,98,79,44,243,134,72,101,70,100,101,207,84,245,15,72,244,15,52,244,134,
+  80,101,70,92,102,79,96,101,198,84,244,143,0,245,70,92,102,70,112,102,143,100,245,207,
+  84,245,15,72,244,6,72,101,6,92,101,79,80,244,157,52,240,15,72,100,134,120,246,79,
+  0,102,6,0,101,198,0,101,79,72,101,70,92,100,6,64,103,143,100,240,6,96,96,6,
+  92,96,6,84,244,134,84,101,198,60,99,198,120,246,79,0,102,6,0,101,198,0,101,79,
+  72,101,70,92,99,134,56,103,143,100,240,6,96,96,6,92,96,6,84,244,134,84,101,198,
+  84,101,70,84,96,6,84,245,79,72,244,157,0,245,70,84,101,70,0,101,207,96,245,198,
+  84,100,134,84,101,207,0,245,70,84,101,70,0,101,207,96,246,79,112,246,79,0,247,134,
+  120,103,134,100,103,143,113,208,15,72,245,79,100,245,207,84,245,15,72,244,15,56,244,143,
+  84,245,15,72,244,15,53,212,134,80,101,70,92,102,79,112,246,143,100,245,207,84,245,15,
+  84,245,207,100,247,170,0,241,134,24,100,143,52,240,6,48,96,6,44,96,6,36,241,134,
+  36,98,198,16,97,6,72,243,79,0,99,6,0,98,198,0,98,79,24,98,70,44,96,198,
+  12,100,143,52,240,6,48,96,6,44,96,6,36,241,134,36,98,198,8,96,134,72,243,79,
+  0,99,6,0,98,198,0,98,79,24,98,70,44,96,0
 };
-const uint16_t utMegalovaniaLen = sizeof(utMegalovania) / sizeof(NotaUT);
+const uint16_t utMegalovaniaLen = 457;
 
-// utNyehHehHeh: 158 notas (0:33 completos)
-const NotaUT utNyehHehHeh[] PROGMEM = {
-  {523,200}, {392,200}, {523,200}, {622,200}, {587,200}, {523,200}, {494,200}, {392,200},
-  {523,200}, {392,200}, {523,200}, {622,200}, {698,400}, {587,200}, {0,200}, {622,200},
-  {587,200}, {523,200}, {494,200}, {523,200}, {587,200}, {622,200}, {523,200}, {587,200},
-  {494,200}, {392,200}, {494,200}, {523,600}, {0,200}, {392,200}, {523,200}, {622,200},
-  {784,200}, {698,200}, {622,200}, {587,200}, {523,200}, {494,200}, {587,200}, {784,200},
-  {698,200}, {622,200}, {587,200}, {523,200}, {0,200}, {415,200}, {523,200}, {622,200},
-  {831,200}, {784,200}, {698,200}, {622,200}, {587,200}, {523,200}, {587,200}, {622,200},
-  {698,200}, {784,600}, {0,200}, {523,200}, {392,200}, {523,200}, {622,200}, {587,200},
-  {523,200}, {494,200}, {392,200}, {523,200}, {392,200}, {523,200}, {622,200}, {698,400},
-  {587,200}, {0,200}, {622,200}, {587,200}, {523,200}, {494,200}, {523,200}, {587,200},
-  {622,200}, {523,200}, {587,200}, {494,200}, {392,200}, {494,200}, {523,600}, {0,200},
-  {784,100}, {698,100}, {622,100}, {587,100}, {523,200}, {392,200}, {415,200}, {392,200},
-  {349,200}, {392,200}, {523,100}, {587,100}, {622,100}, {698,100}, {784,200}, {587,200},
-  {622,200}, {587,200}, {523,600}, {0,200}, {392,200}, {523,200}, {622,200}, {784,200},
-  {698,200}, {622,200}, {587,200}, {523,200}, {494,200}, {587,200}, {784,200}, {698,200},
-  {622,200}, {587,200}, {523,200}, {0,200}, {415,200}, {523,200}, {622,200}, {831,200},
-  {784,200}, {698,200}, {622,200}, {587,200}, {523,200}, {587,200}, {622,200}, {698,200},
-  {784,600}, {0,200}, {784,100}, {698,100}, {622,100}, {587,100}, {523,200}, {392,200},
-  {415,200}, {392,200}, {349,200}, {392,200}, {523,100}, {587,100}, {622,100}, {698,100},
-  {784,200}, {587,200}, {622,200}, {587,200}, {523,600}, {0,200}
+const uint8_t utNyehHehHeh[] PROGMEM = {
+  64,162,202,64,164,202,72,164,10,60,162,202,64,162,202,64,164,202,85,132,138,0,164,202,
+  72,164,10,60,164,10,72,164,202,64,164,138,60,162,202,60,164,34,0,162,202,64,164,202,
+  92,165,74,76,164,138,64,163,202,72,165,202,84,164,202,72,164,10,0,163,10,64,164,202,
+  96,165,202,84,164,202,72,164,10,72,164,202,84,165,226,0,164,10,44,164,10,76,164,138,
+  64,163,202,44,164,10,44,164,10,76,165,88,72,160,10,76,164,138,64,163,202,64,164,138,
+  76,164,10,72,163,202,44,163,202,66,32,10,92,37,66,76,36,130,64,162,202,48,162,202,
+  36,162,202,64,36,130,76,37,66,92,164,138,76,164,138,66,32,10,44,164,10,76,165,202,
+  84,164,202,72,164,10,60,164,138,92,165,74,76,164,138,64,160,10,48,164,10,76,166,10,
+  92,165,74,76,164,138,64,164,138,76,165,74,94,32,10,92,37,66,76,36,130,64,162,202,
+  48,162,202,36,162,202,64,36,130,76,37,66,92,164,138,76,164,138,66,32,10
 };
-const uint16_t utNyehHehHehLen = sizeof(utNyehHehHeh) / sizeof(NotaUT);
+const uint16_t utNyehHehHehLen = 158;
 
-// utBonetrousle: 210 notas (0:42 completos)
-const NotaUT utBonetrousle[] PROGMEM = {
-  {392,200}, {0,200}, {523,200}, {0,200}, {622,200}, {587,200}, {523,200}, {494,200},
-  {523,200}, {587,200}, {622,200}, {587,200}, {523,200}, {392,200}, {523,200}, {0,200},
-  {622,200}, {698,200}, {784,200}, {698,200}, {622,200}, {587,200}, {523,200}, {0,200},
-  {415,200}, {523,200}, {622,200}, {831,200}, {784,200}, {698,200}, {622,200}, {587,200},
-  {523,200}, {494,200}, {523,200}, {587,200}, {392,600}, {0,200}, {523,100}, {587,100},
-  {622,200}, {784,200}, {698,200}, {622,200}, {587,200}, {523,200}, {494,200}, {523,200},
-  {622,200}, {587,200}, {494,200}, {523,400}, {392,200}, {0,200}, {784,200}, {831,200},
-  {784,200}, {698,200}, {622,200}, {587,200}, {523,200}, {494,200}, {523,100}, {494,100},
-  {523,100}, {587,100}, {622,200}, {587,200}, {523,600}, {0,200}, {784,100}, {740,100},
-  {784,100}, {831,100}, {784,200}, {622,200}, {698,100}, {659,100}, {698,100}, {784,100},
-  {698,200}, {587,200}, {622,100}, {587,100}, {622,100}, {698,100}, {622,200}, {523,200},
-  {494,200}, {587,200}, {784,200}, {988,200}, {1047,600}, {0,200}, {1047,200}, {784,200},
-  {622,200}, {784,200}, {831,200}, {784,200}, {698,200}, {622,200}, {587,200}, {698,200},
-  {784,200}, {988,200}, {1047,400}, {784,200}, {0,200}, {523,200}, {587,200}, {622,200},
-  {587,200}, {523,200}, {392,200}, {523,200}, {0,200}, {622,200}, {698,200}, {784,200},
-  {698,200}, {622,200}, {587,200}, {523,200}, {0,200}, {415,200}, {523,200}, {622,200},
-  {831,200}, {784,200}, {698,200}, {622,200}, {587,200}, {523,200}, {494,200}, {523,200},
-  {587,200}, {392,600}, {0,200}, {523,100}, {587,100}, {622,200}, {784,200}, {698,200},
-  {622,200}, {587,200}, {523,200}, {494,200}, {523,200}, {622,200}, {587,200}, {494,200},
-  {523,400}, {392,200}, {0,200}, {784,200}, {831,200}, {784,200}, {698,200}, {622,200},
-  {587,200}, {523,200}, {494,200}, {523,100}, {494,100}, {523,100}, {587,100}, {622,200},
-  {587,200}, {523,600}, {0,200}, {784,100}, {740,100}, {784,100}, {831,100}, {784,200},
-  {622,200}, {698,100}, {659,100}, {698,100}, {784,100}, {698,200}, {587,200}, {622,100},
-  {587,100}, {622,100}, {698,100}, {622,200}, {523,200}, {494,200}, {587,200}, {784,200},
-  {988,200}, {1047,600}, {0,200}, {1047,200}, {784,200}, {622,200}, {784,200}, {831,200},
-  {784,200}, {698,200}, {622,200}, {587,200}, {698,200}, {784,200}, {988,200}, {1047,400},
-  {784,200}, {0,200}
+const uint8_t utBonetrousle[] PROGMEM = {
+  44,160,10,64,160,10,76,164,138,64,163,202,64,164,138,76,164,138,64,162,202,64,160,10,
+  76,165,74,92,165,74,76,164,138,64,160,10,48,164,10,76,166,10,92,165,74,76,164,138,
+  64,163,202,64,164,138,46,32,10,64,36,130,76,165,202,84,164,202,72,164,10,60,164,10,
+  76,164,138,60,164,24,44,160,10,92,166,10,92,165,74,76,164,138,64,163,202,64,35,194,
+  64,36,130,76,164,138,66,32,10,92,37,130,92,38,2,92,164,202,84,37,2,84,37,194,
+  84,164,138,76,36,130,76,37,66,76,164,10,60,164,138,92,166,202,114,32,10,112,165,202,
+  76,165,202,96,165,202,84,164,202,72,165,74,92,166,202,113,133,202,0,164,10,72,164,202,
+  72,164,10,44,164,10,0,164,202,84,165,202,84,164,202,72,164,10,0,163,10,64,164,202,
+  96,165,202,84,164,202,72,164,10,60,164,10,72,162,226,0,164,2,72,36,202,92,165,74,
+  76,164,138,64,163,202,64,164,202,72,163,202,65,130,202,0,165,202,96,165,202,84,164,202,
+  72,164,10,60,164,2,60,36,2,72,36,202,72,164,34,0,165,194,88,37,194,96,37,202,
+  76,165,66,80,37,66,92,37,74,72,164,194,72,36,194,84,36,202,64,163,202,72,165,202,
+  108,167,34,0,167,10,92,164,202,92,166,10,92,165,74,76,164,138,84,165,202,108,167,24,
+  92,160,10
 };
-const uint16_t utBonetrousleLen = sizeof(utBonetrousle) / sizeof(NotaUT);
+const uint16_t utBonetrousleLen = 210;
 
-// utHopesAndDreams: 288 notas (1:07 completos)
-const NotaUT utHopesAndDreams[] PROGMEM = {
-  {466,351}, {932,351}, {698,351}, {622,351}, {932,351}, {466,351}, {0,175}, {466,175},
-  {622,351}, {932,351}, {880,351}, {698,351}, {587,351}, {698,351}, {0,351}, {466,351},
-  {932,351}, {698,351}, {622,351}, {932,351}, {1047,351}, {1175,351}, {932,351}, {698,526},
-  {622,175}, {587,351}, {523,351}, {466,702}, {0,351}, {466,175}, {698,175}, {622,175},
-  {587,175}, {622,175}, {698,175}, {587,351}, {466,175}, {698,175}, {622,175}, {587,175},
-  {523,175}, {587,175}, {466,351}, {392,175}, {466,175}, {523,175}, {587,175}, {622,175},
-  {587,175}, {523,175}, {466,175}, {523,351}, {587,351}, {698,526}, {0,175}, {784,175},
-  {698,175}, {622,175}, {587,175}, {622,175}, {698,175}, {784,351}, {880,175}, {784,175},
-  {698,175}, {622,175}, {587,351}, {466,351}, {523,175}, {587,175}, {622,175}, {698,175},
-  {784,175}, {698,175}, {622,175}, {587,175}, {523,351}, {587,351}, {466,526}, {0,175},
-  {466,175}, {698,175}, {622,175}, {587,175}, {622,175}, {698,175}, {587,351}, {466,175},
-  {698,175}, {622,175}, {587,175}, {523,175}, {587,175}, {466,351}, {392,175}, {466,175},
-  {523,175}, {587,175}, {622,175}, {587,175}, {523,175}, {466,175}, {523,351}, {587,351},
-  {698,526}, {0,175}, {784,175}, {698,175}, {622,175}, {587,175}, {622,175}, {698,175},
-  {784,351}, {880,175}, {784,175}, {698,175}, {622,175}, {587,351}, {466,351}, {523,175},
-  {587,175}, {622,175}, {698,175}, {784,175}, {698,175}, {622,175}, {587,175}, {523,351},
-  {587,351}, {466,526}, {0,175}, {587,175}, {698,175}, {784,175}, {932,175}, {880,175},
-  {784,175}, {698,351}, {622,175}, {698,175}, {784,175}, {880,175}, {932,351}, {698,351},
-  {784,175}, {880,175}, {932,175}, {1047,175}, {1175,351}, {1047,175}, {932,175}, {880,351},
-  {784,351}, {698,526}, {0,175}, {587,175}, {698,175}, {784,175}, {932,175}, {880,175},
-  {784,175}, {698,351}, {622,175}, {698,175}, {784,175}, {880,175}, {932,351}, {698,351},
-  {784,175}, {880,175}, {932,175}, {1047,175}, {1175,351}, {1047,175}, {932,175}, {880,351},
-  {784,351}, {698,526}, {0,175}, {932,88}, {880,88}, {784,88}, {698,88}, {784,175},
-  {880,175}, {932,175}, {1047,175}, {1175,351}, {1047,88}, {932,88}, {880,88}, {784,88},
-  {698,175}, {784,175}, {880,351}, {698,351}, {622,88}, {698,88}, {784,88}, {880,88},
-  {932,175}, {1047,175}, {1175,175}, {1245,175}, {1397,351}, {1245,175}, {1175,175}, {1047,175},
-  {932,175}, {880,351}, {932,526}, {0,175}, {932,175}, {880,175}, {784,175}, {698,175},
-  {784,175}, {880,175}, {932,351}, {1047,175}, {932,175}, {880,175}, {784,175}, {698,351},
-  {587,351}, {622,175}, {698,175}, {784,175}, {880,175}, {932,175}, {880,175}, {784,175},
-  {698,175}, {784,351}, {880,351}, {932,702}, {0,351}, {466,175}, {698,175}, {622,175},
-  {587,175}, {622,175}, {698,175}, {587,351}, {466,175}, {698,175}, {622,175}, {587,175},
-  {523,175}, {587,175}, {466,351}, {392,175}, {466,175}, {523,175}, {587,175}, {622,175},
-  {587,175}, {523,175}, {466,175}, {523,351}, {587,351}, {698,526}, {0,175}, {932,175},
-  {880,175}, {784,175}, {698,175}, {784,175}, {880,175}, {932,351}, {1047,175}, {932,175},
-  {880,175}, {784,175}, {698,351}, {587,351}, {622,175}, {698,175}, {784,175}, {880,175},
-  {932,175}, {880,175}, {784,175}, {698,175}, {784,351}, {880,351}, {932,702}, {0,351}
+const uint8_t utHopesAndDreams[] PROGMEM = {
+  57,102,150,85,100,214,105,99,150,0,147,137,77,102,150,101,101,86,73,101,86,1,99,150,
+  105,101,86,77,102,150,113,103,150,105,101,96,76,148,150,65,99,169,1,99,137,84,148,201,
+  72,148,201,84,148,150,56,149,73,76,148,137,64,148,137,57,98,201,56,148,9,72,148,201,
+  72,148,9,56,148,22,73,101,96,0,149,201,84,148,201,72,148,201,84,149,214,100,149,201,
+  84,148,201,73,99,150,64,148,137,76,149,73,92,149,73,76,148,137,65,100,150,58,0,9,
+  56,149,73,76,148,137,76,149,73,73,99,137,84,148,201,72,148,9,72,147,150,44,147,137,
+  64,148,137,76,148,137,64,147,137,65,100,150,86,0,9,92,149,73,76,148,137,76,149,73,
+  93,102,73,92,149,73,76,148,150,57,100,9,72,148,201,84,149,201,84,148,201,72,148,22,
+  73,99,160,0,148,137,84,149,201,104,150,73,92,149,86,76,149,73,92,150,73,105,101,86,
+  92,150,73,104,151,9,121,103,9,104,150,86,93,101,96,0,148,137,84,149,201,104,150,73,
+  92,149,86,76,149,73,92,150,73,105,101,86,92,150,73,104,151,9,121,103,9,104,150,86,
+  93,101,96,0,150,129,100,21,193,84,21,201,100,150,137,112,151,150,112,22,129,100,21,193,
+  84,149,201,101,101,86,76,21,65,92,22,65,104,151,9,120,151,201,133,103,201,120,151,9,
+  104,150,86,106,0,9,104,150,73,92,149,73,92,150,73,105,103,9,104,150,73,92,149,86,
+  73,100,201,84,149,201,100,150,137,100,149,201,84,149,214,101,102,169,1,99,137,84,148,201,
+  72,148,201,84,148,150,56,149,73,76,148,137,64,148,137,57,98,201,56,148,9,72,148,201,
+  72,148,9,56,148,22,73,101,96,0,150,137,100,149,201,84,149,201,100,150,150,112,150,137,
+  100,149,201,85,100,150,76,149,73,92,150,73,104,150,73,92,149,73,93,102,86,106,144,22
 };
-const uint16_t utHopesAndDreamsLen = sizeof(utHopesAndDreams) / sizeof(NotaUT);
+const uint16_t utHopesAndDreamsLen = 288;
 
-// utSaveTheWorld: 185 notas (0:51 completos)
-const NotaUT utSaveTheWorld[] PROGMEM = {
-  {698,351}, {932,351}, {880,175}, {784,175}, {698,351}, {622,175}, {698,175}, {784,351},
-  {698,526}, {0,175}, {587,175}, {622,175}, {698,351}, {784,351}, {880,351}, {932,526},
-  {880,175}, {784,351}, {698,351}, {622,175}, {587,175}, {523,175}, {587,175}, {622,351},
-  {698,351}, {784,351}, {880,351}, {932,526}, {0,175}, {1047,175}, {932,175}, {880,175},
-  {784,175}, {698,351}, {587,351}, {622,175}, {698,175}, {784,351}, {698,526}, {0,175},
-  {698,351}, {932,351}, {880,175}, {784,175}, {698,351}, {622,175}, {698,175}, {784,351},
-  {698,526}, {0,175}, {587,175}, {622,175}, {698,351}, {784,351}, {880,351}, {932,526},
-  {880,175}, {784,351}, {698,351}, {932,175}, {698,175}, {932,175}, {1047,175}, {1175,351},
-  {1047,175}, {932,175}, {880,351}, {784,351}, {698,526}, {0,175}, {784,175}, {880,175},
-  {932,351}, {1047,351}, {1175,351}, {1047,351}, {932,702}, {0,351}, {1175,175}, {1047,175},
-  {932,175}, {880,175}, {784,351}, {932,351}, {1047,175}, {932,175}, {880,175}, {784,175},
-  {698,526}, {0,175}, {622,175}, {698,175}, {784,175}, {880,175}, {932,175}, {1047,175},
-  {1175,351}, {1245,351}, {1175,175}, {1047,175}, {932,702}, {0,351}, {698,351}, {932,351},
-  {880,175}, {784,175}, {698,351}, {622,175}, {698,175}, {784,351}, {698,526}, {0,175},
-  {587,175}, {622,175}, {698,351}, {784,351}, {880,351}, {932,526}, {880,175}, {784,351},
-  {698,351}, {622,175}, {587,175}, {523,175}, {587,175}, {622,351}, {698,351}, {784,351},
-  {880,351}, {932,526}, {0,175}, {1047,175}, {932,175}, {880,175}, {784,175}, {698,351},
-  {587,351}, {622,175}, {698,175}, {784,351}, {698,526}, {0,175}, {932,175}, {698,175},
-  {932,175}, {1047,175}, {1175,351}, {1047,175}, {932,175}, {880,351}, {784,351}, {698,526},
-  {0,175}, {784,175}, {880,175}, {932,351}, {1047,351}, {1175,351}, {1047,351}, {932,702},
-  {0,351}, {1175,175}, {1047,175}, {932,175}, {880,175}, {784,351}, {932,351}, {1047,175},
-  {932,175}, {880,175}, {784,175}, {698,526}, {0,175}, {622,175}, {698,175}, {784,175},
-  {880,175}, {932,175}, {1047,175}, {1175,351}, {1245,351}, {1175,175}, {1047,175}, {932,702},
-  {0,351}
+const uint8_t utSaveTheWorld[] PROGMEM = {
+  85,102,150,100,149,201,85,100,201,84,149,214,86,0,9,72,148,201,85,101,214,101,102,160,
+  100,149,214,85,100,201,72,148,9,72,148,214,85,101,214,101,102,160,0,151,9,104,150,73,
+  92,149,86,73,100,201,84,149,214,86,0,9,85,102,150,100,149,201,85,100,201,84,149,214,
+  86,0,9,72,148,201,85,101,214,101,102,160,100,149,214,85,102,137,84,150,137,112,151,150,
+  112,150,137,101,101,214,86,0,9,92,150,73,105,103,22,121,103,22,106,144,22,120,151,9,
+  104,150,73,93,102,150,112,150,137,100,149,201,86,0,9,76,149,73,92,150,73,104,151,9,
+  121,103,214,120,151,9,106,144,22,85,102,150,100,149,201,85,100,201,84,149,214,86,0,9,
+  72,148,201,85,101,214,101,102,160,100,149,214,85,100,201,72,148,9,72,148,214,85,101,214,
+  101,102,160,0,151,9,104,150,73,92,149,86,73,100,201,84,149,214,86,0,9,104,149,73,
+  104,151,9,121,103,9,104,150,86,93,101,96,0,149,201,100,150,150,113,103,150,113,102,169,
+  1,103,137,112,150,137,100,149,214,105,103,9,104,150,73,92,149,96,0,148,201,84,149,201,
+  100,150,137,112,151,150,125,103,137,112,150,169,1,96,0
 };
-const uint16_t utSaveTheWorldLen = sizeof(utSaveTheWorld) / sizeof(NotaUT);
+const uint16_t utSaveTheWorldLen = 185;
 
-// utHisTheme: 152 notas (1:02 completos)
-const NotaUT utHisTheme[] PROGMEM = {
-  {466,333}, {698,333}, {622,333}, {466,333}, {587,333}, {587,333}, {622,333}, {466,333},
-  {622,333}, {466,333}, {587,333}, {587,333}, {622,333}, {698,333}, {784,333}, {698,333},
-  {466,333}, {698,333}, {622,333}, {466,333}, {587,333}, {587,333}, {622,333}, {466,333},
-  {622,333}, {698,333}, {784,333}, {698,333}, {622,333}, {587,667}, {0,333}, {466,333},
-  {698,333}, {622,333}, {466,333}, {587,333}, {587,333}, {622,333}, {466,333}, {622,333},
-  {466,333}, {587,333}, {587,333}, {622,333}, {698,333}, {784,333}, {698,333}, {932,333},
-  {698,333}, {622,333}, {466,333}, {587,333}, {698,333}, {784,333}, {698,333}, {622,333},
-  {587,333}, {523,333}, {587,333}, {622,667}, {587,667}, {523,333}, {587,333}, {622,333},
-  {698,333}, {784,667}, {698,667}, {622,667}, {587,667}, {466,1333}, {0,667}, {932,333},
-  {1397,333}, {1245,333}, {932,333}, {1175,333}, {1175,333}, {1245,333}, {932,333}, {1245,333},
-  {932,333}, {1175,333}, {1175,333}, {1245,333}, {1397,333}, {1568,333}, {1397,333}, {932,333},
-  {1397,333}, {1245,333}, {932,333}, {1175,333}, {1175,333}, {1245,333}, {932,333}, {1245,333},
-  {1397,333}, {1568,333}, {1397,333}, {1245,667}, {1175,1000}, {0,333}, {932,333}, {698,333},
-  {622,333}, {466,333}, {587,333}, {698,333}, {784,333}, {698,333}, {622,333}, {587,333},
-  {523,333}, {587,333}, {622,667}, {587,667}, {523,333}, {587,333}, {622,333}, {698,333},
-  {784,667}, {698,667}, {622,667}, {587,667}, {466,1333}, {0,667}, {466,333}, {698,333},
-  {622,333}, {466,333}, {587,333}, {587,333}, {622,333}, {466,333}, {622,333}, {466,333},
-  {587,333}, {587,333}, {622,333}, {698,333}, {784,333}, {698,333}, {466,333}, {698,333},
-  {622,333}, {466,333}, {587,667}, {622,667}, {587,667}, {523,667}, {466,2000}, {0,667}
+const uint8_t utHisTheme[] PROGMEM = {
+  57,85,85,77,83,149,73,84,149,77,83,149,77,83,149,73,84,149,77,85,85,93,85,85,
+  57,85,85,77,83,149,73,84,149,77,83,149,77,85,85,93,85,85,77,84,166,1,83,149,
+  85,84,213,57,84,149,73,84,213,57,84,213,57,84,149,73,84,213,85,85,213,85,86,149,
+  85,84,213,57,84,149,85,85,213,85,84,213,73,84,21,73,84,230,74,100,21,73,84,213,
+  85,85,230,86,100,230,74,99,179,2,102,149,133,87,213,105,87,149,121,87,213,105,87,213,
+  105,87,149,121,87,213,133,88,149,133,86,149,133,87,213,105,87,149,121,87,213,105,87,213,
+  133,88,149,133,87,230,123,0,21,105,85,85,77,83,149,73,85,85,93,85,85,77,84,149,
+  65,84,149,78,100,166,65,84,149,77,85,85,94,101,102,78,100,166,59,48,38,57,85,85,
+  77,83,149,73,84,149,77,83,149,77,83,149,73,84,149,77,85,85,93,85,85,57,85,85,
+  77,83,149,74,100,230,74,100,38,59,80,38
 };
-const uint16_t utHisThemeLen = sizeof(utHisTheme) / sizeof(NotaUT);
+const uint16_t utHisThemeLen = 152;
 
-// utMetalCrusher: 181 notas (0:40 completos)
-const NotaUT utMetalCrusher[] PROGMEM = {
-  {262,259}, {311,259}, {392,259}, {523,259}, {494,129}, {523,129}, {494,129}, {392,129},
-  {311,259}, {0,259}, {262,259}, {311,259}, {392,259}, {466,259}, {440,129}, {466,129},
-  {440,129}, {392,129}, {349,259}, {0,259}, {415,259}, {392,259}, {349,259}, {311,259},
-  {294,259}, {311,259}, {349,259}, {392,259}, {523,259}, {392,259}, {311,259}, {294,259},
-  {262,517}, {0,259}, {392,259}, {523,129}, {0,129}, {523,129}, {622,129}, {784,259},
-  {698,259}, {622,129}, {587,129}, {523,129}, {494,129}, {523,259}, {392,259}, {415,129},
-  {0,129}, {415,129}, {523,129}, {622,259}, {587,259}, {523,129}, {494,129}, {440,129},
-  {494,129}, {392,517}, {0,259}, {392,259}, {523,129}, {392,129}, {311,129}, {392,129},
-  {523,129}, {622,129}, {784,259}, {698,129}, {587,129}, {494,129}, {587,129}, {784,259},
-  {698,259}, {622,259}, {587,259}, {523,259}, {494,259}, {523,776}, {0,259}, {262,259},
-  {311,259}, {392,259}, {523,259}, {494,129}, {523,129}, {494,129}, {392,129}, {311,259},
-  {0,259}, {262,259}, {311,259}, {392,259}, {466,259}, {440,129}, {466,129}, {440,129},
-  {392,129}, {349,259}, {0,259}, {415,259}, {392,259}, {349,259}, {311,259}, {294,259},
-  {311,259}, {349,259}, {392,259}, {523,259}, {392,259}, {311,259}, {294,259}, {262,517},
-  {0,259}, {392,259}, {523,129}, {0,129}, {523,129}, {622,129}, {784,259}, {698,259},
-  {622,129}, {587,129}, {523,129}, {494,129}, {523,259}, {392,259}, {415,129}, {0,129},
-  {415,129}, {523,129}, {622,259}, {587,259}, {523,129}, {494,129}, {440,129}, {494,129},
-  {392,517}, {0,259}, {392,259}, {523,259}, {622,259}, {784,259}, {1047,259}, {988,129},
-  {1047,129}, {988,129}, {784,129}, {622,259}, {0,259}, {831,259}, {784,259}, {698,259},
-  {622,259}, {587,259}, {698,259}, {784,517}, {1047,259}, {784,259}, {622,259}, {587,259},
-  {523,776}, {0,259}, {523,129}, {392,129}, {311,129}, {392,129}, {523,129}, {622,129},
-  {784,259}, {698,129}, {587,129}, {494,129}, {587,129}, {784,259}, {698,259}, {622,259},
-  {587,259}, {523,259}, {494,259}, {523,776}, {0,259}
+const uint8_t utMetalCrusher[] PROGMEM = {
+  17,1,208,45,4,16,60,116,7,60,114,199,29,0,16,17,1,208,45,3,144,52,115,135,
+  52,114,199,37,0,16,49,2,208,37,1,208,25,1,208,37,2,208,65,2,208,29,1,144,
+  17,224,16,45,4,7,0,116,7,76,117,208,85,4,199,72,116,7,60,116,16,45,3,7,
+  0,115,7,64,116,208,73,4,7,60,115,71,60,114,222,1,2,208,64,114,199,28,114,199,
+  64,116,199,93,5,71,72,115,199,72,117,208,85,4,208,73,4,16,61,4,43,1,1,16,
+  29,2,208,65,3,199,64,115,199,44,113,208,1,1,16,29,2,208,57,3,71,56,115,71,
+  44,114,80,1,3,16,45,2,80,29,1,144,29,2,80,45,4,16,45,1,208,25,1,30,
+  1,2,208,64,112,7,64,116,199,93,5,80,76,116,135,64,115,199,65,2,208,48,112,7,
+  48,116,7,77,4,144,64,115,199,52,115,199,45,224,16,45,4,16,77,5,208,113,6,199,
+  112,118,199,92,116,208,1,6,16,93,5,80,77,4,144,85,5,222,113,5,208,77,4,144,
+  66,176,16,64,114,199,28,114,199,64,116,199,93,5,71,72,115,199,72,117,208,85,4,208,
+  73,4,16,61,4,43,1,0,0
 };
-const uint16_t utMetalCrusherLen = sizeof(utMetalCrusher) / sizeof(NotaUT);
+const uint16_t utMetalCrusherLen = 181;
 
-// utDeathByGlamour: 244 notas (0:50 completos)
-const NotaUT utDeathByGlamour[] PROGMEM = {
-  {370,203}, {440,203}, {554,203}, {659,203}, {622,203}, {554,203}, {494,203}, {440,203},
-  {415,203}, {494,203}, {622,203}, {740,203}, {659,203}, {622,203}, {554,203}, {0,203},
-  {370,203}, {440,203}, {554,203}, {659,203}, {622,203}, {554,203}, {494,203}, {440,203},
-  {415,203}, {494,203}, {622,203}, {740,203}, {659,203}, {622,203}, {554,203}, {0,203},
-  {740,203}, {659,101}, {740,101}, {831,203}, {740,203}, {659,203}, {554,203}, {440,203},
-  {0,203}, {494,203}, {554,203}, {587,203}, {554,203}, {494,203}, {440,203}, {415,203},
-  {370,203}, {740,101}, {0,101}, {659,101}, {0,101}, {622,203}, {554,203}, {494,203},
-  {554,203}, {370,405}, {554,203}, {659,203}, {740,304}, {831,101}, {880,203}, {831,203},
-  {740,203}, {659,203}, {622,203}, {659,203}, {740,203}, {831,203}, {554,405}, {0,203},
-  {554,203}, {587,203}, {659,203}, {740,203}, {880,203}, {831,203}, {740,203}, {659,203},
-  {622,203}, {659,203}, {740,203}, {831,405}, {740,608}, {0,203}, {740,101}, {740,101},
-  {880,203}, {831,101}, {740,101}, {659,203}, {554,101}, {659,101}, {740,203}, {659,203},
-  {554,203}, {494,101}, {554,101}, {587,203}, {554,101}, {494,101}, {440,203}, {415,203},
-  {494,203}, {554,203}, {740,608}, {0,203}, {370,203}, {440,203}, {554,203}, {740,203},
-  {659,101}, {740,101}, {659,101}, {554,101}, {440,203}, {0,203}, {370,203}, {440,203},
-  {554,203}, {659,203}, {587,101}, {659,101}, {587,101}, {554,101}, {494,203}, {0,203},
-  {587,203}, {554,203}, {494,203}, {440,203}, {415,203}, {440,203}, {494,203}, {554,203},
-  {740,203}, {554,203}, {440,203}, {415,203}, {370,405}, {0,405}, {554,203}, {659,203},
-  {740,304}, {831,101}, {880,203}, {831,203}, {740,203}, {659,203}, {622,203}, {659,203},
-  {740,203}, {831,203}, {554,405}, {0,203}, {554,203}, {587,203}, {659,203}, {740,203},
-  {880,203}, {831,203}, {740,203}, {659,203}, {622,203}, {659,203}, {740,203}, {831,405},
-  {740,608}, {0,203}, {740,203}, {831,203}, {880,203}, {1109,203}, {988,203}, {880,203},
-  {831,203}, {740,203}, {659,203}, {740,203}, {831,203}, {988,203}, {880,405}, {740,405},
-  {587,203}, {740,203}, {880,203}, {1109,203}, {988,203}, {831,203}, {659,203}, {831,203},
-  {740,608}, {554,203}, {740,608}, {0,203}, {740,203}, {659,101}, {740,101}, {831,203},
-  {740,203}, {659,203}, {554,203}, {440,203}, {0,203}, {494,203}, {554,203}, {587,203},
-  {554,203}, {494,203}, {440,203}, {415,203}, {370,203}, {740,101}, {0,101}, {659,101},
-  {0,101}, {622,203}, {554,203}, {494,203}, {554,203}, {370,405}, {740,101}, {740,101},
-  {880,203}, {831,101}, {740,101}, {659,203}, {554,101}, {659,101}, {740,203}, {659,203},
-  {554,203}, {494,101}, {554,101}, {587,203}, {554,101}, {494,101}, {440,203}, {415,203},
-  {494,203}, {554,203}, {740,608}, {0,203}
+const uint8_t utDeathByGlamour[] PROGMEM = {
+  40,179,75,68,181,11,76,180,75,60,179,75,48,179,203,76,181,139,80,180,203,68,176,11,
+  40,179,75,68,181,11,76,180,75,60,179,75,48,179,203,76,181,139,80,180,203,68,176,11,
+  88,181,3,88,54,11,88,181,11,68,179,75,0,179,203,68,180,139,68,179,203,52,179,11,
+  40,181,131,0,53,3,0,52,203,68,179,203,68,178,153,68,181,11,89,54,3,100,182,11,
+  88,181,11,76,181,11,88,182,11,69,144,11,68,180,139,80,181,139,100,182,11,88,181,11,
+  76,181,11,88,182,25,90,48,11,88,53,131,100,182,3,88,53,11,68,53,3,88,181,11,
+  68,179,195,68,52,139,68,51,195,52,179,11,60,180,75,90,48,11,40,179,75,68,181,139,
+  80,53,131,80,52,67,52,176,11,40,179,75,68,181,11,72,53,3,72,52,67,60,176,11,
+  72,180,75,60,179,75,48,179,75,60,180,75,88,180,75,52,179,11,41,144,25,68,181,11,
+  89,54,3,100,182,11,88,181,11,76,181,11,88,182,11,69,144,11,68,180,139,80,181,139,
+  100,182,11,88,181,11,76,181,11,88,182,25,90,48,11,88,182,11,100,183,75,108,182,75,
+  96,181,139,80,181,139,96,182,203,101,149,153,72,181,139,100,183,75,108,182,11,80,182,11,
+  90,52,75,90,48,11,88,181,3,88,54,11,88,181,11,68,179,75,0,179,203,68,180,139,
+  68,179,203,52,179,11,40,181,131,0,53,3,0,52,203,68,179,203,68,178,153,88,53,131,
+  100,182,3,88,53,11,68,53,3,88,181,11,68,179,195,68,52,139,68,51,195,52,179,11,
+  60,180,75,90,48,11
 };
-const uint16_t utDeathByGlamourLen = sizeof(utDeathByGlamour) / sizeof(NotaUT);
+const uint16_t utDeathByGlamourLen = 244;
 
-// utPowerOfNEO: 168 notas (0:37 completos)
-const NotaUT utPowerOfNEO[] PROGMEM = {
-  {311,214}, {370,214}, {466,214}, {554,214}, {494,214}, {466,214}, {370,214}, {0,214},
-  {311,214}, {370,214}, {466,214}, {622,214}, {554,214}, {494,214}, {466,214}, {0,214},
-  {494,214}, {554,214}, {622,214}, {740,214}, {659,214}, {622,214}, {554,214}, {494,214},
-  {466,214}, {494,214}, {554,214}, {466,214}, {622,643}, {0,214}, {311,214}, {370,214},
-  {466,214}, {554,214}, {494,214}, {466,214}, {370,214}, {0,214}, {311,214}, {370,214},
-  {466,214}, {622,214}, {554,214}, {494,214}, {466,214}, {0,214}, {494,214}, {554,214},
-  {622,214}, {740,214}, {659,214}, {622,214}, {554,214}, {494,214}, {466,214}, {494,214},
-  {554,214}, {466,214}, {622,643}, {0,214}, {622,214}, {740,214}, {932,214}, {1109,214},
-  {988,214}, {932,214}, {740,214}, {0,214}, {622,214}, {740,214}, {932,214}, {1245,214},
-  {1109,214}, {988,214}, {932,214}, {0,214}, {988,107}, {932,107}, {831,107}, {740,107},
-  {831,214}, {932,214}, {988,214}, {1109,214}, {1245,643}, {0,214}, {622,214}, {740,214},
-  {932,214}, {1109,214}, {988,214}, {932,214}, {740,214}, {0,214}, {622,214}, {740,214},
-  {932,214}, {1245,214}, {1109,214}, {988,214}, {932,214}, {0,214}, {988,107}, {932,107},
-  {831,107}, {740,107}, {831,214}, {932,214}, {988,214}, {1109,214}, {1245,643}, {0,214},
-  {311,214}, {370,214}, {466,214}, {554,214}, {494,214}, {466,214}, {370,214}, {0,214},
-  {311,214}, {370,214}, {466,214}, {622,214}, {554,214}, {494,214}, {466,214}, {0,214},
-  {494,214}, {554,214}, {622,214}, {740,214}, {659,214}, {622,214}, {554,214}, {494,214},
-  {466,214}, {494,214}, {554,214}, {466,214}, {622,643}, {0,214}, {622,214}, {740,214},
-  {932,214}, {1109,214}, {988,214}, {932,214}, {740,214}, {0,214}, {622,214}, {740,214},
-  {932,214}, {1245,214}, {1109,214}, {988,214}, {932,214}, {0,214}, {988,107}, {932,107},
-  {831,107}, {740,107}, {831,214}, {932,214}, {988,214}, {1109,214}, {1245,643}, {0,214}
+const uint8_t utPowerOfNEO[] PROGMEM = {
+  28,194,140,56,196,76,60,195,140,40,192,12,28,194,140,56,196,204,68,195,204,56,192,12,
+  60,196,76,76,197,140,80,196,204,68,195,204,56,195,204,68,195,140,78,80,12,28,194,140,
+  56,196,76,60,195,140,40,192,12,28,194,140,56,196,204,68,195,204,56,192,12,60,196,76,
+  76,197,140,80,196,204,68,195,204,56,195,204,68,195,140,78,80,12,76,197,140,104,199,76,
+  108,198,140,88,192,12,76,197,140,104,199,204,116,198,204,104,192,12,108,70,132,96,69,132,
+  96,198,140,108,199,76,126,80,12,76,197,140,104,199,76,108,198,140,88,192,12,76,197,140,
+  104,199,204,116,198,204,104,192,12,108,70,132,96,69,132,96,198,140,108,199,76,126,80,12,
+  28,194,140,56,196,76,60,195,140,40,192,12,28,194,140,56,196,204,68,195,204,56,192,12,
+  60,196,76,76,197,140,80,196,204,68,195,204,56,195,204,68,195,140,78,80,12,76,197,140,
+  104,199,76,108,198,140,88,192,12,76,197,140,104,199,204,116,198,204,104,192,12,108,70,132,
+  96,69,132,96,198,140,108,199,76,126,80,12
 };
-const uint16_t utPowerOfNEOLen = sizeof(utPowerOfNEO) / sizeof(NotaUT);
+const uint16_t utPowerOfNEOLen = 168;
 
-// utSpearOfJustice: 252 notas (1:02 completos)
-const NotaUT utSpearOfJustice[] PROGMEM = {
-  {494,229}, {370,115}, {494,115}, {587,229}, {554,229}, {494,229}, {440,229}, {370,229},
-  {0,229}, {494,229}, {370,115}, {494,115}, {659,229}, {587,229}, {554,229}, {440,229},
-  {370,229}, {0,229}, {392,229}, {440,229}, {494,229}, {554,229}, {587,229}, {659,229},
-  {740,458}, {659,229}, {587,229}, {554,229}, {494,229}, {440,229}, {370,229}, {494,458},
-  {494,229}, {370,115}, {494,115}, {587,229}, {554,229}, {494,229}, {440,229}, {370,229},
-  {0,229}, {494,229}, {370,115}, {494,115}, {659,229}, {587,229}, {554,229}, {440,229},
-  {370,229}, {0,229}, {392,229}, {440,229}, {494,229}, {554,229}, {587,229}, {659,229},
-  {740,458}, {659,229}, {587,229}, {554,229}, {494,229}, {440,229}, {370,229}, {494,458},
-  {587,229}, {659,229}, {740,229}, {784,229}, {740,229}, {659,229}, {587,229}, {554,229},
-  {494,229}, {554,229}, {587,229}, {659,229}, {554,458}, {440,229}, {0,229}, {392,229},
-  {494,229}, {587,229}, {784,229}, {740,229}, {659,229}, {587,229}, {554,229}, {587,229},
-  {554,229}, {494,229}, {466,229}, {494,687}, {0,229}, {740,115}, {659,115}, {587,115},
-  {554,115}, {494,229}, {587,229}, {659,115}, {587,115}, {554,115}, {494,115}, {440,229},
-  {554,229}, {587,229}, {659,229}, {740,229}, {784,229}, {880,458}, {740,458}, {988,687},
-  {880,229}, {740,458}, {0,458}, {988,229}, {740,229}, {587,229}, {740,229}, {784,229},
-  {740,229}, {659,229}, {587,229}, {554,229}, {659,229}, {880,229}, {784,229}, {740,458},
-  {587,458}, {659,229}, {740,229}, {784,229}, {880,229}, {988,229}, {880,229}, {784,229},
-  {740,229}, {659,229}, {740,229}, {932,458}, {988,687}, {0,229}, {494,229}, {370,115},
-  {494,115}, {587,229}, {554,229}, {494,229}, {440,229}, {370,229}, {0,229}, {494,229},
-  {370,115}, {494,115}, {659,229}, {587,229}, {554,229}, {440,229}, {370,229}, {0,229},
-  {392,229}, {440,229}, {494,229}, {554,229}, {587,229}, {659,229}, {740,458}, {659,229},
-  {587,229}, {554,229}, {494,229}, {440,229}, {370,229}, {494,458}, {587,229}, {659,229},
-  {740,229}, {784,229}, {740,229}, {659,229}, {587,229}, {554,229}, {494,229}, {554,229},
-  {587,229}, {659,229}, {554,458}, {440,229}, {0,229}, {392,229}, {494,229}, {587,229},
-  {784,229}, {740,229}, {659,229}, {587,229}, {554,229}, {587,229}, {554,229}, {494,229},
-  {466,229}, {494,687}, {0,229}, {740,115}, {659,115}, {587,115}, {554,115}, {494,229},
-  {587,229}, {659,115}, {587,115}, {554,115}, {494,115}, {440,229}, {554,229}, {587,229},
-  {659,229}, {740,229}, {784,229}, {880,458}, {740,458}, {988,687}, {880,229}, {740,458},
-  {0,458}, {988,229}, {740,229}, {587,229}, {740,229}, {784,229}, {740,229}, {659,229},
-  {587,229}, {554,229}, {659,229}, {880,229}, {784,229}, {740,458}, {587,458}, {659,229},
-  {740,229}, {784,229}, {880,229}, {988,229}, {880,229}, {784,229}, {740,229}, {659,229},
-  {740,229}, {932,458}, {988,687}, {0,229}
+const uint8_t utSpearOfJustice[] PROGMEM = {
+  60,210,133,60,84,141,68,211,205,52,210,141,0,211,205,40,83,197,80,212,141,68,211,77,
+  40,208,13,44,211,77,60,212,77,72,213,13,89,165,13,72,212,77,60,211,77,40,211,218,
+  60,210,133,60,84,141,68,211,205,52,210,141,0,211,205,40,83,197,80,212,141,68,211,77,
+  40,208,13,44,211,77,60,212,77,72,213,13,89,165,13,72,212,77,60,211,77,40,211,218,
+  72,213,13,88,213,205,88,213,13,72,212,77,60,212,77,72,213,13,69,163,77,0,210,205,
+  60,212,141,92,213,141,80,212,141,68,212,141,68,211,205,56,211,231,0,213,133,80,84,133,
+  68,83,205,72,213,5,72,84,69,60,83,77,68,212,141,80,213,141,92,214,90,89,166,231,
+  100,213,154,1,166,205,88,212,141,88,213,205,88,213,13,72,212,77,80,214,77,92,213,154,
+  73,165,13,88,213,205,100,214,205,100,213,205,88,213,13,88,214,154,110,112,13,60,210,133,
+  60,84,141,68,211,205,52,210,141,0,211,205,40,83,197,80,212,141,68,211,77,40,208,13,
+  44,211,77,60,212,77,72,213,13,89,165,13,72,212,77,60,211,77,40,211,218,72,213,13,
+  88,213,205,88,213,13,72,212,77,60,212,77,72,213,13,69,163,77,0,210,205,60,212,141,
+  92,213,141,80,212,141,68,212,141,68,211,205,56,211,231,0,213,133,80,84,133,68,83,205,
+  72,213,5,72,84,69,60,83,77,68,212,141,80,213,141,92,214,90,89,166,231,100,213,154,
+  1,166,205,88,212,141,88,213,205,88,213,13,72,212,77,80,214,77,92,213,154,73,165,13,
+  88,213,205,100,214,205,100,213,205,88,213,13,88,214,154,110,112,13
 };
-const uint16_t utSpearOfJusticeLen = sizeof(utSpearOfJustice) / sizeof(NotaUT);
+const uint16_t utSpearOfJusticeLen = 252;
 
-// utTrueHero: 252 notas (1:06 completos)
-const NotaUT utTrueHero[] PROGMEM = {
-  {392,200}, {466,200}, {587,200}, {698,200}, {622,200}, {587,200}, {523,200}, {466,200},
-  {440,200}, {523,200}, {622,200}, {784,200}, {740,400}, {587,400}, {392,200}, {466,200},
-  {587,200}, {698,200}, {622,200}, {587,200}, {523,200}, {466,200}, {440,200}, {523,200},
-  {622,200}, {784,200}, {740,400}, {587,400}, {392,200}, {587,200}, {523,200}, {466,200},
-  {440,200}, {466,200}, {523,200}, {587,200}, {622,400}, {587,200}, {523,200}, {466,400},
-  {440,200}, {0,200}, {392,200}, {466,200}, {587,200}, {784,200}, {698,200}, {622,200},
-  {587,200}, {523,200}, {466,200}, {523,200}, {587,200}, {440,200}, {392,600}, {0,200},
-  {784,400}, {698,200}, {622,200}, {587,400}, {523,200}, {466,200}, {523,200}, {587,200},
-  {622,400}, {587,600}, {0,200}, {622,200}, {698,200}, {784,400}, {880,200}, {784,200},
-  {698,200}, {622,200}, {587,400}, {740,400}, {784,600}, {0,200}, {392,200}, {587,200},
-  {523,200}, {466,200}, {440,200}, {466,200}, {523,200}, {587,200}, {622,400}, {587,200},
-  {523,200}, {466,400}, {440,200}, {0,200}, {392,200}, {466,200}, {587,200}, {784,200},
-  {698,200}, {622,200}, {587,200}, {523,200}, {466,200}, {523,200}, {587,200}, {440,200},
-  {392,600}, {0,200}, {784,400}, {698,200}, {622,200}, {587,400}, {523,200}, {466,200},
-  {523,200}, {587,200}, {622,400}, {587,600}, {0,200}, {622,200}, {698,200}, {784,400},
-  {880,200}, {784,200}, {698,200}, {622,200}, {587,400}, {740,400}, {784,600}, {0,200},
-  {587,400}, {622,400}, {698,400}, {932,400}, {880,400}, {784,400}, {698,600}, {0,200},
-  {622,400}, {698,400}, {784,400}, {1047,400}, {932,400}, {880,400}, {784,600}, {0,200},
-  {880,200}, {932,200}, {1047,400}, {932,200}, {880,200}, {784,400}, {740,400}, {784,400},
-  {880,600}, {0,200}, {932,200}, {880,200}, {784,200}, {698,200}, {622,200}, {587,200},
-  {523,200}, {466,200}, {523,200}, {587,200}, {622,200}, {698,200}, {784,400}, {587,400},
-  {622,200}, {587,200}, {523,200}, {466,200}, {440,200}, {466,200}, {523,200}, {370,200},
-  {392,800}, {0,400}, {784,200}, {1175,200}, {1047,200}, {932,200}, {880,200}, {932,200},
-  {1047,200}, {1175,200}, {1245,400}, {1175,200}, {1047,200}, {932,400}, {880,200}, {0,200},
-  {784,200}, {932,200}, {1175,200}, {1568,200}, {1397,200}, {1245,200}, {1175,200}, {1047,200},
-  {932,200}, {1047,200}, {1175,200}, {880,200}, {784,600}, {0,200}, {784,400}, {698,200},
-  {622,200}, {587,400}, {523,200}, {466,200}, {523,200}, {587,200}, {622,400}, {587,600},
-  {0,200}, {622,200}, {698,200}, {784,400}, {880,200}, {784,200}, {698,200}, {622,200},
-  {587,400}, {740,400}, {784,600}, {0,200}, {932,200}, {880,200}, {784,200}, {698,200},
-  {622,200}, {587,200}, {523,200}, {466,200}, {523,200}, {587,200}, {622,200}, {698,200},
-  {784,400}, {587,400}, {622,200}, {587,200}, {523,200}, {466,200}, {440,200}, {466,200},
-  {523,200}, {370,200}, {392,800}, {0,400}
+const uint8_t utTrueHero[] PROGMEM = {
+  44,163,138,72,165,74,76,164,138,64,163,138,52,164,10,76,165,202,89,132,152,44,163,138,
+  72,165,74,76,164,138,64,163,138,52,164,10,76,165,202,89,132,152,44,164,138,64,163,138,
+  52,163,138,64,164,138,77,132,138,64,163,152,52,160,10,44,163,138,72,165,202,84,164,202,
+  72,164,10,56,164,10,72,163,74,46,32,10,93,133,74,76,164,152,64,163,138,64,164,138,
+  77,132,162,0,164,202,84,165,216,100,165,202,84,164,202,73,133,152,94,32,10,44,164,138,
+  64,163,138,52,163,138,64,164,138,77,132,138,64,163,152,52,160,10,44,163,138,72,165,202,
+  84,164,202,72,164,10,56,164,10,72,163,74,46,32,10,93,133,74,76,164,152,64,163,138,
+  64,164,138,77,132,162,0,164,202,84,165,216,100,165,202,84,164,202,73,133,152,94,32,10,
+  73,132,216,85,134,152,101,133,216,86,32,10,77,133,88,93,135,24,105,134,88,94,32,10,
+  100,166,138,113,134,138,100,165,216,89,133,216,102,32,10,104,166,74,92,165,74,76,164,138,
+  64,163,138,64,164,138,76,165,74,93,132,152,76,164,138,64,163,138,52,163,138,64,162,138,
+  46,208,24,92,167,138,112,166,138,100,166,138,112,167,138,125,135,138,112,166,152,100,160,10,
+  92,166,138,120,168,138,132,167,202,120,167,10,104,167,10,120,166,74,94,32,10,93,133,74,
+  76,164,152,64,163,138,64,164,138,77,132,162,0,164,202,84,165,216,100,165,202,84,164,202,
+  73,133,152,94,32,10,104,166,74,92,165,74,76,164,138,64,163,138,64,164,138,76,165,74,
+  93,132,152,76,164,138,64,163,138,52,163,138,64,162,138,46,208,24
 };
-const uint16_t utTrueHeroLen = sizeof(utTrueHero) / sizeof(NotaUT);
+const uint16_t utTrueHeroLen = 252;
 
-// utBergentruckung: 40 notas (0:25 completos)
-const NotaUT utBergentruckung[] PROGMEM = {
-  {370,545}, {415,545}, {440,818}, {415,273}, {370,545}, {330,545}, {370,1091}, {440,545},
-  {494,545}, {554,818}, {494,273}, {440,545}, {415,545}, {370,1091}, {587,545}, {554,545},
-  {494,545}, {440,545}, {415,818}, {370,273}, {330,1091}, {370,545}, {415,545}, {440,545},
-  {494,545}, {554,1091}, {0,273}, {740,545}, {659,545}, {622,545}, {554,545}, {494,818},
-  {440,273}, {415,818}, {370,273}, {370,545}, {440,545}, {554,1091}, {740,1091}, {0,545}
+const uint8_t utBergentruckung[] PROGMEM = {
+  42,19,33,54,227,18,42,18,33,43,19,97,62,20,110,61,35,97,50,18,177,74,20,97,
+  62,19,97,50,226,146,35,18,161,50,19,97,62,20,113,1,37,161,82,20,225,70,19,238,
+  53,35,46,41,34,161,54,20,113,91,16,33
 };
-const uint16_t utBergentruckungLen = sizeof(utBergentruckung) / sizeof(NotaUT);
+const uint16_t utBergentruckungLen = 40;
 
-// utAsgore: 247 notas (1:21 completos)
-const NotaUT utAsgore[] PROGMEM = {
-  {370,261}, {415,261}, {440,261}, {554,261}, {494,261}, {440,261}, {415,261}, {330,261},
-  {370,261}, {415,261}, {440,261}, {494,261}, {554,522}, {370,261}, {0,261}, {587,261},
-  {554,261}, {494,261}, {440,261}, {415,261}, {440,261}, {494,261}, {554,261}, {659,261},
-  {622,261}, {554,261}, {494,261}, {440,522}, {415,261}, {370,261}, {370,261}, {415,261},
-  {440,261}, {554,261}, {494,261}, {440,261}, {415,261}, {330,261}, {370,261}, {415,261},
-  {440,261}, {494,261}, {554,522}, {370,261}, {0,261}, {587,261}, {554,261}, {494,261},
-  {440,261}, {415,261}, {440,261}, {494,261}, {554,261}, {659,261}, {622,261}, {554,261},
-  {494,261}, {440,522}, {415,261}, {370,261}, {554,261}, {740,261}, {831,261}, {880,522},
-  {831,261}, {740,522}, {554,261}, {587,522}, {554,261}, {494,261}, {554,261}, {587,261},
-  {740,522}, {659,261}, {554,783}, {554,261}, {740,261}, {831,261}, {880,522}, {988,261},
-  {1109,522}, {988,261}, {880,522}, {831,261}, {740,783}, {0,261}, {554,261}, {740,261},
-  {831,261}, {880,522}, {831,261}, {740,522}, {554,261}, {587,522}, {554,261}, {494,261},
-  {554,261}, {587,261}, {740,522}, {659,261}, {554,783}, {554,261}, {740,261}, {831,261},
-  {880,522}, {988,261}, {1109,522}, {988,261}, {880,522}, {831,261}, {740,783}, {0,261},
-  {440,261}, {415,261}, {370,261}, {330,261}, {370,522}, {440,522}, {494,261}, {440,261},
-  {415,261}, {370,261}, {415,522}, {554,522}, {587,261}, {554,261}, {494,261}, {440,261},
-  {415,261}, {440,261}, {494,261}, {554,261}, {740,522}, {659,261}, {622,261}, {554,522},
-  {494,261}, {440,261}, {415,522}, {370,522}, {740,261}, {659,261}, {587,261}, {554,261},
-  {494,522}, {587,522}, {659,261}, {587,261}, {554,261}, {494,261}, {440,522}, {554,522},
-  {587,261}, {659,261}, {740,261}, {831,261}, {880,522}, {831,261}, {740,261}, {659,522},
-  {622,522}, {554,783}, {0,261}, {740,261}, {831,261}, {880,261}, {1109,261}, {988,261},
-  {880,261}, {831,261}, {659,261}, {740,261}, {831,261}, {880,261}, {988,261}, {1109,522},
-  {740,261}, {0,261}, {1175,261}, {1109,261}, {988,261}, {880,261}, {831,261}, {880,261},
-  {988,261}, {1109,261}, {1319,261}, {1245,261}, {1109,261}, {988,261}, {880,522}, {831,261},
-  {740,261}, {554,261}, {740,261}, {831,261}, {880,522}, {831,261}, {740,522}, {554,261},
-  {587,522}, {554,261}, {494,261}, {554,261}, {587,261}, {740,522}, {659,261}, {554,783},
-  {554,261}, {740,261}, {831,261}, {880,522}, {988,261}, {1109,522}, {988,261}, {880,522},
-  {831,261}, {740,783}, {0,261}, {440,261}, {415,261}, {370,261}, {330,261}, {370,522},
-  {440,522}, {494,261}, {440,261}, {415,261}, {370,261}, {415,522}, {554,522}, {587,261},
-  {554,261}, {494,261}, {440,261}, {415,261}, {440,261}, {494,261}, {554,261}, {740,522},
-  {659,261}, {622,261}, {554,522}, {494,261}, {440,261}, {415,522}, {370,522}
+const uint8_t utAsgore[] PROGMEM = {
+  41,19,17,53,20,81,61,19,81,49,18,17,41,19,17,53,19,209,69,242,145,1,20,145,
+  69,19,209,53,19,17,53,19,209,69,21,17,77,20,81,61,19,95,49,18,145,41,19,17,
+  53,20,81,61,19,81,49,18,17,41,19,17,53,19,209,69,242,145,1,20,145,69,19,209,
+  53,19,17,53,19,209,69,21,17,77,20,81,61,19,95,49,18,145,69,21,145,97,22,95,
+  97,21,159,69,20,159,69,19,209,69,20,145,89,245,17,70,196,81,89,22,17,101,246,209,
+  117,246,209,101,246,17,90,192,17,69,21,145,97,22,95,97,21,159,69,20,159,69,19,209,
+  69,20,145,89,245,17,70,196,81,89,22,17,101,246,209,117,246,209,101,246,17,90,192,17,
+  53,19,17,41,18,17,41,243,95,61,19,81,49,18,145,49,244,95,73,20,81,61,19,81,
+  49,19,81,61,20,81,89,245,17,77,20,95,61,19,81,49,242,159,89,21,17,73,20,81,
+  61,244,159,81,20,145,69,19,209,53,244,95,73,21,17,89,22,17,101,246,17,89,21,31,
+  77,244,108,1,21,145,97,22,81,117,22,209,101,22,17,81,21,145,97,22,81,109,23,95,
+  89,16,17,121,23,81,109,22,81,97,22,81,109,23,81,129,23,209,117,22,209,101,246,17,
+  89,20,81,89,22,17,101,246,17,89,244,81,73,244,81,61,20,81,73,21,159,81,20,108,
+  69,21,145,97,22,95,109,23,95,109,22,95,97,21,172,1,19,81,49,18,145,33,18,159,
+  53,243,209,53,19,17,41,19,31,69,244,145,69,19,209,53,19,17,53,19,209,69,21,159,
+  81,20,209,69,243,209,53,19,31,41,240,0
 };
-const uint16_t utAsgoreLen = sizeof(utAsgore) / sizeof(NotaUT);
+const uint16_t utAsgoreLen = 247;
 
-// utBestNightmare: 261 notas (0:40 completos)
-const NotaUT utBestNightmare[] PROGMEM = {
-  {587,158}, {523,158}, {587,158}, {698,158}, {659,158}, {587,158}, {554,316}, {587,158},
-  {523,158}, {587,158}, {831,158}, {784,158}, {698,158}, {659,316}, {294,158}, {311,158},
-  {330,158}, {349,158}, {587,158}, {554,158}, {523,158}, {494,158}, {294,158}, {349,158},
-  {415,158}, {440,158}, {466,158}, {440,158}, {415,158}, {349,158}, {587,158}, {0,158},
-  {622,158}, {0,158}, {659,158}, {698,158}, {659,158}, {622,158}, {587,158}, {440,158},
-  {415,158}, {392,158}, {349,158}, {330,158}, {294,316}, {880,79}, {831,79}, {784,79},
-  {740,79}, {698,158}, {587,158}, {831,79}, {784,79}, {740,79}, {698,79}, {659,158},
-  {554,158}, {587,158}, {1175,158}, {1109,158}, {1047,158}, {988,158}, {932,158}, {880,158},
-  {831,158}, {784,158}, {698,158}, {659,158}, {622,158}, {587,316}, {0,316}, {587,158},
-  {698,158}, {880,158}, {1175,158}, {1109,158}, {880,158}, {784,158}, {659,158}, {466,158},
-  {587,158}, {698,158}, {932,158}, {880,158}, {698,158}, {659,158}, {554,158}, {587,158},
-  {831,158}, {880,158}, {1175,158}, {1245,158}, {1175,158}, {1047,158}, {880,158}, {831,158},
-  {784,158}, {698,158}, {659,158}, {587,316}, {0,316}, {294,158}, {311,158}, {330,158},
-  {349,158}, {587,158}, {554,158}, {523,158}, {494,158}, {294,158}, {349,158}, {415,158},
-  {440,158}, {466,158}, {440,158}, {415,158}, {349,158}, {587,158}, {0,158}, {622,158},
-  {0,158}, {659,158}, {698,158}, {659,158}, {622,158}, {587,158}, {440,158}, {415,158},
-  {392,158}, {349,158}, {330,158}, {294,316}, {1175,79}, {0,79}, {1109,79}, {0,79},
-  {1047,79}, {0,79}, {988,79}, {0,79}, {932,79}, {0,79}, {880,79}, {0,79},
-  {831,79}, {0,79}, {784,79}, {0,79}, {698,158}, {659,158}, {622,158}, {587,474},
-  {0,316}, {880,79}, {831,79}, {784,79}, {740,79}, {698,158}, {587,158}, {831,79},
-  {784,79}, {740,79}, {698,79}, {659,158}, {554,158}, {587,158}, {1175,158}, {1109,158},
-  {1047,158}, {988,158}, {932,158}, {880,158}, {831,158}, {784,158}, {698,158}, {659,158},
-  {622,158}, {587,316}, {0,316}, {587,158}, {698,158}, {880,158}, {1175,158}, {1109,158},
-  {880,158}, {784,158}, {659,158}, {466,158}, {587,158}, {698,158}, {932,158}, {880,158},
-  {698,158}, {659,158}, {554,158}, {587,158}, {831,158}, {880,158}, {1175,158}, {1245,158},
-  {1175,158}, {1047,158}, {880,158}, {831,158}, {784,158}, {698,158}, {659,158}, {587,316},
-  {0,316}, {294,158}, {311,158}, {330,158}, {349,158}, {587,158}, {554,158}, {523,158},
-  {494,158}, {294,158}, {349,158}, {415,158}, {440,158}, {466,158}, {440,158}, {415,158},
-  {349,158}, {587,158}, {0,158}, {622,158}, {0,158}, {659,158}, {698,158}, {659,158},
-  {622,158}, {587,158}, {440,158}, {415,158}, {392,158}, {349,158}, {330,158}, {294,316},
-  {1175,79}, {0,79}, {1109,79}, {0,79}, {1047,79}, {0,79}, {988,79}, {0,79},
-  {932,79}, {0,79}, {880,79}, {0,79}, {831,79}, {0,79}, {784,79}, {0,79},
-  {698,158}, {659,158}, {622,158}, {587,474}, {0,316}
+const uint8_t utBestNightmare[] PROGMEM = {
+  72,132,8,72,133,72,80,132,136,69,68,136,64,132,136,96,133,200,84,133,20,24,129,200,
+  32,130,72,72,132,72,64,131,200,24,130,72,48,131,72,56,131,72,48,130,72,72,128,8,
+  76,128,8,80,133,72,80,132,200,72,131,72,48,130,200,36,130,8,25,70,64,96,5,192,
+  88,5,72,72,134,0,92,5,128,84,5,8,68,132,136,120,135,72,112,134,200,104,134,72,
+  96,133,200,84,133,8,76,132,148,1,68,136,84,134,72,120,135,72,100,133,200,80,131,136,
+  72,133,72,104,134,72,84,133,8,68,132,136,96,134,72,120,135,200,120,135,8,100,134,8,
+  92,133,72,80,132,148,1,65,136,28,130,8,36,132,136,68,132,8,60,129,136,36,131,8,
+  52,131,136,52,131,8,36,132,136,0,132,200,0,133,8,84,133,8,76,132,136,52,131,8,
+  44,130,72,32,129,148,120,0,0,116,0,0,112,0,0,108,0,0,104,0,0,100,0,0,
+  96,0,0,92,0,0,84,133,8,76,132,156,1,70,64,96,5,192,88,5,72,72,134,0,
+  92,5,128,84,5,8,68,132,136,120,135,72,112,134,200,104,134,72,96,133,200,84,133,8,
+  76,132,148,1,68,136,84,134,72,120,135,72,100,133,200,80,131,136,72,133,72,104,134,72,
+  84,133,8,68,132,136,96,134,72,120,135,200,120,135,8,100,134,8,92,133,72,80,132,148,
+  1,65,136,28,130,8,36,132,136,68,132,8,60,129,136,36,131,8,52,131,136,52,131,8,
+  36,132,136,0,132,200,0,133,8,84,133,8,76,132,136,52,131,8,44,130,72,32,129,148,
+  120,0,0,116,0,0,112,0,0,108,0,0,104,0,0,100,0,0,96,0,0,92,0,0,
+  84,133,8,76,132,156,1,64,0
 };
-const uint16_t utBestNightmareLen = sizeof(utBestNightmare) / sizeof(NotaUT);
+const uint16_t utBestNightmareLen = 261;
 
-// utFinale: 206 notas (0:52 completos)
-const NotaUT utFinale[] PROGMEM = {
-  {294,158}, {440,158}, {587,158}, {698,158}, {587,158}, {440,158}, {587,158}, {698,158},
-  {262,158}, {392,158}, {523,158}, {659,158}, {523,158}, {392,158}, {523,158}, {659,158},
-  {233,158}, {349,158}, {466,158}, {587,158}, {466,158}, {349,158}, {466,158}, {587,158},
-  {220,158}, {330,158}, {440,158}, {554,158}, {659,316}, {880,316}, {587,316}, {440,158},
-  {587,158}, {698,316}, {659,158}, {587,158}, {523,316}, {392,158}, {523,158}, {659,316},
-  {587,158}, {523,158}, {466,316}, {349,158}, {466,158}, {587,316}, {523,158}, {466,158},
-  {440,316}, {554,316}, {659,474}, {0,158}, {587,316}, {440,158}, {587,158}, {698,316},
-  {659,158}, {587,158}, {523,316}, {392,158}, {523,158}, {659,316}, {587,158}, {523,158},
-  {466,316}, {349,158}, {466,158}, {587,316}, {523,158}, {466,158}, {440,316}, {554,316},
-  {659,474}, {0,158}, {698,316}, {784,316}, {880,474}, {784,158}, {698,316}, {659,316},
-  {587,632}, {784,316}, {880,316}, {932,474}, {880,158}, {784,316}, {698,316}, {659,632},
-  {587,316}, {440,158}, {587,158}, {698,316}, {659,158}, {587,158}, {523,316}, {392,158},
-  {523,158}, {659,316}, {587,158}, {523,158}, {466,316}, {349,158}, {466,158}, {587,316},
-  {523,158}, {466,158}, {440,316}, {554,316}, {659,474}, {0,158}, {587,158}, {659,158},
-  {698,158}, {784,158}, {880,316}, {698,316}, {784,158}, {880,158}, {932,316}, {880,316},
-  {784,316}, {698,158}, {784,158}, {880,316}, {1109,316}, {1319,316}, {1175,632}, {880,316},
-  {1175,316}, {0,316}, {698,316}, {784,316}, {880,474}, {784,158}, {698,316}, {659,316},
-  {587,632}, {784,316}, {880,316}, {932,474}, {880,158}, {784,316}, {698,316}, {659,632},
-  {587,158}, {659,158}, {698,158}, {784,158}, {880,316}, {698,316}, {784,158}, {880,158},
-  {932,316}, {880,316}, {784,316}, {698,158}, {784,158}, {880,316}, {1109,316}, {1319,316},
-  {1175,632}, {880,316}, {1175,316}, {0,316}, {587,316}, {440,158}, {587,158}, {698,316},
-  {659,158}, {587,158}, {523,316}, {392,158}, {523,158}, {659,316}, {587,158}, {523,158},
-  {466,316}, {349,158}, {466,158}, {587,316}, {523,158}, {466,158}, {440,316}, {554,316},
-  {659,474}, {0,158}, {587,158}, {659,158}, {698,158}, {784,158}, {880,316}, {698,316},
-  {784,158}, {880,158}, {932,316}, {880,316}, {784,316}, {698,158}, {784,158}, {880,316},
-  {1109,316}, {1319,316}, {1175,632}, {880,316}, {1175,316}, {0,316}
+const uint8_t utFinale[] PROGMEM = {
+  24,131,72,72,133,72,72,131,72,72,133,72,16,130,200,64,133,8,64,130,200,64,133,8,
+  8,130,72,56,132,136,56,130,72,56,132,136,4,130,8,52,132,72,81,70,84,73,67,72,
+  72,133,84,80,132,136,65,66,200,64,133,20,72,132,8,57,66,72,56,132,148,64,131,136,
+  53,68,84,81,192,8,73,67,72,72,133,84,80,132,136,65,66,200,64,133,20,72,132,8,
+  57,66,72,56,132,148,64,131,136,53,68,84,81,192,8,85,69,212,101,197,200,85,69,20,
+  74,69,212,101,70,156,100,133,212,85,69,36,73,67,72,72,133,84,80,132,136,65,66,200,
+  64,133,20,72,132,8,57,66,72,56,132,148,64,131,136,53,68,84,81,192,8,72,133,8,
+  84,133,200,101,69,84,92,134,72,105,70,84,93,69,72,92,134,84,117,72,20,122,70,84,
+  121,64,20,85,69,212,101,197,200,85,69,20,74,69,212,101,70,156,100,133,212,85,69,36,
+  72,133,8,84,133,200,101,69,84,92,134,72,105,70,84,93,69,72,92,134,84,117,72,20,
+  122,70,84,121,64,20,73,67,72,72,133,84,80,132,136,65,66,200,64,133,20,72,132,8,
+  57,66,72,56,132,148,64,131,136,53,68,84,81,192,8,72,133,8,84,133,200,101,69,84,
+  92,134,72,105,70,84,93,69,72,92,134,84,117,72,20,122,70,84,121,64,20
 };
-const uint16_t utFinaleLen = sizeof(utFinale) / sizeof(NotaUT);
+const uint16_t utFinaleLen = 206;
 
-// utHeartache: 166 notas (1:06 completos)
-const NotaUT utHeartache[] PROGMEM = {
-  {392,250}, {523,250}, {587,250}, {622,500}, {587,250}, {523,500}, {392,250}, {415,500},
-  {392,250}, {349,250}, {392,250}, {415,250}, {523,500}, {494,250}, {392,1000}, {0,500},
-  {392,250}, {523,250}, {587,250}, {622,500}, {698,250}, {784,500}, {698,250}, {622,500},
-  {587,250}, {523,250}, {587,250}, {622,250}, {587,500}, {494,250}, {523,1000}, {0,500},
-  {622,500}, {698,250}, {784,500}, {831,250}, {784,500}, {698,250}, {622,500}, {587,250},
-  {523,500}, {587,250}, {622,500}, {698,250}, {587,1000}, {392,500}, {415,500}, {466,250},
-  {523,500}, {587,250}, {622,500}, {587,250}, {523,500}, {494,250}, {523,1000}, {0,500},
-  {523,250}, {622,250}, {784,250}, {1047,500}, {932,250}, {831,500}, {784,250}, {698,500},
-  {622,250}, {587,250}, {698,250}, {831,250}, {784,500}, {698,250}, {622,750}, {587,750},
-  {523,250}, {587,250}, {622,250}, {698,500}, {784,250}, {831,500}, {784,250}, {698,500},
-  {587,250}, {523,1250}, {0,250}, {392,250}, {523,250}, {587,250}, {622,500}, {587,250},
-  {523,500}, {392,250}, {415,500}, {392,250}, {349,250}, {392,250}, {415,250}, {523,500},
-  {494,250}, {392,1000}, {0,500}, {392,250}, {523,250}, {587,250}, {622,500}, {698,250},
-  {784,500}, {698,250}, {622,500}, {587,250}, {523,250}, {587,250}, {622,250}, {587,500},
-  {494,250}, {523,1000}, {0,500}, {622,500}, {698,250}, {784,500}, {831,250}, {784,500},
-  {698,250}, {622,500}, {587,250}, {523,500}, {587,250}, {622,500}, {698,250}, {587,1000},
-  {392,500}, {415,500}, {466,250}, {523,500}, {587,250}, {622,500}, {587,250}, {523,500},
-  {494,250}, {523,1000}, {0,500}, {523,250}, {622,250}, {784,250}, {1047,500}, {932,250},
-  {831,500}, {784,250}, {698,500}, {622,250}, {587,250}, {698,250}, {831,250}, {784,500},
-  {698,250}, {622,750}, {587,750}, {523,250}, {587,250}, {622,250}, {698,500}, {784,250},
-  {831,500}, {784,250}, {698,500}, {587,250}, {523,1250}, {0,250}
+const uint8_t utHeartache[] PROGMEM = {
+  44,244,15,72,244,221,72,244,29,44,243,29,44,242,79,44,243,15,65,211,207,47,0,29,
+  44,244,15,72,244,221,84,245,221,84,244,221,72,244,15,72,244,207,73,211,207,67,0,29,
+  77,213,79,93,214,15,93,213,79,77,212,143,65,212,143,77,213,79,75,2,221,49,211,143,
+  65,212,143,77,212,143,65,211,207,67,0,29,64,244,207,92,247,29,104,246,29,92,245,93,
+  76,244,143,84,246,15,93,213,79,78,164,170,64,244,143,76,245,93,92,246,29,92,245,93,
+  72,244,50,0,242,207,64,244,143,77,212,143,65,210,207,49,210,207,36,242,207,48,244,29,
+  60,242,240,1,210,207,64,244,143,77,213,79,93,213,79,77,212,143,64,244,143,76,244,157,
+  60,244,48,1,212,221,84,245,221,96,245,221,84,244,221,72,244,29,72,244,221,84,244,176,
+  45,211,29,56,244,29,72,244,221,72,244,29,60,244,48,1,212,15,76,245,207,113,214,143,
+  97,213,207,85,212,207,72,245,79,96,245,221,84,244,234,74,164,15,72,244,207,85,213,207,
+  97,213,207,85,212,143,67,32,15
 };
-const uint16_t utHeartacheLen = sizeof(utHeartache) / sizeof(NotaUT);
+const uint16_t utHeartacheLen = 166;
 
-// utFallenDown: 151 notas (0:54 completos)
-const NotaUT utFallenDown[] PROGMEM = {
-  {370,273}, {277,273}, {370,273}, {277,273}, {370,273}, {277,273}, {370,273}, {277,273},
-  {247,273}, {294,273}, {370,273}, {294,273}, {440,273}, {415,273}, {370,273}, {330,273},
-  {294,273}, {277,273}, {247,818}, {0,273}, {294,273}, {330,273}, {370,545}, {330,273},
-  {294,545}, {277,273}, {247,545}, {220,273}, {294,818}, {330,273}, {370,273}, {392,273},
-  {370,545}, {330,273}, {294,545}, {277,273}, {247,818}, {370,273}, {277,273}, {370,273},
-  {277,273}, {370,273}, {277,273}, {370,273}, {277,273}, {247,273}, {294,273}, {370,273},
-  {294,273}, {440,273}, {415,273}, {370,273}, {330,273}, {294,273}, {277,273}, {247,818},
-  {0,273}, {294,273}, {330,273}, {370,545}, {330,273}, {294,545}, {277,273}, {247,545},
-  {220,273}, {294,818}, {330,273}, {370,273}, {392,273}, {370,545}, {330,273}, {294,545},
-  {277,273}, {247,818}, {740,273}, {554,273}, {740,273}, {554,273}, {740,273}, {554,273},
-  {494,273}, {587,273}, {740,273}, {659,273}, {587,273}, {554,273}, {494,545}, {440,273},
-  {392,545}, {370,273}, {330,545}, {277,273}, {294,1091}, {0,545}, {370,273}, {277,273},
-  {370,273}, {277,273}, {370,273}, {277,273}, {370,273}, {277,273}, {247,273}, {294,273},
-  {370,273}, {294,273}, {440,273}, {415,273}, {370,273}, {330,273}, {294,273}, {277,273},
-  {247,818}, {0,273}, {294,273}, {330,273}, {370,545}, {330,273}, {294,545}, {277,273},
-  {247,545}, {220,273}, {294,818}, {330,273}, {370,273}, {392,273}, {370,545}, {330,273},
-  {294,545}, {277,273}, {247,818}, {740,273}, {554,273}, {740,273}, {554,273}, {740,273},
-  {554,273}, {494,273}, {587,273}, {740,273}, {659,273}, {587,273}, {554,273}, {494,545},
-  {440,273}, {392,545}, {370,273}, {330,545}, {277,273}, {294,1091}, {0,545}
+const uint8_t utFallenDown[] PROGMEM = {
+  41,33,82,41,33,82,41,33,82,41,33,82,13,33,146,41,33,146,53,35,18,41,34,18,
+  25,33,82,14,224,18,25,34,18,42,18,18,26,17,82,14,16,82,26,226,18,41,34,210,
+  42,18,18,26,17,82,14,226,146,21,34,146,21,34,146,21,34,146,21,32,210,25,34,146,
+  25,35,82,49,34,146,33,33,146,21,32,238,1,33,146,33,34,161,33,33,161,21,32,225,
+  5,33,174,33,34,146,45,34,161,33,33,161,21,32,238,89,36,82,89,36,82,89,36,82,
+  61,36,146,89,37,18,73,36,82,62,19,82,46,18,146,34,17,82,27,16,33,41,33,82,
+  41,33,82,41,33,82,41,33,82,13,33,146,41,33,146,53,35,18,41,34,18,25,33,82,
+  14,224,18,25,34,18,42,18,18,26,17,82,14,16,82,26,226,18,41,34,210,42,18,18,
+  26,17,82,14,229,146,69,37,146,69,37,146,69,35,210,73,37,146,81,36,146,69,35,225,
+  53,34,225,41,34,33,21,33,177,2,16,0
 };
-const uint16_t utFallenDownLen = sizeof(utFallenDown) / sizeof(NotaUT);
+const uint16_t utFallenDownLen = 151;
 
 void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxNota) {
   if (!somLigado) {
@@ -7381,7 +7292,7 @@ void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxN
   unsigned long agora = millis();
   if (agora < sfxAte || agora < proxNota) return;
 
-  const NotaUT* tabela = utOnceUponATime;
+  const uint8_t* tabela = utOnceUponATime;
   uint16_t len = utOnceUponATimeLen;
 
   if (bossId == 8) {
@@ -7414,8 +7325,13 @@ void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxN
   }
 
   if (passo < 0 || passo >= len) passo = 0;
-  uint16_t freq = pgm_read_word(&tabela[passo].freq);
-  uint16_t dur  = pgm_read_word(&tabela[passo].dur);
+  uint16_t bi = (passo >> 1) * 3;
+  uint8_t b0 = pgm_read_byte(&tabela[bi]);
+  uint8_t b1 = pgm_read_byte(&tabela[bi + 1]);
+  uint8_t b2 = pgm_read_byte(&tabela[bi + 2]);
+  uint16_t pk = (passo & 1) ? (((uint16_t)(b1 & 0x0F) << 8) | b2) : (((uint16_t)b0 << 4) | (b1 >> 4));
+  uint16_t freq = pgm_read_word(&utFreqTab[(pk >> 6) & 0x3F]);
+  uint16_t dur  = pgm_read_word(&utDurTab[pk & 0x3F]);
 
   if (freq > 0) {
     tone(pinoBuzzer, freq, (dur > 20) ? (dur - 12) : dur);
@@ -7427,7 +7343,6 @@ void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxN
   proxNota = agora + dur;
 }
 
-
 // =========================================================================
 // DESENHO DOS 8 BOSSES DE UNDERTALE (14x12 px centralizado em x+dx, y)
 // bossId: 0=Toriel, 1=Papyrus, 2=Undyne, 3=Mettaton, 4=Asgore, 5=OmegaFlowey, 6=Asriel, 7=Sans
@@ -7438,66 +7353,66 @@ void utDesenharBoss(int bossId, int x, int y, int expr, int dx) {
   int cy = y + 6;
   if (bossId == 0) { // Toriel
     display.drawRoundRect(cx - 5, cy - 5, 10, 10, 3, SSD1306_WHITE);
-    display.fillRect(cx - 7, cy - 3, 2, 6, SSD1306_WHITE);
-    display.fillRect(cx + 5, cy - 3, 2, 6, SSD1306_WHITE);
-    display.drawPixel(cx - 2, cy - 1, SSD1306_WHITE);
-    display.drawPixel(cx + 2, cy - 1, SSD1306_WHITE);
-    if (expr == 3) display.drawFastHLine(cx - 2, cy + 2, 5, SSD1306_WHITE);
-    else display.drawFastHLine(cx - 1, cy + 2, 3, SSD1306_WHITE);
+    flR(cx - 7, cy - 3, 2, 6);
+    flR(cx + 5, cy - 3, 2, 6);
+    pxW(cx - 2, cy - 1);
+    pxW(cx + 2, cy - 1);
+    if (expr == 3) lnH(cx - 2, cy + 2, 5);
+    else lnH(cx - 1, cy + 2, 3);
   } else if (bossId == 1) { // Papyrus
-    display.drawRect(cx - 4, cy - 6, 8, 7, SSD1306_WHITE);
-    display.drawRect(cx - 3, cy + 1, 6, 4, SSD1306_WHITE);
-    display.fillRect(cx - 3, cy - 4, 2, 2, SSD1306_WHITE);
-    display.fillRect(cx + 1, cy - 4, 2, 2, SSD1306_WHITE);
-    display.drawFastHLine(cx - 2, cy + 2, 5, SSD1306_WHITE);
+    drR(cx - 4, cy - 6, 8, 7);
+    drR(cx - 3, cy + 1, 6, 4);
+    flR(cx - 3, cy - 4, 2, 2);
+    flR(cx + 1, cy - 4, 2, 2);
+    lnH(cx - 2, cy + 2, 5);
   } else if (bossId == 2) { // Undyne
-    display.drawCircle(cx, cy, 5, SSD1306_WHITE);
-    display.drawLine(cx - 6, cy - 2, cx - 4, cy, SSD1306_WHITE);
-    display.drawLine(cx + 6, cy - 2, cx + 4, cy, SSD1306_WHITE);
-    display.fillRect(cx - 3, cy - 2, 3, 2, SSD1306_WHITE); // tapa-olho
-    display.drawPixel(cx + 2, cy - 1, SSD1306_WHITE);
-    display.drawFastHLine(cx - 2, cy + 2, 5, SSD1306_WHITE);
+    drC(cx, cy, 5);
+    drL(cx - 6, cy - 2, cx - 4, cy);
+    drL(cx + 6, cy - 2, cx + 4, cy);
+    flR(cx - 3, cy - 2, 3, 2); // tapa-olho
+    pxW(cx + 2, cy - 1);
+    lnH(cx - 2, cy + 2, 5);
   } else if (bossId == 3) { // Mettaton EX
-    display.drawRect(cx - 5, cy - 5, 10, 10, SSD1306_WHITE);
-    display.drawLine(cx - 5, cy - 5, cx, cy, SSD1306_WHITE); // franja
-    display.drawPixel(cx + 2, cy - 1, SSD1306_WHITE);
-    display.drawFastHLine(cx - 2, cy + 3, 5, SSD1306_WHITE);
+    drR(cx - 5, cy - 5, 10, 10);
+    drL(cx - 5, cy - 5, cx, cy); // franja
+    pxW(cx + 2, cy - 1);
+    lnH(cx - 2, cy + 3, 5);
   } else if (bossId == 4) { // Asgore
     display.drawRoundRect(cx - 6, cy - 4, 12, 9, 2, SSD1306_WHITE);
     display.drawTriangle(cx - 4, cy - 4, cx - 2, cy - 7, cx, cy - 4, SSD1306_WHITE); // coroa
     display.drawTriangle(cx, cy - 4, cx + 2, cy - 7, cx + 4, cy - 4, SSD1306_WHITE);
-    display.drawPixel(cx - 2, cy - 1, SSD1306_WHITE);
-    display.drawPixel(cx + 2, cy - 1, SSD1306_WHITE);
-    display.drawFastHLine(cx - 3, cy + 2, 7, SSD1306_WHITE);
+    pxW(cx - 2, cy - 1);
+    pxW(cx + 2, cy - 1);
+    lnH(cx - 3, cy + 2, 7);
   } else if (bossId == 5) { // Omega Flowey (TV)
-    display.drawRect(cx - 7, cy - 5, 14, 10, SSD1306_WHITE);
-    display.drawLine(cx - 3, cy - 5, cx - 5, cy - 7, SSD1306_WHITE);
-    display.drawLine(cx + 3, cy - 5, cx + 5, cy - 7, SSD1306_WHITE);
+    drR(cx - 7, cy - 5, 14, 10);
+    drL(cx - 3, cy - 5, cx - 5, cy - 7);
+    drL(cx + 3, cy - 5, cx + 5, cy - 7);
     if (expr == 4) {
-      display.drawLine(cx - 5, cy - 3, cx + 5, cy + 3, SSD1306_WHITE);
-      display.drawLine(cx + 5, cy - 3, cx - 5, cy + 3, SSD1306_WHITE);
+      drL(cx - 5, cy - 3, cx + 5, cy + 3);
+      drL(cx + 5, cy - 3, cx - 5, cy + 3);
     } else {
-      display.fillCircle(cx - 3, cy - 1, 1, SSD1306_WHITE);
-      display.fillCircle(cx + 3, cy - 1, 1, SSD1306_WHITE);
-      display.drawFastHLine(cx - 4, cy + 2, 9, SSD1306_WHITE);
+      flC(cx - 3, cy - 1, 1);
+      flC(cx + 3, cy - 1, 1);
+      lnH(cx - 4, cy + 2, 9);
     }
   } else if (bossId == 6) { // Asriel
     display.drawRoundRect(cx - 5, cy - 5, 10, 10, 3, SSD1306_WHITE);
-    display.drawLine(cx - 5, cy - 5, cx - 7, cy - 7, SSD1306_WHITE); // chifres
-    display.drawLine(cx + 5, cy - 5, cx + 7, cy - 7, SSD1306_WHITE);
-    display.fillRect(cx - 3, cy - 2, 2, 3, SSD1306_WHITE);
-    display.fillRect(cx + 1, cy - 2, 2, 3, SSD1306_WHITE);
-    display.drawFastHLine(cx - 2, cy + 2, 5, SSD1306_WHITE);
+    drL(cx - 5, cy - 5, cx - 7, cy - 7); // chifres
+    drL(cx + 5, cy - 5, cx + 7, cy - 7);
+    flR(cx - 3, cy - 2, 2, 3);
+    flR(cx + 1, cy - 2, 2, 3);
+    lnH(cx - 2, cy + 2, 5);
   } else { // Sans (7)
     display.drawRoundRect(cx - 6, cy - 5, 12, 9, 3, SSD1306_WHITE);
-    display.fillCircle(cx - 3, cy - 1, 1, SSD1306_WHITE);
-    if (expr == 1) display.drawCircle(cx + 3, cy - 1, 2, SSD1306_WHITE); // olho brilhando
-    else if (expr == 2) display.drawFastHLine(cx + 1, cy - 1, 4, SSD1306_WHITE); // cansado/dormindo
-    else display.fillCircle(cx + 3, cy - 1, 1, SSD1306_WHITE);
-    display.drawFastHLine(cx - 4, cy + 2, 9, SSD1306_WHITE);
-    display.drawPixel(cx - 2, cy + 3, SSD1306_WHITE);
-    display.drawPixel(cx, cy + 3, SSD1306_WHITE);
-    display.drawPixel(cx + 2, cy + 3, SSD1306_WHITE);
+    flC(cx - 3, cy - 1, 1);
+    if (expr == 1) drC(cx + 3, cy - 1, 2); // olho brilhando
+    else if (expr == 2) lnH(cx + 1, cy - 1, 4); // cansado/dormindo
+    else flC(cx + 3, cy - 1, 1);
+    lnH(cx - 4, cy + 2, 9);
+    pxW(cx - 2, cy + 3);
+    pxW(cx, cy + 3);
+    pxW(cx + 2, cy + 3);
   }
 }
 
@@ -7525,8 +7440,8 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
     display.clearDisplay();
     utDesenharBoss(5, 57, 6, (k % 2 == 0) ? 4 : 3, 0);
     display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(16, 26); display.print(F("OMEGA FLOWEY:"));
-    display.setCursor(6, 38); display.print(F("HAHAHA! SEU PESADELO!"));
+    txtAt(16, 26, "OMEGA FLOWEY:");
+    txtAt(6, 38, "HAHAHA! SEU PESADELO!");
     display.display();
     if (somLigado) tone(pinoBuzzer, 180 + (k % 3) * 90, 40);
     delay(110);
@@ -7600,7 +7515,7 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
         // Tocar no botao [ACT] (ou apertar A perto dele) chama a Alma!
         if (!pediuAjuda && abs((int)asx - (actX + 12)) < 14 && abs((int)asy - (actY + 5)) < 10) {
           pediuAjuda = true;
-          tocarSom(pinoBuzzer, 1175, 90);
+          beep(1175, 90);
           fimAlma = ag + 2200UL; // 2.2s de itens verdes de cura!
           for (int i = 0; i < 14; i++) p[i].ativo = false;
         }
@@ -7635,35 +7550,34 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
             p[i].ativo = false;
             if (p[i].tipo == 2) {
               hp = min(maxHp, hp + 6);
-              tocarSom(pinoBuzzer, 1320, 25);
+              beep(1320, 25);
             } else if (ag >= invulAte) {
               hp = max(1, hp - 3); // Nas fases das almas dificilmente morre direto
               invulAte = ag + 550UL;
-              tocarSom(pinoBuzzer, 160, 45);
+              beep(160, 45);
             }
           }
         }
 
-        display.clearDisplay();
-        display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+        telaLimpa();
         display.setCursor(0, 0); display.print(nomesAlmas[almasAjudaram]);
-        display.drawRect(8, 12, 112, 50, SSD1306_WHITE);
+        drR(8, 12, 112, 50);
 
         if (!pediuAjuda) {
-          display.fillRect(actX, actY, 26, 11, SSD1306_WHITE);
+          flR(actX, actY, 26, 11);
           display.setTextColor(SSD1306_BLACK);
-          display.setCursor(actX + 4, actY + 2); display.print(F("ACT"));
+          txtAt(actX + 4, actY + 2, "ACT");
           display.setTextColor(SSD1306_WHITE);
         } else {
-          display.setCursor(22, 16); display.print(F("ALMA TE CURANDO!"));
+          txtAt(22, 16, "ALMA TE CURANDO!");
         }
 
         for (int i = 0; i < 14; i++) {
           if (!p[i].ativo) continue;
-          if (p[i].tipo == 2) display.drawCircle((int)p[i].x, (int)p[i].y, 3, SSD1306_WHITE);
-          else display.fillRect((int)p[i].x - 1, (int)p[i].y - 1, 3, 3, SSD1306_WHITE);
+          if (p[i].tipo == 2) drC((int)p[i].x, (int)p[i].y, 3);
+          else flR((int)p[i].x - 1, (int)p[i].y - 1, 3, 3);
         }
-        display.fillRect((int)asx - 1, (int)asy - 1, 3, 3, SSD1306_WHITE);
+        flR((int)asx - 1, (int)asy - 1, 3, 3);
         display.display();
         esperarFrameMillis(28);
       }
@@ -7681,13 +7595,13 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
           display.clearDisplay();
           utDesenharBoss(5, 57, 4, (k % 3 == 0) ? 4 : 2, (k % 2 == 0) ? -2 : 2);
           display.setCursor(4, 22);
-          if (k < 6) display.print(F("LOAD SAVE... FALHOU!"));
-          else display.print(F("6 ALMAS SE REVOLTARAM!"));
-          display.setCursor(16, 36); display.print(F("DEFESA CAIU PRA 0!"));
+          if (k < 6) display.print("LOAD SAVE... FALHOU!");
+          else display.print("6 ALMAS SE REVOLTARAM!");
+          txtAt(16, 36, "DEFESA CAIU PRA 0!");
           // 6 Almas girando ao redor
           for (int a = 0; a < 6; a++) {
             float ang = a * 1.047f + k * 0.35f;
-            display.drawCircle(64 + (int)(cosf(ang) * 28), 48 + (int)(sinf(ang) * 10), 2, SSD1306_WHITE);
+            drC(64 + (int)(cosf(ang) * 28), 48 + (int)(sinf(ang) * 10), 2);
           }
           display.display();
           if (somLigado) tone(pinoBuzzer, 240 + k * 65, 50);
@@ -7724,13 +7638,13 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
       ultFightBtn = agora + (finale ? 800UL : 3200UL);
       int dano = finale ? random(65, 95) : random(4, 9);
       bossHp -= dano;
-      tocarSom(pinoBuzzer, finale ? 1100 : 260, 75);
+      beep(finale ? 1100 : 260, 75);
       if (bossHp <= 0) {
         noTone(pinoBuzzer);
         for (int k = 0; k < 12; k++) {
           display.clearDisplay();
           utDesenharBoss(5, 57, 6, 4, (k % 2 == 0) ? -3 : 3);
-          display.setCursor(16, 30); display.print(F("OMEGA FLOWEY CAIU!"));
+          txtAt(16, 30, "OMEGA FLOWEY CAIU!");
           display.display();
           if (somLigado) tone(pinoBuzzer, 900 - k * 60, 50);
           delay(100);
@@ -7748,10 +7662,10 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
       if (atkTipo == 3) { cipoAviso = true; cipoAtivo = false; cipoY = (int)sy; cipoTimer = agora + 750UL; }
     }
 
-    if (laserAviso && agora >= laserTimer) { laserAviso = false; laserAtivo = true; laserTimer = agora + 1000UL; tocarSom(pinoBuzzer, 160, 200); }
+    if (laserAviso && agora >= laserTimer) { laserAviso = false; laserAtivo = true; laserTimer = agora + 1000UL; beep(160, 200); }
     if (laserAtivo && agora >= laserTimer) laserAtivo = false;
 
-    if (cipoAviso && agora >= cipoTimer) { cipoAviso = false; cipoAtivo = true; cipoTimer = agora + 500UL; tocarSom(pinoBuzzer, 480, 70); }
+    if (cipoAviso && agora >= cipoTimer) { cipoAviso = false; cipoAtivo = true; cipoTimer = agora + 500UL; beep(480, 70); }
     if (cipoAtivo && agora >= cipoTimer) cipoAtivo = false;
 
     if (agora - ultAtaque > (finale ? 340UL : 420UL)) {
@@ -7787,11 +7701,11 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
 
     // Colisao Laser gigante da boca
     if (laserAtivo && sx > 44 && sx < 84 && agora >= invulAte) {
-      hp -= 6; invulAte = agora + 550UL; tocarSom(pinoBuzzer, 130, 80);
+      hp -= 6; invulAte = agora + 550UL; beep(130, 80);
     }
     // Colisao Cipo
     if (cipoAtivo && abs((int)sy - cipoY) < 6 && agora >= invulAte) {
-      hp -= 5; invulAte = agora + 550UL; tocarSom(pinoBuzzer, 150, 70);
+      hp -= 5; invulAte = agora + 550UL; beep(150, 70);
     }
 
     // Atualiza projeteis
@@ -7803,11 +7717,11 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
         p[i].ativo = false;
         if (p[i].tipo == 2) {
           hp = min(maxHp, hp + 8);
-          tocarSom(pinoBuzzer, 1320, 30);
+          beep(1320, 30);
         } else if (agora >= invulAte) {
           hp -= (p[i].tipo == 1) ? 5 : 4;
           invulAte = agora + 550UL;
-          tocarSom(pinoBuzzer, 150, 55);
+          beep(150, 55);
         }
       }
     }
@@ -7816,7 +7730,7 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
       noTone(pinoBuzzer);
       display.clearDisplay();
       utDesenharBoss(5, 57, 6, 3, 0);
-      display.setCursor(16, 28); display.print(F("HAHAHA! GAME OVER!"));
+      txtAt(16, 28, "HAHAHA! GAME OVER!");
       display.display();
       delay(1000);
       darCoins(20 + almasAjudaram * 10, "FLOWEY VENCEU!");
@@ -7824,56 +7738,55 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
     }
 
     // --- DESENHA TELA OMEGA FLOWEY ---
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+    telaLimpa();
     int exprF = finale ? 2 : (laserAtivo ? 1 : (((agora / 700) % 3 == 0) ? 3 : 0));
     utDesenharBoss(5, 57, 2, exprF, 0);
 
     // HUD: HP + Almas ou barra de vida no Finale
-    display.setCursor(0, 0); display.print(F("HP:")); display.print(hp);
+    txtAt(0, 0, "HP:"); display.print(hp);
     if (!finale) {
-      display.setCursor(86, 0); display.print(F("ALM:")); display.print(almasAjudaram); display.print(F("/6"));
+      txtAt(86, 0, "ALM:"); display.print(almasAjudaram); display.print("/6");
     } else {
-      display.drawRect(82, 1, 44, 6, SSD1306_WHITE);
-      display.fillRect(83, 2, max(0, (bossHp * 42) / bossMaxHp), 4, SSD1306_WHITE);
+      drR(82, 1, 44, 6);
+      flR(83, 2, max(0, (bossHp * 42) / bossMaxHp), 4);
     }
 
     // Laser da boca
     if (laserAviso) {
-      display.drawFastVLine(46, 15, 48, SSD1306_WHITE);
-      display.drawFastVLine(82, 15, 48, SSD1306_WHITE);
-      display.setCursor(61, 24); display.print(F("!"));
+      lnV(46, 15, 48);
+      lnV(82, 15, 48);
+      txtAt(61, 24, "!");
     } else if (laserAtivo) {
-      display.fillRect(46, 15, 36, 48, SSD1306_WHITE);
+      flR(46, 15, 36, 48);
     }
 
     // Cipo (Vine)
     if (cipoAviso) {
-      display.drawFastHLine(0, cipoY, 128, SSD1306_WHITE);
-      display.setCursor(4, cipoY - 4); display.print(F("!"));
+      lnH(0, cipoY, 128);
+      txtAt(4, cipoY - 4, "!");
     } else if (cipoAtivo) {
-      display.fillRect(0, cipoY - 3, 128, 6, SSD1306_WHITE);
+      flR(0, cipoY - 3, 128, 6);
     }
 
     // Botao [FIGHT] na tela
     if (fightBtnAtivo) {
-      display.fillRect(fightBtnX, fightBtnY, 34, 11, SSD1306_WHITE);
+      flR(fightBtnX, fightBtnY, 34, 11);
       display.setTextColor(SSD1306_BLACK);
-      display.setCursor(fightBtnX + 2, fightBtnY + 2); display.print(F("FIGHT"));
+      txtAt(fightBtnX + 2, fightBtnY + 2, "FIGHT");
       display.setTextColor(SSD1306_WHITE);
     }
 
     // Projeteis
     for (int i = 0; i < 14; i++) {
       if (!p[i].ativo) continue;
-      if (p[i].tipo == 2) display.drawCircle((int)p[i].x, (int)p[i].y, 3, SSD1306_WHITE);
-      else if (p[i].tipo == 1) display.fillCircle((int)p[i].x, (int)p[i].y, 3, SSD1306_WHITE);
-      else display.fillRect((int)p[i].x - 1, (int)p[i].y - 1, 3, 3, SSD1306_WHITE);
+      if (p[i].tipo == 2) drC((int)p[i].x, (int)p[i].y, 3);
+      else if (p[i].tipo == 1) flC((int)p[i].x, (int)p[i].y, 3);
+      else flR((int)p[i].x - 1, (int)p[i].y - 1, 3, 3);
     }
 
     // Alma
     if (agora >= invulAte || ((agora / 70) & 1)) {
-      display.fillRect((int)sx - 1, (int)sy - 1, 3, 3, SSD1306_WHITE);
+      flR((int)sx - 1, (int)sy - 1, 3, 3);
     }
     display.display();
     esperarFrameMillis(28);
@@ -7894,10 +7807,10 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
   display.clearDisplay();
   utDesenharBoss(7, 57, 6, 1, 0);
   display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-  display.setCursor(4, 24); display.print(F("Sans: voce vai passar"));
-  display.setCursor(16, 36); display.print(F("por um MAU TEMPO!"));
+  txtAt(4, 24, "Sans: voce vai passar");
+  txtAt(16, 36, "por um MAU TEMPO!");
   display.display();
-  tocarSom(pinoBuzzer, 220, 150);
+  beep(220, 150);
   delay(1100);
 
   while (true) {
@@ -7905,8 +7818,8 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
     if (ataquesFeitos >= 12) {
       display.clearDisplay();
       utDesenharBoss(7, 57, 6, 2, 0);
-      display.setCursor(4, 24); display.print(F("Sans: meu ataque esp."));
-      display.setCursor(16, 36); display.print(F("e... NADA! (espere)"));
+      txtAt(4, 24, "Sans: meu ataque esp.");
+      txtAt(16, 36, "e... NADA! (espere)");
       display.display();
       delay(1500);
 
@@ -7937,23 +7850,23 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
         if (dormiu && boxX <= 12 && (botaoAPressionado() || p2BotaoA || botao8Pressionado())) {
           while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
           // 1o Corte: Sans ACORDA e desvia!
-          tocarSom(pinoBuzzer, 950, 90);
+          beep(950, 90);
           for (int f = 0; f < 10; f++) {
             display.clearDisplay();
             utDesenharBoss(7, 57, 6, 0, (f < 5) ? f * 3 : (10 - f) * 3);
-            display.setCursor(48, 28); display.print(F("MISS!"));
-            display.setCursor(6, 44); display.print(F("heh, achou que eu..."));
+            txtAt(48, 28, "MISS!");
+            txtAt(6, 44, "heh, achou que eu...");
             display.display();
             delay(85);
           }
           // 2o Corte AUTOMATICO acerta o Sans! (9999999!)
-          tocarSom(pinoBuzzer, 140, 260);
+          beep(140, 260);
           for (int f = 0; f < 12; f++) {
             display.clearDisplay();
             utDesenharBoss(7, 57, 6, 2, (f % 2 == 0) ? -3 : 3);
-            display.drawLine(48, 4, 80, 20, SSD1306_WHITE);
-            display.setCursor(34, 30); display.print(F("9999999!"));
-            display.setCursor(16, 46); display.print(F("...eu vou pro Grillby"));
+            drL(48, 4, 80, 20);
+            txtAt(34, 30, "9999999!");
+            txtAt(16, 46, "...eu vou pro Grillby");
             display.display();
             delay(110);
           }
@@ -7962,24 +7875,23 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
           return;
         }
 
-        display.clearDisplay();
-        display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+        telaLimpa();
         utDesenharBoss(7, 57, 2, 2, 0);
         if (dormiu) {
-          display.setCursor(74, 2 + ((ag / 300) % 2)); display.print(F("Zzz"));
+          display.setCursor(74, 2 + ((ag / 300) % 2)); display.print("Zzz");
         }
-        display.drawRect((int)boxX, 18, 56, 36, SSD1306_WHITE);
-        display.fillRect((int)sx - 1, (int)sy - 1, 3, 3, SSD1306_WHITE);
+        drR((int)boxX, 18, 56, 36);
+        flR((int)sx - 1, (int)sy - 1, 3, 3);
 
         // Botao FIGHT no canto inferior esquerdo
-        display.drawRect(2, 55, 34, 9, SSD1306_WHITE);
-        display.setCursor(4, 56); display.print(F("FIGHT"));
+        drR(2, 55, 34, 9);
+        txtAt(4, 56, "FIGHT");
         if (dormiu && boxX <= 12) {
-          display.setCursor(42, 56); display.print(F("[A] ATACAR!"));
+          txtAt(42, 56, "[A] ATACAR!");
         } else if (dormiu) {
-          display.setCursor(42, 56); display.print(F("<-Empurre!"));
+          txtAt(42, 56, "<-Empurre!");
         } else {
-          display.setCursor(42, 56); display.print(F("Espere..."));
+          txtAt(42, 56, "Espere...");
         }
         display.display();
         esperarFrameMillis(28);
@@ -7995,39 +7907,38 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
       if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
 
       int d = lerDirecaoJoystick();
-      if (d == 1 || p2Dir) { menuSel = (menuSel + 1) % 4; tocarSom(pinoBuzzer, 620, 15); esperarVoltarAoCentro(); }
-      if (d == 3 || p2Esq) { menuSel = (menuSel + 3) % 4; tocarSom(pinoBuzzer, 540, 15); esperarVoltarAoCentro(); }
+      if (d == 1 || p2Dir) { menuSel = (menuSel + 1) % 4; beep(620, 15); esperarVoltarAoCentro(); }
+      if (d == 3 || p2Esq) { menuSel = (menuSel + 3) % 4; beep(540, 15); esperarVoltarAoCentro(); }
 
       if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
         while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
           processarControleP2(); utAtualizarMusica(7, 0, musPasso, musProx); delay(10);
         }
-        tocarSom(pinoBuzzer, 880, 30);
+        beep(880, 30);
         break;
       }
 
-      display.clearDisplay();
-      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      telaLimpa();
       utDesenharBoss(7, 57, 2, (ataquesFeitos >= 6) ? 2 : 0, 0);
-      display.setCursor(0, 0); display.print(F("HP:")); display.print(hp);
+      txtAt(0, 0, "HP:"); display.print(hp);
       display.setCursor(82, 0); display.print(fase2 ? F("FASE 2") : F("FASE 1"));
 
-      display.drawRect(2, 16, 124, 24, SSD1306_WHITE);
+      drR(2, 16, 124, 24);
       display.setCursor(6, 19);
-      if (ofertaSpare) display.print(F("Sans: estou cansado..."));
+      if (ofertaSpare) display.print("Sans: estou cansado...");
       else display.print(msgSans);
       display.setCursor(6, 30);
-      if (ofertaSpare) display.print(F("Quer me POUPAR? (MRC)"));
-      else { display.print(F("Ataques: ")); display.print(ataquesFeitos); display.print(F("/12")); }
+      if (ofertaSpare) display.print("Quer me POUPAR? (MRC)");
+      else { display.print("Ataques: "); display.print(ataquesFeitos); display.print("/12"); }
 
       const char* botoes[4] = {"FIG", "ACT", "ITM", "MRC"};
       for (int i = 0; i < 4; i++) {
         int bx = 2 + i * 31;
         if (menuSel == i) {
-          display.fillRect(bx, 46, 29, 14, SSD1306_WHITE);
+          flR(bx, 46, 29, 14);
           display.setTextColor(SSD1306_BLACK);
         } else {
-          display.drawRect(bx, 46, 29, 14, SSD1306_WHITE);
+          drR(bx, 46, 29, 14);
           display.setTextColor(SSD1306_WHITE);
         }
         display.setCursor(bx + 5, 49); display.print(botoes[i]);
@@ -8048,11 +7959,11 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
       } else {
         msgSans = "Sans desviou de novo!";
       }
-      tocarSom(pinoBuzzer, 950, 80);
+      beep(950, 80);
       for (int f = 0; f < 8; f++) {
         display.clearDisplay();
         utDesenharBoss(7, 57, 4, (ataquesFeitos >= 6) ? 2 : 0, (f < 4) ? f * 4 : (8 - f) * 4);
-        display.setCursor(48, 30); display.print(F("MISS!"));
+        txtAt(48, 30, "MISS!");
         display.display();
         delay(45);
       }
@@ -8063,7 +7974,7 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
       if (itensRestantes > 0) {
         itensRestantes--;
         hp = min(maxHp, hp + 45);
-        tocarSom(pinoBuzzer, 1175, 90);
+        beep(1175, 90);
         msgSans = "Comeu Torta! +45 HP";
       } else {
         msgSans = "Acabaram os itens!";
@@ -8074,10 +7985,10 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
         noTone(pinoBuzzer);
         display.clearDisplay();
         utDesenharBoss(7, 57, 4, 1, 0);
-        display.setCursor(18, 28); display.print(F("GET DUNKED ON!!!"));
-        display.setCursor(6, 42); display.print(F("nunca confie no Sans!"));
+        txtAt(18, 28, "GET DUNKED ON!!!");
+        txtAt(6, 42, "nunca confie no Sans!");
         display.display();
-        tocarSom(pinoBuzzer, 140, 300);
+        beep(140, 300);
         delay(1500);
         darCoins(25, "GET DUNKED ON!");
         return;
@@ -8112,7 +8023,7 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
       if (fase2 && ag >= proxBlackout) {
         proxBlackout = ag + 1900UL;
         display.clearDisplay(); display.display();
-        tocarSom(pinoBuzzer, 110, 40);
+        beep(110, 40);
         delay(120);
         azul = !azul;
         for (int i = 0; i < 10; i++) p[i].ativo = false;
@@ -8123,7 +8034,7 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
         if (d == 3 || p2Esq) sx -= 2.4f;
         if (d == 1 || p2Dir) sx += 2.4f;
         if ((d == 0 || p2Cima || botaoAPressionado() || p2BotaoA) && sy >= by + bh - 6) {
-          svy = -4.3f; tocarSom(pinoBuzzer, 520, 15);
+          svy = -4.3f; beep(520, 15);
         }
         svy += 0.35f; sy += svy;
         if (sy > by + bh - 5) { sy = by + bh - 5; svy = 0; }
@@ -8140,10 +8051,10 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
       // Gaster Blaster
       if (!blasterAviso && !blasterAtivo && ag >= blasterTimer) {
         blasterAviso = true; blasterY = (int)sy; blasterTimer = ag + (fase2 ? 550UL : 750UL);
-        tocarSom(pinoBuzzer, 880, 40);
+        beep(880, 40);
       } else if (blasterAviso && ag >= blasterTimer) {
         blasterAviso = false; blasterAtivo = true; blasterTimer = ag + 420UL;
-        tocarSom(pinoBuzzer, 180, 160);
+        beep(180, 160);
       } else if (blasterAtivo && ag >= blasterTimer) {
         blasterAtivo = false; blasterTimer = ag + (fase2 ? 1100UL : 1600UL);
       }
@@ -8164,7 +8075,7 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
       }
 
       if (blasterAtivo && abs((int)sy - blasterY) < 6 && ag >= invulAte) {
-        hp -= 6; invulAte = ag + 220UL; tocarSom(pinoBuzzer, 150, 40);
+        hp -= 6; invulAte = ag + 220UL; beep(150, 40);
       }
 
       for (int i = 0; i < 10; i++) {
@@ -8172,7 +8083,7 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
         p[i].x += p[i].vx;
         if (p[i].x < bx || p[i].x > bx + bw - 2) { p[i].ativo = false; continue; }
         if (abs(p[i].x - sx) < 4 && sy + 3 > p[i].y && ag >= invulAte) {
-          hp -= 4; invulAte = ag + 200UL; tocarSom(pinoBuzzer, 160, 35);
+          hp -= 4; invulAte = ag + 200UL; beep(160, 35);
         }
       }
 
@@ -8182,25 +8093,24 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
         return;
       }
 
-      display.clearDisplay();
-      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      telaLimpa();
       utDesenharBoss(7, 57, 2, 1, 0);
-      display.setCursor(0, 0); display.print(F("HP:")); display.print(hp);
-      display.drawRect(bx, by, bw, bh, SSD1306_WHITE);
+      txtAt(0, 0, "HP:"); display.print(hp);
+      drR(bx, by, bw, bh);
 
       if (blasterAviso) {
-        display.drawFastHLine(bx + 1, blasterY, bw - 2, SSD1306_WHITE);
-        display.drawCircle(bx - 6, blasterY, 4, SSD1306_WHITE); // Cabeca do Gaster Blaster
+        lnH(bx + 1, blasterY, bw - 2);
+        drC(bx - 6, blasterY, 4); // Cabeca do Gaster Blaster
       } else if (blasterAtivo) {
-        display.fillRect(bx + 1, blasterY - 4, bw - 2, 9, SSD1306_WHITE);
-        display.fillCircle(bx - 6, blasterY, 4, SSD1306_WHITE);
+        flR(bx + 1, blasterY - 4, bw - 2, 9);
+        flC(bx - 6, blasterY, 4);
       }
 
       for (int i = 0; i < 10; i++) {
         if (!p[i].ativo) continue;
-        display.fillRect((int)p[i].x, (int)p[i].y, 3, (by + bh - 1) - (int)p[i].y, SSD1306_WHITE);
+        flR((int)p[i].x, (int)p[i].y, 3, (by + bh - 1) - (int)p[i].y);
       }
-      if (ag >= invulAte || ((ag / 60) & 1)) display.fillRect((int)sx - 1, (int)sy - 1, 3, 3, SSD1306_WHITE);
+      if (ag >= invulAte || ((ag / 60) & 1)) flR((int)sx - 1, (int)sy - 1, 3, 3);
       display.display();
       esperarFrameMillis(26);
     }
@@ -8247,21 +8157,20 @@ void jogarSansBoss() {
     utAtualizarMusica(8, 0, menuMusPasso, menuMusProx);
     if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
     int d = lerDirecaoJoystick();
-    if (d == 0 || p2Cima) { bossSel = (bossSel + 7) % 8; tocarSom(pinoBuzzer, 620, 20); esperarVoltarAoCentro(); delay(120); }
-    if (d == 2 || p2Baixo) { bossSel = (bossSel + 1) % 8; tocarSom(pinoBuzzer, 560, 20); esperarVoltarAoCentro(); delay(120); }
+    if (d == 0 || p2Cima) { bossSel = (bossSel + 7) % 8; beep(620, 20); esperarVoltarAoCentro(); delay(120); }
+    if (d == 2 || p2Baixo) { bossSel = (bossSel + 1) % 8; beep(560, 20); esperarVoltarAoCentro(); delay(120); }
     if (bossSel < topScroll) topScroll = bossSel;
     if (bossSel >= topScroll + 5) topScroll = bossSel - 4;
 
     if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
       while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) { processarControleP2(); delay(10); }
-      tocarSom(pinoBuzzer, 920, 50);
+      beep(920, 50);
       break;
     }
 
-    display.clearDisplay();
-    display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
-    display.setCursor(8, 0); display.print(F("UNDERTALE - BOSSES"));
-    display.drawFastHLine(0, 9, 128, SSD1306_WHITE);
+    telaLimpa();
+    txtAt(8, 0, "UNDERTALE - BOSSES");
+    lnH(0, 9, 128);
     for (int i = 0; i < 5; i++) {
       int idx = topScroll + i;
       if (idx >= 8) break;
@@ -8269,7 +8178,7 @@ void jogarSansBoss() {
       display.print(bossSel == idx ? F(">") : F(" "));
       display.print(nomesBoss[idx]);
     }
-    display.setCursor(0, 56); display.print(F("[A] Lutar  [B] Voltar"));
+    txtAt(0, 56, "[A] Lutar  [B] Voltar");
     display.display();
     delay(20);
   }
@@ -8294,10 +8203,10 @@ void jogarSansBoss() {
   if (bossSel == 4) {
     display.clearDisplay();
     utDesenharBoss(4, 57, 6, 1, 0);
-    display.setCursor(10, 26); display.print(F("ASGORE QUEBROU O"));
-    display.setCursor(24, 38); display.print(F("BOTAO MERCY!"));
+    txtAt(10, 26, "ASGORE QUEBROU O");
+    txtAt(24, 38, "BOTAO MERCY!");
     display.display();
-    tocarSom(pinoBuzzer, 160, 250);
+    beep(160, 250);
     delay(1100);
   }
 
@@ -8327,55 +8236,54 @@ void jogarSansBoss() {
       if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
 
       int d = lerDirecaoJoystick();
-      if (d == 1 || p2Dir) { menuSel = (menuSel + 1) % 4; tocarSom(pinoBuzzer, 620, 15); esperarVoltarAoCentro(); }
-      if (d == 3 || p2Esq) { menuSel = (menuSel + 3) % 4; tocarSom(pinoBuzzer, 540, 15); esperarVoltarAoCentro(); }
+      if (d == 1 || p2Dir) { menuSel = (menuSel + 1) % 4; beep(620, 15); esperarVoltarAoCentro(); }
+      if (d == 3 || p2Esq) { menuSel = (menuSel + 3) % 4; beep(540, 15); esperarVoltarAoCentro(); }
 
       if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
         while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
           processarControleP2(); utAtualizarMusica(bossSel, faseMus, musPasso, musProx); delay(10);
         }
         if (menuSel == 3 && bossSel == 4) {
-          tocarSom(pinoBuzzer, 140, 120); msgTopo = "MERCY QUEBRADO!"; continue;
+          beep(140, 120); msgTopo = "MERCY QUEBRADO!"; continue;
         }
-        tocarSom(pinoBuzzer, 880, 30);
+        beep(880, 30);
         break;
       }
 
-      display.clearDisplay();
-      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      telaLimpa();
       utDesenharBoss(bossSel, 57, 2, podePoupar ? 3 : 0, 0);
 
-      display.setCursor(0, 0); display.print(F("HP:")); display.print(hp);
+      txtAt(0, 0, "HP:"); display.print(hp);
       if (bossSel == 3) {
-        display.setCursor(74, 0); display.print(F("AUD:")); display.print(actFeitos * 2500);
+        txtAt(74, 0, "AUD:"); display.print(actFeitos * 2500);
       } else if (bossSel == 6) {
-        display.setCursor(78, 0); display.print(F("SLV:")); display.print(actFeitos); display.print(F("/6"));
+        txtAt(78, 0, "SLV:"); display.print(actFeitos); display.print("/6");
       } else {
-        display.setCursor(78, 0); display.print(F("B:")); display.print(bossHp);
+        txtAt(78, 0, "B:"); display.print(bossHp);
       }
 
-      display.drawRect(2, 16, 124, 24, SSD1306_WHITE);
+      drR(2, 16, 124, 24);
       display.setCursor(6, 19);
       if (msgTopo.length() > 0) display.print(msgTopo);
-      else if (podePoupar) display.print(F("* Pode ser POUPADO!"));
+      else if (podePoupar) display.print("* Pode ser POUPADO!");
       else display.print(nomesBoss[bossSel]);
 
       display.setCursor(6, 30);
-      if (bossSel == 6) display.print(F("Use ACT p/ SALVAR!"));
-      else if (bossSel == 2) display.print(F("Alma Verde: Escudo!"));
-      else if (bossSel == 1) display.print(F("Alma Azul: Pule ossos"));
-      else if (bossSel == 3) display.print(F("Alma Amarela: Atire!"));
-      else if (bossSel == 4) display.print(F("Laranja=Mover Azul=Par"));
-      else display.print(F("Escolha sua acao:"));
+      if (bossSel == 6) display.print("Use ACT p/ SALVAR!");
+      else if (bossSel == 2) display.print("Alma Verde: Escudo!");
+      else if (bossSel == 1) display.print("Alma Azul: Pule ossos");
+      else if (bossSel == 3) display.print("Alma Amarela: Atire!");
+      else if (bossSel == 4) display.print("Laranja=Mover Azul=Par");
+      else display.print("Escolha sua acao:");
 
       const char* botoes[4] = {"FIG", "ACT", "ITM", (bossSel == 4) ? "XXX" : "MRC"};
       for (int i = 0; i < 4; i++) {
         int bx = 2 + i * 31;
         if (menuSel == i) {
-          display.fillRect(bx, 46, 29, 14, SSD1306_WHITE);
+          flR(bx, 46, 29, 14);
           display.setTextColor(SSD1306_BLACK);
         } else {
-          display.drawRect(bx, 46, 29, 14, SSD1306_WHITE);
+          drR(bx, 46, 29, 14);
           display.setTextColor(SSD1306_WHITE);
         }
         display.setCursor(bx + 5, 49); display.print(botoes[i]);
@@ -8401,47 +8309,47 @@ void jogarSansBoss() {
         }
         display.clearDisplay();
         utDesenharBoss(bossSel, 57, 2, 0, 0);
-        display.drawRect(4, 24, 120, 22, SSD1306_WHITE);
-        display.drawFastVLine(64, 24, 22, SSD1306_WHITE);
-        display.fillRect(barX - 2, 26, 4, 18, SSD1306_WHITE);
-        display.setCursor(18, 52); display.print(F("APERTE [A] NO MEIO!"));
+        drR(4, 24, 120, 22);
+        lnV(64, 24, 22);
+        flR(barX - 2, 26, 4, 18);
+        txtAt(18, 52, "APERTE [A] NO MEIO!");
         display.display();
         delay(22);
       }
 
       int distCentro = abs(barX - 64);
       int dano = (bossSel == 6) ? 0 : max(12, 34 - distCentro / 2); // Asriel nao morre com ataque!
-      tocarSom(pinoBuzzer, (bossSel == 6) ? 850 : 280, 90);
+      beep((bossSel == 6) ? 850 : 280, 90);
       for (int f = 0; f < 8; f++) {
         display.clearDisplay();
         utDesenharBoss(bossSel, 57, 4, (bossSel == 6) ? 0 : 2, (f % 2 == 0) ? -3 : 3);
         display.setCursor(44, 30);
-        if (bossSel == 6) display.print(F("MISS!"));
-        else { display.print(F("-")); display.print(dano); }
+        if (bossSel == 6) display.print("MISS!");
+        else { display.print("-"); display.print(dano); }
         display.display();
         delay(45);
       }
       bossHp -= dano;
       if (bossHp <= 0) {
         noTone(pinoBuzzer);
-        tocarSom(pinoBuzzer, 1046, 200);
+        beep(1046, 200);
         darCoins(70 + bossSel * 15, "VOCE VENCEU O BOSS!");
         return;
       }
     } else if (menuSel == 1) { // ACT
       actFeitos++;
       msgTopo = frasesAct[bossSel];
-      if (bossSel == 6) { hp = min(maxHp, hp + 8); tocarSom(pinoBuzzer, 988, 90); }
+      if (bossSel == 6) { hp = min(maxHp, hp + 8); beep(988, 90); }
     } else if (menuSel == 2) { // ITEM
       if (itensRestantes > 0) {
-        itensRestantes--; hp = maxHp; tocarSom(pinoBuzzer, 1175, 90); msgTopo = "Curado! HP MAX!";
+        itensRestantes--; hp = maxHp; beep(1175, 90); msgTopo = "Curado! HP MAX!";
       } else {
-        tocarSom(pinoBuzzer, 180, 80); msgTopo = "Sem itens!";
+        beep(180, 80); msgTopo = "Sem itens!";
       }
     } else { // MERCY
       if (podePoupar) {
         noTone(pinoBuzzer);
-        tocarSom(pinoBuzzer, 1046, 200);
+        beep(1046, 200);
         darCoins(80 + bossSel * 15, "BOSS POUPADO!");
         return;
       } else {
@@ -8488,7 +8396,7 @@ void jogarSansBoss() {
         if (d == 3 || p2Esq) sx -= 2.3f;
         if (d == 1 || p2Dir) sx += 2.3f;
         if ((d == 0 || p2Cima || botaoAPressionado() || p2BotaoA) && sy >= by + bh - 6) {
-          svy = -4.2f; tocarSom(pinoBuzzer, 520, 15);
+          svy = -4.2f; beep(520, 15);
         }
         svy += 0.34f; sy += svy;
         if (sy > by + bh - 5) { sy = by + bh - 5; svy = 0; }
@@ -8499,7 +8407,7 @@ void jogarSansBoss() {
         if (d == 0 || p2Cima) sy -= 2.3f;
         if (d == 2 || p2Baixo) sy += 2.3f;
         if (almaAmarela && tiroY < 0 && (botaoAPressionado() || p2BotaoA || botao8Pressionado())) {
-          tiroX = sx; tiroY = sy - 3; tocarSom(pinoBuzzer, 1200, 15);
+          tiroX = sx; tiroY = sy - 3; beep(1200, 15);
         }
       }
       sx = constrain(sx, (float)(bx + 3), (float)(bx + bw - 5));
@@ -8509,9 +8417,9 @@ void jogarSansBoss() {
       // Asgore: golpe de tridente Azul (parado) / Laranja (movendo)
       if (asgoreSweep > 0 && !asgoreSweepFeito && agora >= asgoreSweepHora) {
         asgoreSweepFeito = true;
-        tocarSom(pinoBuzzer, 260, 120);
+        beep(260, 120);
         if ((asgoreSweep == 1 && mexeu) || (asgoreSweep == 2 && !mexeu)) {
-          hp -= 4; invulAte = agora + 600UL; tocarSom(pinoBuzzer, 150, 80);
+          hp -= 4; invulAte = agora + 600UL; beep(150, 80);
         }
       }
 
@@ -8548,16 +8456,16 @@ void jogarSansBoss() {
         p[i].x += p[i].vx; p[i].y += p[i].vy;
         if (p[i].x < bx || p[i].x > bx + bw - 2 || p[i].y < by || p[i].y > by + bh - 2) { p[i].ativo = false; continue; }
         if (tiroY >= 0 && abs(p[i].x - tiroX) < 5 && abs(p[i].y - tiroY) < 5) {
-          p[i].ativo = false; tiroY = -1; tocarSom(pinoBuzzer, 1400, 15); continue;
+          p[i].ativo = false; tiroY = -1; beep(1400, 15); continue;
         }
         if (almaVerde && abs(p[i].x - sx) < 9 && abs(p[i].y - sy) < 9) {
           bool blq = (shieldDir == 0 && p[i].vy > 0) || (shieldDir == 2 && p[i].vy < 0) ||
                      (shieldDir == 1 && p[i].vx < 0) || (shieldDir == 3 && p[i].vx > 0);
-          if (blq) { p[i].ativo = false; tocarSom(pinoBuzzer, 1300, 20); continue; }
+          if (blq) { p[i].ativo = false; beep(1300, 20); continue; }
         }
         bool bateu = (p[i].tipo == 2) ? (abs(p[i].x - sx) < 4 && sy + 3 > p[i].y) : (abs(p[i].x - sx) < 4 && abs(p[i].y - sy) < 4);
         if (bateu && agora >= invulAte) {
-          p[i].ativo = false; hp -= 3; invulAte = agora + 650UL; tocarSom(pinoBuzzer, 160, 60);
+          p[i].ativo = false; hp -= 3; invulAte = agora + 650UL; beep(160, 60);
         }
       }
 
@@ -8566,9 +8474,9 @@ void jogarSansBoss() {
           // Asriel: Mas ela se recusou! (infinito igual ao original!)
           hp = maxHp;
           display.clearDisplay();
-          display.setCursor(16, 26); display.print(F("MAS ELA SE RECUSOU."));
+          txtAt(16, 26, "MAS ELA SE RECUSOU.");
           display.display();
-          tocarSom(pinoBuzzer, 880, 180);
+          beep(880, 180);
           delay(900);
         } else {
           noTone(pinoBuzzer);
@@ -8577,30 +8485,29 @@ void jogarSansBoss() {
         }
       }
 
-      display.clearDisplay();
-      display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
+      telaLimpa();
       utDesenharBoss(bossSel, 57, 2, 1, 0);
-      display.setCursor(0, 0); display.print(F("HP:")); display.print(hp);
+      txtAt(0, 0, "HP:"); display.print(hp);
       if (asgoreSweep > 0 && !asgoreSweepFeito) {
         display.setCursor(76, 0);
         display.print(asgoreSweep == 1 ? F("AZUL:PARE") : F("LAR:MOVA!"));
       }
-      display.drawRect(bx, by, bw, bh, SSD1306_WHITE);
+      drR(bx, by, bw, bh);
 
       for (int i = 0; i < 10; i++) {
         if (!p[i].ativo) continue;
-        if (p[i].tipo == 2) display.fillRect((int)p[i].x, (int)p[i].y, 3, (by + bh - 1) - (int)p[i].y, SSD1306_WHITE);
-        else display.fillRect((int)p[i].x - 1, (int)p[i].y - 1, 3, 3, SSD1306_WHITE);
+        if (p[i].tipo == 2) flR((int)p[i].x, (int)p[i].y, 3, (by + bh - 1) - (int)p[i].y);
+        else flR((int)p[i].x - 1, (int)p[i].y - 1, 3, 3);
       }
-      if (tiroY >= 0) display.drawFastVLine((int)tiroX, (int)tiroY, 4, SSD1306_WHITE);
+      if (tiroY >= 0) lnV((int)tiroX, (int)tiroY, 4);
       if (almaVerde) {
         int isx = (int)sx, isy = (int)sy;
-        if (shieldDir == 0) display.drawFastHLine(isx - 5, isy - 7, 11, SSD1306_WHITE);
-        else if (shieldDir == 2) display.drawFastHLine(isx - 5, isy + 7, 11, SSD1306_WHITE);
-        else if (shieldDir == 1) display.drawFastVLine(isx + 7, isy - 5, 11, SSD1306_WHITE);
-        else display.drawFastVLine(isx - 7, isy - 5, 11, SSD1306_WHITE);
+        if (shieldDir == 0) lnH(isx - 5, isy - 7, 11);
+        else if (shieldDir == 2) lnH(isx - 5, isy + 7, 11);
+        else if (shieldDir == 1) lnV(isx + 7, isy - 5, 11);
+        else lnV(isx - 7, isy - 5, 11);
       }
-      if (agora >= invulAte || ((agora / 80) & 1)) display.fillRect((int)sx - 1, (int)sy - 1, 3, 3, SSD1306_WHITE);
+      if (agora >= invulAte || ((agora / 80) & 1)) flR((int)sx - 1, (int)sy - 1, 3, 3);
       display.display();
       esperarFrameMillis(28);
     }
@@ -8625,8 +8532,8 @@ void setup() {
   display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
   display.clearDisplay();
   display.setTextSize(2); display.setTextColor(SSD1306_WHITE);
-  display.setCursor(10, 15); display.print(F("BOLT"));
-  display.setCursor(10, 35); display.print(F("CONSOLE"));
+  txtAt(10, 15, "BOLT");
+  txtAt(10, 35, "CONSOLE");
   display.display();
   delay(1000);
   ultimaAtividade = millis();

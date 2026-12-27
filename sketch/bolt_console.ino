@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v49"
+#define BOLT_VERSAO "v50"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -311,6 +311,13 @@ void __attribute__((noinline)) dispClr();
 void __attribute__((noinline)) curAt(int x, int y);
 void __attribute__((noinline)) prTxt(const char* s);
 void __attribute__((noinline)) prInt(int v);
+bool __attribute__((noinline)) btnA();
+bool __attribute__((noinline)) btnB();
+bool __attribute__((noinline)) btn8();
+void __attribute__((noinline)) prS(const String& s);
+void __attribute__((noinline)) prC(const char* s);
+void __attribute__((noinline)) intAt(int x, int y, int v);
+void __attribute__((noinline)) strAt(int x, int y, const char* s);
 void acordarTelaSeDormindo();
 int lerDirecaoJoystickBruto();
 bool botaoAPressionado();
@@ -417,8 +424,7 @@ void tocarSom(int pino, int freq, int duracao) {
 
 void __attribute__((noinline)) telaLimpa() {
   dispClr();
-  display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
+  display.setTextSize(1); display.setTextColor(SSD1306_WHITE);
 }
 void __attribute__((noinline)) txtAt(int x, int y, const char* s) {
   curAt(x, y);
@@ -440,6 +446,13 @@ void __attribute__((noinline)) dispClr()  { display.clearDisplay(); }
 void __attribute__((noinline)) curAt(int x, int y) { display.setCursor(x, y); }
 void __attribute__((noinline)) prTxt(const char* s) { display.print(s); }
 void __attribute__((noinline)) prInt(int v) { display.print(v); }
+bool __attribute__((noinline)) btnA() { return botaoAPressionado() || p2BotaoA; }
+bool __attribute__((noinline)) btnB() { return botaoBPressionado() || p2BotaoB; }
+bool __attribute__((noinline)) btn8() { return botao8Pressionado() || p2Botao8; }
+void __attribute__((noinline)) prS(const String& s) { display.print(s); }
+void __attribute__((noinline)) prC(const char* s) { display.print(s); }
+void __attribute__((noinline)) intAt(int x, int y, int v) { curAt(x, y); display.print(v); }
+void __attribute__((noinline)) strAt(int x, int y, const char* s) { curAt(x, y); display.print(s); }
 
 void acordarTelaSeDormindo() {
   if (telaDesligadaPorInatividade) {
@@ -1019,12 +1032,12 @@ void abrirJukeboxUndertale() {
     int d = lerDirecaoJoystick();
     if (d == 2 || p2Baixo) { sel = (sel + 1) % 18; beep(580, 20); esperarVoltarAoCentro(); }
     if (d == 0 || p2Cima) { sel = (sel + 17) % 18; beep(640, 20); esperarVoltarAoCentro(); }
-    if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); while (botaoBPressionado() || p2BotaoB) delay(10); return; }
+    if (btnB()) { noTone(pinoBuzzer); while (btnB()) delay(10); return; }
     if (sel < top) top = sel;
     if (sel >= top + 4) top = sel - 3;
 
-    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
-      while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
+    if (btnA() || botao8Pressionado()) {
+      while (btnA() || botao8Pressionado()) delay(10);
       int passo = 0;
       unsigned long proxNota = millis();
       telaLimpa();
@@ -1036,9 +1049,9 @@ void abrirJukeboxUndertale() {
       while (true) {
         processarControleP2();
         utAtualizarMusica(faixas[sel].bossId, faixas[sel].faseMus, passo, proxNota);
-        if (botaoBPressionado() || p2BotaoB) {
+        if (btnB()) {
           noTone(pinoBuzzer);
-          while (botaoBPressionado() || p2BotaoB) delay(10);
+          while (btnB()) delay(10);
           break;
         }
         delay(8);
@@ -1072,7 +1085,7 @@ void abrirLojaItens() {
     int direcao = lerDirecaoJoystick();
     if (direcao == 2 || p2Baixo) { itemSelecionado = (itemSelecionado + 1) % totalItens; beep(560, 20); esperarVoltarAoCentro(); }
     if (direcao == 0 || p2Cima) { itemSelecionado = (itemSelecionado - 1 + totalItens) % totalItens; beep(620, 20); esperarVoltarAoCentro(); }
-    if (botaoBPressionado() || p2BotaoB) { beep(380, 40); delay(200); return; }
+    if (btnB()) { beep(380, 40); delay(200); return; }
 
     if (itemSelecionado < primeiroVisivel) primeiroVisivel = itemSelecionado;
     if (itemSelecionado >= primeiroVisivel + visiveis) primeiroVisivel = itemSelecionado - visiveis + 1;
@@ -1116,8 +1129,8 @@ void abrirLojaItens() {
     }
     dispShow();
 
-    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
-      while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
+    if (btnA() || botao8Pressionado()) {
+      while (btnA() || botao8Pressionado()) delay(10);
       if (itemSelecionado == 0 && !jukeboxDesbloqueada && boltCoins >= 35) { boltCoins -= 35; jukeboxDesbloqueada = true; salvarDadosSistemaEEPROM(); beep(1000, 80); }
       else if (itemSelecionado == 1) {
         if (!jukeboxUndertaleDesbloqueada && boltCoins >= 50) { boltCoins -= 50; jukeboxUndertaleDesbloqueada = true; salvarDadosSistemaEEPROM(); beep(1100, 80); }
@@ -1157,7 +1170,7 @@ void confirmarResetEEPROM() {
       confirmacao = 1 - confirmacao; beep(550, 25); esperarVoltarAoCentro(); while (botao8Pressionado()) delay(10);
     }
     if (botaoBPressionado()) { beep(380, 40); while (botaoBPressionado()) delay(10); return; }
-    if (botaoAPressionado() || p2BotaoA) {
+    if (btnA()) {
       while (botaoAPressionado()) delay(10);
       if (confirmacao == 1) { beep(220, 180); formatarEEPROM(); }
       else beep(500, 40);
@@ -1202,8 +1215,8 @@ bool digitarTextoOLED(const char* titulo, String &saida) {
       }
     }
 
-    if (botaoAPressionado() || p2BotaoA) {
-      while (botaoAPressionado() || p2BotaoA) delay(10);
+    if (btnA()) {
+      while (btnA()) delay(10);
       if (sel == numChars) {
         if (saida.length() > 0) saida.remove(saida.length() - 1);
         beep(400, 25);
@@ -1580,8 +1593,8 @@ void modoAtualizarWiFi() {
         unsigned long tIni = millis();
         while (millis() - tIni < 10000) {
           if (WiFi.status() == WL_CONNECTED) { conectou = true; break; }
-          if (botaoBPressionado() || p2BotaoB) {
-            while (botaoBPressionado() || p2BotaoB) delay(10);
+          if (btnB()) {
+            while (btnB()) delay(10);
             break;
           }
           delay(100);
@@ -1603,9 +1616,9 @@ void modoAtualizarWiFi() {
       int d2 = lerDirecaoJoystick();
       if (d2 == 2 || p2Baixo) { selRede = (selRede + 1) % totalOp; beep(560, 15); esperarVoltarAoCentro(); }
       if (d2 == 0 || p2Cima) { selRede = (selRede - 1 + totalOp) % totalOp; beep(620, 15); esperarVoltarAoCentro(); }
-      if (botaoBPressionado() || p2BotaoB) {
+      if (btnB()) {
         beep(380, 40);
-        while (botaoBPressionado() || p2BotaoB) delay(10);
+        while (btnB()) delay(10);
         WiFi.scanDelete();
         WiFi.mode(WIFI_OFF);
         return;
@@ -1678,8 +1691,8 @@ void modoAtualizarWiFi() {
       unsigned long tIni = millis();
       while (millis() - tIni < 12000) {
         if (WiFi.status() == WL_CONNECTED) { conectou = true; break; }
-        if (botaoBPressionado() || p2BotaoB) {
-          while (botaoBPressionado() || p2BotaoB) delay(10);
+        if (btnB()) {
+          while (btnB()) delay(10);
           break;
         }
         delay(100);
@@ -1957,7 +1970,7 @@ void rodarMenuConfiguracoes() {
     }
     dispShow();
 
-    if (botaoAPressionado() || p2BotaoA) {
+    if (btnA()) {
       delay(150); while (botaoAPressionado()) delay(10);
       if (opcaoConfig == 0) { somLigado = !somLigado; salvarDadosSistemaEEPROM(); if (somLigado) beep(880, 60); }
       else if (opcaoConfig == 1) { inverterEixoX = !inverterEixoX; salvarDadosSistemaEEPROM(); beep(760, 40); }
@@ -2051,7 +2064,7 @@ void rodarMenuNaTela() {
         dispShow();
       }
 
-      if (botaoAPressionado() || p2BotaoA || (botao8Pressionado() && seqPos != 6)) {
+      if (btnA() || (botao8Pressionado() && seqPos != 6)) {
         acordarTelaSeDormindo();
         beep(880, 50);
         while (botaoAPressionado() || botao8Pressionado()) delay(10);
@@ -2089,7 +2102,7 @@ void rodarMenuNaTela() {
         dispShow();
       }
 
-      if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+      if (btnA() || botao8Pressionado()) {
         acordarTelaSeDormindo();
         beep(980, 50);
         beep(1240, 60);
@@ -2121,7 +2134,7 @@ int selecionarModoJogo(const char* tituloJogo, const char* opt1, const char* opt
     if (direcao == 0 || direcao == 2 || p2Cima || p2Baixo || botao8Pressionado()) {
       opcao = 1 - opcao; beep(500, 30); esperarVoltarAoCentro(); while (botao8Pressionado()) delay(10);
     }
-    if (botaoAPressionado() || p2BotaoA) {
+    if (btnA()) {
       beep(800, 80); while (botaoAPressionado()) delay(10); return opcao;
     }
     telaLimpa();
@@ -2205,7 +2218,7 @@ void jogarFlappyBird() {
     atualizarMusicaFundo(false);
     processarControleP2();
     if (verificarPauseOuSair(true, true) || botaoBPressionado()) { pararMusicaFundo(); return; }
-    if (lerDirecaoJoystick() == 0 || botaoAPressionado() || p2BotaoA || botao8Pressionado()) { velocidade = pulo; beep(800, 30); }
+    if (lerDirecaoJoystick() == 0 || btnA() || botao8Pressionado()) { velocidade = pulo; beep(800, 30); }
     velocidade += gravidade; yPassaro += velocidade; xCano -= 3;
     if (xCano < -larguraCano) { xCano = 128; yCanoAltura = random(15, 35); pontos++; beep(1200, 40); }
     if (yPassaro > 62 || yPassaro < 10 || (xCano < 26 && xCano + larguraCano > 16 && (yPassaro < yCanoAltura || yPassaro > yCanoAltura + abertura))) {
@@ -2255,7 +2268,7 @@ void jogarInvasaoEspacial() {
     if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
     int direcao = lerDirecaoJoystick();
     if (direcao == 3 && xNave > 0) xNave -= 3; if (direcao == 1 && xNave < 120) xNave += 3;
-    if ((direcao == 0 || botaoAPressionado() || p2BotaoA || botao8Pressionado()) && yTiro < 0) { xTiro = xNave + 4; yTiro = 50; beep(880, 40); }
+    if ((direcao == 0 || btnA() || botao8Pressionado()) && yTiro < 0) { xTiro = xNave + 4; yTiro = 50; beep(880, 40); }
     if (yTiro >= 0) { yTiro -= 5; if (yTiro < 12) yTiro = -1; }
     alienX += dirAlien; if (alienX > 112 || alienX < 5) dirAlien = -dirAlien;
     if (random(0, 50) == 0 && yTiroAlien < 0) { xTiroAlien = alienX + 5; yTiroAlien = alienY + 6; }
@@ -2286,7 +2299,7 @@ void jogarSemaforo() {
   int tempoEspera = random(2000, 6000); unsigned long inicio = millis();
   while (millis() - inicio < (unsigned long)tempoEspera) {
     processarControleP2();
-    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) { beep(150, 400); darCoins(0, "QUEIMOU LARGADA!"); return; }
+    if (btnA() || botao8Pressionado()) { beep(150, 400); darCoins(0, "QUEIMOU LARGADA!"); return; }
     delay(5);
   }
   beep(1200, 200); unsigned long tempoVerde = millis();
@@ -2303,7 +2316,7 @@ void jogarDinoRun() {
     atualizarMusicaFundo(false);
     processarControleP2();
     if (verificarPauseOuSair(false) || botaoBPressionado()) { pararMusicaFundo(); return; }
-    if ((lerDirecaoJoystick() == 0 || botaoAPressionado() || p2BotaoA || botao8Pressionado()) && noChao) { velY = pulo; noChao = false; beep(700, 30); }
+    if ((lerDirecaoJoystick() == 0 || btnA() || botao8Pressionado()) && noChao) { velY = pulo; noChao = false; beep(700, 30); }
     velY += gravidade; dinoY += velY; if (dinoY >= 44) { dinoY = 44; velY = 0; noChao = true; }
     cactoX -= 4; if (cactoX < -8) { cactoX = 128; pontos++; beep(1000, 30); }
     if (cactoX < 24 && cactoX > 12 && dinoY >= 38) { beep(150, 400); darCoins(max(1, pontos * 2), "GAME OVER"); return; }
@@ -2453,7 +2466,7 @@ void jogarCorridaTurbo() {
     int dir = lerDirecaoJoystick();
     if ((dir == 3 || p2Esq) && faixaPlayer > 0) { faixaPlayer--; beep(600, 15); esperarVoltarAoCentro(); }
     if ((dir == 1 || p2Dir) && faixaPlayer < 2) { faixaPlayer++; beep(600, 15); esperarVoltarAoCentro(); }
-    bool turbo = (botaoAPressionado() || p2BotaoA || botao8Pressionado());
+    bool turbo = (btnA() || botao8Pressionado());
     int passo = turbo ? vel + 2 : vel;
     for (int i = 0; i < 2; i++) {
       carroY[i] += passo;
@@ -2505,7 +2518,7 @@ void jogarBossFight() {
       int dir = lerDirecaoJoystick();
       if ((dir == 3 || p2Esq) && px > 4) px -= 4;
       if ((dir == 1 || p2Dir) && px < 116) px += 4;
-      if ((dir == 0 || botaoAPressionado() || p2BotaoA || botao8Pressionado()) && tiroY < 0) {
+      if ((dir == 0 || btnA() || botao8Pressionado()) && tiroY < 0) {
         tiroX = px + 4; tiroY = 50;
         beep(950, 18);
       }
@@ -2602,9 +2615,9 @@ void jogarStreetFighter() {
       esperarVoltarAoCentro();
       while (botao8Pressionado()) delay(10);
     }
-    if (botaoAPressionado() || p2BotaoA) {
+    if (btnA()) {
       beep(860, 70);
-      while (botaoAPressionado() || p2BotaoA) delay(10);
+      while (btnA()) delay(10);
       break;
     }
     telaLimpa();
@@ -3033,7 +3046,7 @@ void jogarPescaria() {
       pararMusicaFundo();
       return;
     }
-    if (botaoAPressionado() || p2BotaoA) {
+    if (btnA()) {
       while (botaoAPressionado()) delay(10);
       for (int i = 0; i < 4; i++) {
         if (abs(curX - pX[i]) < 9 && abs(curY - pY[i]) < 9) {
@@ -3104,8 +3117,8 @@ void jogarShooter() {
       if (alvos[i].yaw < -52 || alvos[i].yaw > 52) alvos[i].vx = -alvos[i].vx;
     }
 
-    if ((botaoAPressionado() || p2BotaoA) && municao > 0) {
-      while (botaoAPressionado() || p2BotaoA) delay(10);
+    if ((btnA()) && municao > 0) {
+      while (btnA()) delay(10);
       municao--;
       recuoFrames = 5;
       flashFrames = 3;
@@ -3234,8 +3247,8 @@ void jogarJogoDaSenha() {
     if (dir == 3) { pos = (pos + 3) % 4; beep(440, 20); esperarVoltarAoCentro(); }
     if (dir == 1) { pos = (pos + 1) % 4; beep(480, 20); esperarVoltarAoCentro(); }
 
-    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
-      while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
+    if (btnA() || botao8Pressionado()) {
+      while (btnA() || botao8Pressionado()) delay(10);
 
       bool usadoSeg[4] = {false, false, false, false};
       int certos = 0;
@@ -3514,8 +3527,8 @@ void jogarXadrez() {
       if (dir == 3) { curC = (curC + 7) % 8; beep(520, 15); esperarVoltarAoCentro(); }
       if (dir == 1) { curC = (curC + 1) % 8; beep(520, 15); esperarVoltarAoCentro(); }
 
-      if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
-        while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
+      if (btnA() || botao8Pressionado()) {
+        while (btnA() || botao8Pressionado()) delay(10);
 
         if (selR == -1) {
           if (board[curR][curC] > 0) {
@@ -3661,7 +3674,7 @@ void jogarCortaFios() {
     int dir = lerDirecaoJoystick();
     if (dir == 0) { sel = (sel + 3) % 4; beep(550, 20); esperarVoltarAoCentro(); }
     if (dir == 2) { sel = (sel + 1) % 4; beep(500, 20); esperarVoltarAoCentro(); }
-    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+    if (btnA() || botao8Pressionado()) {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
       if (sel == fioCerto) { beep(1200, 200); darCoins(15, "BOMBA DESARMADA!"); return; }
       beep(140, 500); darCoins(0, "BOOM!"); return;
@@ -3693,7 +3706,7 @@ void jogarCampoMinado() {
     if (dir == 3) { cx = (cx + 4) % 5; esperarVoltarAoCentro(); }
     if (dir == 1) { cx = (cx + 1) % 5; esperarVoltarAoCentro(); }
 
-    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+    if (btnA() || botao8Pressionado()) {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
       if (mina[cy][cx]) { beep(140, 500); darCoins(max(1, seguros), "EXPLODIU!"); return; }
       if (!revelado[cy][cx]) { revelado[cy][cx] = true; seguros++; beep(950, 30); }
@@ -3725,7 +3738,7 @@ void jogarJogoDaVelha() {
     if (dir == 2) { cy = (cy + 1) % 3; esperarVoltarAoCentro(); }
     if (dir == 3) { cx = (cx + 2) % 3; esperarVoltarAoCentro(); }
     if (dir == 1) { cx = (cx + 1) % 3; esperarVoltarAoCentro(); }
-    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+    if (btnA() || botao8Pressionado()) {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
       if (g[cy][cx] == 0) { g[cy][cx] = turno; turno = -turno; beep(750, 40); }
     }
@@ -3759,7 +3772,7 @@ void jogarMatematica() {
       int dir = lerDirecaoJoystick();
       if (dir == 0) { pal++; esperarVoltarAoCentro(); }
       if (dir == 2) { pal--; esperarVoltarAoCentro(); }
-      if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+      if (btnA() || botao8Pressionado()) {
         while (botaoAPressionado() || botao8Pressionado()) delay(10);
         if (pal == resp) { pontos++; beep(1100, 80); }
         else { beep(200, 250); }
@@ -3785,7 +3798,7 @@ void jogarDesenhar() {
     if (dir == 2) { cy = (cy + 1) % 6; esperarVoltarAoCentro(); }
     if (dir == 3) { cx = (cx + 15) % 16; esperarVoltarAoCentro(); }
     if (dir == 1) { cx = (cx + 1) % 16; esperarVoltarAoCentro(); }
-    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+    if (btnA() || botao8Pressionado()) {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
       tela[cy][cx] = 1 - tela[cy][cx];
     }
@@ -3927,7 +3940,7 @@ void rodarEditorOuJogarMapa(int slotMapa) {
     if (dir == 2) { cy = (cy + 1) % 6; esperarVoltarAoCentro(); }
     if (dir == 3) { cx = (cx + 15) % 16; esperarVoltarAoCentro(); }
     if (dir == 1) { cx = (cx + 1) % 16; esperarVoltarAoCentro(); }
-    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+    if (btnA() || botao8Pressionado()) {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
       mapa[cy][cx] = (mapa[cy][cx] + 1) % 3;
       beep(780, 25);
@@ -3974,7 +3987,7 @@ void jogarBedWars3D() {
   const char* nomesModo[4] = {"SOLO (4x1)", "DUOS (4x2)", "SQUADS (4x4)", "1v1 (2x1)"};
   while (true) {
     processarControleP2();
-    if (botaoBPressionado() || p2BotaoB) { beep(380, 40); delay(180); return; }
+    if (btnB()) { beep(380, 40); delay(180); return; }
     int d = lerDirecaoJoystick();
     if (d == 2 || d == 1 || p2Baixo || p2Dir) { modoBW = (modoBW + 1) % 4; beep(620, 25); esperarVoltarAoCentro(); esperarFrameMillis(150); }
     if (d == 0 || d == 3 || p2Cima || p2Esq) { modoBW = (modoBW + 3) % 4; beep(540, 25); esperarVoltarAoCentro(); esperarFrameMillis(150); }
@@ -4060,7 +4073,7 @@ void jogarBedWars3D() {
     unsigned long agora = millis();
 
     // Segurar B por 0.9s sai para o menu
-    if (botaoBPressionado() || p2BotaoB) {
+    if (btnB()) {
       if (bPressStart == 0) bPressStart = agora;
       if (agora - bPressStart > 900) {
         beep(360, 50);
@@ -4129,11 +4142,11 @@ void jogarBedWars3D() {
     }
 
     // BOTAO A: se mirando na Loja (3) abre a Loja; senao coloca Bloco!
-    if ((botaoAPressionado() || p2BotaoA) && agora - ultimoBloco > 320) {
+    if ((btnA()) && agora - ultimoBloco > 320) {
       ultimoBloco = agora;
       if (alvoMira == 3 && alvoDist < 3.6f) {
         // Abrir Loja NPC!
-        while (botaoAPressionado() || p2BotaoA) { processarControleP2(); delay(10); }
+        while (btnA()) { processarControleP2(); delay(10); }
         int itemLoja = 0;
         const char* itensLoja[5] = {
           "16 Blocos (4 Fe)",
@@ -4147,12 +4160,12 @@ void jogarBedWars3D() {
           int dl = lerDirecaoJoystick();
           if (dl == 0 || p2Cima) { itemLoja = (itemLoja + 4) % 5; beep(620, 20); esperarVoltarAoCentro(); esperarFrameMillis(150); }
           if (dl == 2 || p2Baixo) { itemLoja = (itemLoja + 1) % 5; beep(560, 20); esperarVoltarAoCentro(); esperarFrameMillis(150); }
-          if (botaoBPressionado() || p2BotaoB) {
-            while (botaoBPressionado() || p2BotaoB) { processarControleP2(); delay(10); }
+          if (btnB()) {
+            while (btnB()) { processarControleP2(); delay(10); }
             break;
           }
-          if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
-            while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) { processarControleP2(); delay(10); }
+          if (btnA() || btn8()) {
+            while (btnA() || btn8()) { processarControleP2(); delay(10); }
             bool comprou = false;
             if (itemLoja == 0 && ferro >= 4) { ferro -= 4; blocos = min(64, blocos + 16); comprou = true; }
             else if (itemLoja == 1 && ferro >= 10 && nivelEspada < 1) { ferro -= 10; nivelEspada = 1; comprou = true; }
@@ -4199,7 +4212,7 @@ void jogarBedWars3D() {
     }
 
     // BOTAO 8: Bater (atacar bots inimigos ou quebrar cama/bloco inimigo!)
-    if ((botao8Pressionado() || p2Botao8) && agora - ultimoAtk > 350) {
+    if ((btn8()) && agora - ultimoAtk > 350) {
       ultimoAtk = agora;
       beep(340, 30);
       int dano = (nivelEspada == 0) ? 4 : (nivelEspada == 1 ? 6 : (nivelEspada == 2 ? 8 : 11));
@@ -5187,7 +5200,7 @@ void jogarMinicraft3D() {
     if (dir == 2 || p2Baixo) pitch = max(-1.05f, pitch - 0.07f);
 
     // Botao A: anda para frente na direcao da camera (com colisao por eixo para deslizar e subir facil)
-    if (botaoAPressionado() || p2BotaoA) {
+    if (btnA()) {
       float stepX = sinf(yaw) * 0.16f;
       float stepZ = cosf(yaw) * 0.16f;
       int gyPes = (int)floorf(py + 0.08f);
@@ -5466,7 +5479,7 @@ void jogarDoom3D() {
       atualizarMusicaFundo(false);
       processarControleP2();
       unsigned long agora = millis();
-      if (botaoBPressionado() || p2BotaoB) { pararMusicaFundo(); return; }
+      if (btnB()) { pararMusicaFundo(); return; }
 
       int dir = lerDirecaoJoystick();
       if (dir == 3 || p2Esq) ang -= 0.11f;
@@ -5482,13 +5495,13 @@ void jogarDoom3D() {
         if (mapas[fase][(int)ny][(int)nx] == 0) { px = nx; py = ny; }
       }
 
-      if ((botao8Pressionado() || p2Botao8) && municao < maxMun) {
+      if ((btn8()) && municao < maxMun) {
         municao = maxMun; beep(520, 60);
-        while (botao8Pressionado() || p2Botao8) { processarControleP2(); delay(10); }
+        while (btn8()) { processarControleP2(); delay(10); }
       }
 
-      if ((botaoAPressionado() || p2BotaoA) && municao > 0) {
-        while (botaoAPressionado() || p2BotaoA) { processarControleP2(); delay(10); }
+      if ((btnA()) && municao > 0) {
+        while (btnA()) { processarControleP2(); delay(10); }
         municao--; flash = 3;
         beep(980, 25); beep(240, 35);
         // Checa se acertou algum inimigo na mira central
@@ -6087,12 +6100,12 @@ void zniMostrarCartao(const char* l1, const char* l2, const char* l3, const char
   esperarFrameMillis(300);
   while (true) {
     processarControleP2();
-    if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
+    if (btnA() || btn8()) {
       beep(820, 40);
-      while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) { processarControleP2(); delay(10); }
+      while (btnA() || btn8()) { processarControleP2(); delay(10); }
       return;
     }
-    if (botaoBPressionado() || p2BotaoB) return;
+    if (btnB()) return;
     esperarFrameMillis(20);
   }
 }
@@ -6113,7 +6126,7 @@ void jogarFruitNinja() {
     atualizarMusicaFundo(false);
     processarControleP2();
     unsigned long agora = millis();
-    if (botaoBPressionado() || p2BotaoB) { pararMusicaFundo(); return; }
+    if (btnB()) { pararMusicaFundo(); return; }
 
     int d = lerDirecaoJoystick();
     if (d == 3 || p2Esq) cx = max(6, cx - 4);
@@ -6122,7 +6135,7 @@ void jogarFruitNinja() {
     if (d == 2 || p2Baixo) cy = min(58, cy + 4);
 
     bool cortou = false;
-    if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
+    if (btnA() || btn8()) {
       cortou = true;
       slashTimer = 3;
       beep(1100, 18);
@@ -6219,12 +6232,12 @@ void jogarSubwayBolt() {
     atualizarMusicaFundo(false);
     processarControleP2();
     unsigned long agora = millis();
-    if (botaoBPressionado() || p2BotaoB) { pararMusicaFundo(); return; }
+    if (btnB()) { pararMusicaFundo(); return; }
 
     int d = lerDirecaoJoystick();
     if ((d == 3 || p2Esq) && pista > 0) { pista--; beep(520, 15); esperarVoltarAoCentro(); }
     if ((d == 1 || p2Dir) && pista < 2) { pista++; beep(620, 15); esperarVoltarAoCentro(); }
-    if ((d == 0 || p2Cima || botaoAPressionado() || p2BotaoA || botao8Pressionado()) && puloY == 0) {
+    if ((d == 0 || p2Cima || btnA() || botao8Pressionado()) && puloY == 0) {
       puloVy = 4.6f;
       beep(820, 25);
     }
@@ -6320,10 +6333,10 @@ void jogarJetpackBolt() {
     atualizarMusicaFundo(false);
     processarControleP2();
     unsigned long agora = millis();
-    if (botaoBPressionado() || p2BotaoB) { pararMusicaFundo(); return; }
+    if (btnB()) { pararMusicaFundo(); return; }
 
     int d = lerDirecaoJoystick();
-    bool voando = (d == 0 || p2Cima || botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8);
+    bool voando = (d == 0 || p2Cima || btnA() || btn8());
     if (voando) vy -= 0.42f;
     else vy += 0.32f;
     vy = constrain(vy, -3.2f, 3.2f);
@@ -6413,9 +6426,9 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
 
   for (int f = 0; f < TOTAL_FRAMES; f++) {
     processarControleP2();
-    if (botaoBPressionado() || p2BotaoB) {
+    if (btnB()) {
       noTone(pinoBuzzer);
-      while (botaoBPressionado() || p2BotaoB) delay(10);
+      while (btnB()) delay(10);
       return;
     }
 
@@ -6725,9 +6738,9 @@ void abrirYouTubeShorts() {
 
   while (true) {
     processarControleP2();
-    if (botaoBPressionado() || p2BotaoB) {
+    if (btnB()) {
       noTone(pinoBuzzer);
-      while (botaoBPressionado() || p2BotaoB) delay(10);
+      while (btnB()) delay(10);
       return;
     }
 
@@ -6746,10 +6759,10 @@ void abrirYouTubeShorts() {
       esperarVoltarAoCentro();
     }
 
-    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
+    if (btnA() || botao8Pressionado()) {
       curtiu = !curtiu;
       beep(curtiu ? 1320 : 420, 35);
-      while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
+      while (btnA() || botao8Pressionado()) delay(10);
     }
 
     // Semente procedural unica para cada Short (infinito!)
@@ -6898,14 +6911,14 @@ void abrirMiniYouTube() {
       if (sel >= top + 4) top = sel - 3;
     }
 
-    if (botaoBPressionado() || p2BotaoB) {
+    if (btnB()) {
       beep(380, 40);
-      while (botaoBPressionado() || p2BotaoB) delay(10);
+      while (btnB()) delay(10);
       return;
     }
 
-    if (botaoAPressionado() || p2BotaoA || botao8Pressionado()) {
-      while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
+    if (btnA() || botao8Pressionado()) {
+      while (btnA() || botao8Pressionado()) delay(10);
       beep(920, 40);
       if (aba == 1) {
         abrirYouTubeShorts();
@@ -7467,7 +7480,7 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
     processarControleP2();
     utAtualizarMusica(5, faseMus, musPasso, musProx);
     unsigned long agora = millis();
-    if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
+    if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
 
     // --- ENTRAR NA FASE DE UMA DAS 6 ALMAS HUMANAS ---
     if (!finale && almasAjudaram < 6 && agora >= proxAlma) {
@@ -7493,7 +7506,7 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
         processarControleP2();
         utAtualizarMusica(5, 0, musPasso, musProx);
         unsigned long ag = millis();
-        if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
+        if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
 
         int d = lerDirecaoJoystick();
         if (d == 3 || p2Esq) asx -= 2.4f;
@@ -7822,7 +7835,7 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
 
       while (true) {
         processarControleP2();
-        if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
+        if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
         unsigned long ag = millis();
         if (ag - inicioEspera > 2600UL) dormiu = true;
 
@@ -7838,8 +7851,8 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
         sy = constrain(sy, 22.0f, 52.0f);
 
         // Chegou no botao FIGHT enquanto Sans dorme!
-        if (dormiu && boxX <= 12 && (botaoAPressionado() || p2BotaoA || botao8Pressionado())) {
-          while (botaoAPressionado() || p2BotaoA || botao8Pressionado()) delay(10);
+        if (dormiu && boxX <= 12 && (btnA() || botao8Pressionado())) {
+          while (btnA() || botao8Pressionado()) delay(10);
           // 1o Corte: Sans ACORDA e desvia!
           beep(950, 90);
           for (int f = 0; f < 10; f++) {
@@ -7869,7 +7882,7 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
         telaLimpa();
         utDesenharBoss(7, 57, 2, 2, 0);
         if (dormiu) {
-          curAt(74, 2 + ((ag / 300) % 2)); prTxt("Zzz");
+          txtAt(74, 2 + ((ag / 300) % 2), "Zzz");
         }
         drR((int)boxX, 18, 56, 36);
         flR((int)sx - 1, (int)sy - 1, 3, 3);
@@ -7895,14 +7908,14 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
     while (true) {
       processarControleP2();
       utAtualizarMusica(7, 0, musPasso, musProx);
-      if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
+      if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
 
       int d = lerDirecaoJoystick();
       if (d == 1 || p2Dir) { menuSel = (menuSel + 1) % 4; beep(620, 15); esperarVoltarAoCentro(); }
       if (d == 3 || p2Esq) { menuSel = (menuSel + 3) % 4; beep(540, 15); esperarVoltarAoCentro(); }
 
-      if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
-        while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
+      if (btnA() || btn8()) {
+        while (btnA() || btn8()) {
           processarControleP2(); utAtualizarMusica(7, 0, musPasso, musProx); delay(10);
         }
         beep(880, 30);
@@ -8008,7 +8021,7 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
       processarControleP2();
       utAtualizarMusica(7, 0, musPasso, musProx);
       unsigned long ag = millis();
-      if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
+      if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
 
       // FASE 2: Piscada preta instantanea trocando o ataque (igual ao original!)
       if (fase2 && ag >= proxBlackout) {
@@ -8024,7 +8037,7 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
       if (azul) {
         if (d == 3 || p2Esq) sx -= 2.4f;
         if (d == 1 || p2Dir) sx += 2.4f;
-        if ((d == 0 || p2Cima || botaoAPressionado() || p2BotaoA) && sy >= by + bh - 6) {
+        if ((d == 0 || p2Cima || btnA()) && sy >= by + bh - 6) {
           svy = -4.3f; beep(520, 15);
         }
         svy += 0.35f; sy += svy;
@@ -8146,15 +8159,15 @@ void jogarSansBoss() {
   while (true) {
     processarControleP2();
     utAtualizarMusica(8, 0, menuMusPasso, menuMusProx);
-    if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
+    if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
     int d = lerDirecaoJoystick();
     if (d == 0 || p2Cima) { bossSel = (bossSel + 7) % 8; beep(620, 20); esperarVoltarAoCentro(); delay(120); }
     if (d == 2 || p2Baixo) { bossSel = (bossSel + 1) % 8; beep(560, 20); esperarVoltarAoCentro(); delay(120); }
     if (bossSel < topScroll) topScroll = bossSel;
     if (bossSel >= topScroll + 5) topScroll = bossSel - 4;
 
-    if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
-      while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) { processarControleP2(); delay(10); }
+    if (btnA() || btn8()) {
+      while (btnA() || btn8()) { processarControleP2(); delay(10); }
       beep(920, 50);
       break;
     }
@@ -8224,14 +8237,14 @@ void jogarSansBoss() {
     while (true) {
       processarControleP2();
       utAtualizarMusica(bossSel, faseMus, musPasso, musProx);
-      if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
+      if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
 
       int d = lerDirecaoJoystick();
       if (d == 1 || p2Dir) { menuSel = (menuSel + 1) % 4; beep(620, 15); esperarVoltarAoCentro(); }
       if (d == 3 || p2Esq) { menuSel = (menuSel + 3) % 4; beep(540, 15); esperarVoltarAoCentro(); }
 
-      if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
-        while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
+      if (btnA() || btn8()) {
+        while (btnA() || btn8()) {
           processarControleP2(); utAtualizarMusica(bossSel, faseMus, musPasso, musProx); delay(10);
         }
         if (menuSel == 3 && bossSel == 4) {
@@ -8294,8 +8307,8 @@ void jogarSansBoss() {
         utAtualizarMusica(bossSel, faseMus, musPasso, musProx);
         barX += dirBar;
         if (barX >= 118 || barX <= 8) dirBar = -dirBar;
-        if (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) {
-          while (botaoAPressionado() || p2BotaoA || botao8Pressionado() || p2Botao8) { processarControleP2(); delay(10); }
+        if (btnA() || btn8()) {
+          while (btnA() || btn8()) { processarControleP2(); delay(10); }
           break;
         }
         dispClr();
@@ -8375,7 +8388,7 @@ void jogarSansBoss() {
       processarControleP2();
       utAtualizarMusica(bossSel, faseMus, musPasso, musProx);
       unsigned long agora = millis();
-      if (botaoBPressionado() || p2BotaoB) { noTone(pinoBuzzer); delay(180); return; }
+      if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
 
       int d = lerDirecaoJoystick();
       bool mexeu = (d >= 0 || p2Esq || p2Dir || p2Cima || p2Baixo);
@@ -8386,7 +8399,7 @@ void jogarSansBoss() {
       } else if (almaAzul) {
         if (d == 3 || p2Esq) sx -= 2.3f;
         if (d == 1 || p2Dir) sx += 2.3f;
-        if ((d == 0 || p2Cima || botaoAPressionado() || p2BotaoA) && sy >= by + bh - 6) {
+        if ((d == 0 || p2Cima || btnA()) && sy >= by + bh - 6) {
           svy = -4.2f; beep(520, 15);
         }
         svy += 0.34f; sy += svy;
@@ -8397,7 +8410,7 @@ void jogarSansBoss() {
         if (d == 1 || p2Dir) sx += 2.3f;
         if (d == 0 || p2Cima) sy -= 2.3f;
         if (d == 2 || p2Baixo) sy += 2.3f;
-        if (almaAmarela && tiroY < 0 && (botaoAPressionado() || p2BotaoA || botao8Pressionado())) {
+        if (almaAmarela && tiroY < 0 && (btnA() || botao8Pressionado())) {
           tiroX = sx; tiroY = sy - 3; beep(1200, 15);
         }
       }

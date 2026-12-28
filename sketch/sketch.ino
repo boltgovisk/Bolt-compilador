@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v59"
+#define BOLT_VERSAO "v63"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -100,6 +100,15 @@ bool irAtivoDir = false;
 bool irAtivoAcao = false;
 bool somLigado = true;      // Efeitos sonoros (beeps, tiros, dano)
 bool musicaLigada = true;   // Musicas de fundo (BGM e Undertale)
+bool gravandoTela = false;
+int ultFreqGrav = 0;
+int ultDurGrav = 0;
+WebServer recServer(80);
+bool recServerAtivo = false;
+String recIpStr = "";
+bool recClienteConectado = false;
+
+// (iniciarGravadorTela e pararGravadorTela movidas para antes de rodarMenuConfiguracoes)
 unsigned long ultimaAtividade = 0;
 const unsigned long TEMPO_SLEEP = 60000;
 bool telaDesligadaPorInatividade = false;
@@ -481,6 +490,7 @@ void gerenciarArmazenamento(int slot);
 
 void tocarSom(int pino, int freq, int duracao) {
   if (!somLigado || telaDesligadaPorInatividade || freq <= 0) return;
+  if (gravandoTela) { ultFreqGrav = freq; ultDurGrav = duracao; }
   sfxAte = millis() + duracao + 30;
   tone(pino, freq, duracao);
   delay(duracao);
@@ -506,7 +516,7 @@ void __attribute__((noinline)) drL(int x0, int y0, int x1, int y1) { display.dra
 void __attribute__((noinline)) drC(int x, int y, int r)        { display.drawCircle(x, y, r, SSD1306_WHITE); }
 void __attribute__((noinline)) flC(int x, int y, int r)        { display.fillCircle(x, y, r, SSD1306_WHITE); }
 void __attribute__((noinline)) pxW(int x, int y)               { display.drawPixel(x, y, SSD1306_WHITE); }
-void __attribute__((noinline)) dispShow() { display.display(); }
+void __attribute__((noinline)) dispShow() { display.display(); if (gravandoTela && recServerAtivo) recServer.handleClient(); }
 void __attribute__((noinline)) dispClr()  { display.clearDisplay(); }
 void __attribute__((noinline)) curAt(int x, int y) { display.setCursor(x, y); }
 void __attribute__((noinline)) prTxt(const char* s) { display.print(s); }
@@ -2208,9 +2218,96 @@ void configurarControleIR() {
   delay(1100);
 }
 
+void iniciarGravadorTela() {
+  if (recServerAtivo) return;
+  // Tenta conectar usando a rede Wi-Fi salva (ou abre AP proprio se nao tiver)
+  WiFi.mode(WIFI_STA);
+  if (WiFi.status() != WL_CONNECTED) {
+    BancoWifiEEPROM banco;
+    carregarBancoWifi(banco);
+    if (banco.qtd > 0) {
+      telaLimpa();
+      txtAt(6, 16, "LIGANDO GRAVADOR...");
+      txtAt(6, 30, banco.redes[0].ssid);
+      dispShow();
+      WiFi.begin(banco.redes[0].ssid, banco.redes[0].senha);
+      unsigned long t0 = millis();
+      while (WiFi.status() != WL_CONNECTED && millis() - t0 < 8000UL) {
+        delay(200);
+      }
+    }
+  }
+  if (WiFi.status() == WL_CONNECTED) {
+    recIpStr = WiFi.localIP().toString();
+  } else {
+    WiFi.mode(WIFI_AP);
+    WiFi.softAP("Bolt-Console", "12345678");
+    recIpStr = WiFi.softAPIP().toString();
+  }
+
+  recServer.on("/frame", HTTP_GET, []() {
+    recClienteConectado = true;
+    recServer.sendHeader("Access-Control-Allow-Origin", "*");
+    recServer.sendHeader("Access-Control-Expose-Headers", "X-Bolt-Freq, X-Bolt-Dur");
+    recServer.sendHeader("X-Bolt-Freq", String(ultFreqGrav));
+    recServer.sendHeader("X-Bolt-Dur", String(ultDurGrav));
+    ultFreqGrav = 0;
+    ultDurGrav = 0;
+    uint8_t* buf = display.getBuffer();
+    recServer.setContentLength(1024);
+    recServer.send(200, "application/octet-stream", "");
+    recServer.client().write(buf, 1024);
+  });
+
+  recServer.on("/", HTTP_GET, []() {
+    recServer.send(200, "text/plain", "Bolt Gravador ativo! Use o site boltgovisk.github.io/Bolt-gravador/");
+  });
+
+  recServer.begin();
+  recServerAtivo = true;
+  gravandoTela = true;
+
+  recClienteConectado = false;
+  while (!recClienteConectado) {
+    recServer.handleClient();
+    telaLimpa();
+    txtAt(4, 4, "GRAVADOR LIGADO!");
+    lnH(0, 14, 128);
+    txtAt(4, 19, "Digite IP no site:");
+    curAt(4, 30); display.print(recIpStr);
+    txtAt(4, 43, "Aguardando conexao...");
+    txtAt(4, 54, "[B] Cancelar");
+    dispShow();
+    if (btnB()) {
+      while (btnB()) delay(10);
+      pararGravadorTela();
+      return;
+    }
+    delay(40);
+  }
+  telaLimpa();
+  txtAt(12, 22, "CONECTADO!");
+  txtAt(8, 36, "Pode gravar no site");
+  dispShow();
+  beep(1046, 100);
+  delay(800);
+}
+
+void pararGravadorTela() {
+  gravandoTela = false;
+  if (recServerAtivo) {
+    recServer.stop();
+    recServerAtivo = false;
+  }
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_OFF);
+  recIpStr = "";
+  recClienteConectado = false;
+}
+
 void rodarMenuConfiguracoes() {
   int opcaoConfig = 0, primeiroVisivel = 0;
-  const int totalOpcoes = 9, visiveis = 4;
+  const int totalOpcoes = 10, visiveis = 4;
   while (true) {
     verificarInatividade();
     int direcao = lerDirecaoJoystick();
@@ -2234,8 +2331,9 @@ void rodarMenuConfiguracoes() {
       else if (i == 4) prTxt("Atualizar Wi-Fi");
       else if (i == 5) prTxt("Controle IR (P2)");
       else if (i == 6) { prTxt("Principal: "); display.print(controlePrincipalP2 ? "P2 (TV)" : "P1"); }
-      else if (i == 7) prTxt("Resetar EEPROM");
-      else if (i == 8) prTxt("Voltar");
+      else if (i == 7) { prTxt("Gravar Tela: "); display.print(gravandoTela ? "ON" : "OFF"); }
+      else if (i == 8) prTxt("Resetar EEPROM");
+      else if (i == 9) prTxt("Voltar");
     }
     dispShow();
 
@@ -2248,8 +2346,12 @@ void rodarMenuConfiguracoes() {
       else if (opcaoConfig == 4) { beep(820, 40); modoAtualizarWiFi(); }
       else if (opcaoConfig == 5) { beep(820, 40); configurarControleIR(); }
       else if (opcaoConfig == 6) { controlePrincipalP2 = !controlePrincipalP2; beep(860, 40); salvarDadosSistemaEEPROM(); }
-      else if (opcaoConfig == 7) { beep(640, 40); confirmarResetEEPROM(); }
-      else if (opcaoConfig == 8) { beep(380, 40); return; }
+      else if (opcaoConfig == 7) {
+        if (!gravandoTela) { beep(880, 40); iniciarGravadorTela(); }
+        else { beep(420, 40); pararGravadorTela(); }
+      }
+      else if (opcaoConfig == 8) { beep(640, 40); confirmarResetEEPROM(); }
+      else if (opcaoConfig == 9) { beep(380, 40); return; }
     }
     delay(10);
   }
@@ -6663,6 +6765,358 @@ void jogarJetpackBolt() {
 // =========================================================================
 // CATEGORIA YOUTUBE: MINI YOUTUBE (Animacoes + Som no Buzzer!)
 // =========================================================================
+// =========================================================================
+// 50 ANIMACOES EXTRAS (GAMEPLAYS FALSAS DO BOLT CONSOLE) — USADAS NOS
+// 50 NOVOS VIDEOS NORMAIS E NO FEED INFINITO DE SHORTS (SEM REPETIR!)
+// =========================================================================
+void desenharAnimacaoExtra50(int id, int f, int maxW, int maxH) {
+  int cx = maxW / 2;
+  int cy = maxH / 2;
+  switch (id % 50) {
+    case 0: { // Snake Gameplay
+      int hx = 10 + ((f * 3) % (maxW - 20));
+      int hy = 12 + (int)(sinf(f * 0.15f) * 14.0f) + 14;
+      for (int i = 0; i < 6; i++) flR(max(2, hx - i * 4), hy, 3, 3);
+      flC((maxW - 14), 22, 2);
+      break;
+    }
+    case 1: { // Pong rally
+      int by = 10 + abs(((f * 3) % ((maxH - 20) * 2)) - (maxH - 20));
+      int bx = 12 + abs(((f * 4) % ((maxW - 24) * 2)) - (maxW - 24));
+      flR(4, constrain(by - 5, 6, maxH - 16), 3, 10);
+      flR(maxW - 7, constrain(by - 5, 6, maxH - 16), 3, 10);
+      flR(bx, by, 3, 3);
+      break;
+    }
+    case 2: { // Flappy Bird
+      int py = 14 + abs(((f * 2) % 24) - 12);
+      int ox = maxW - ((f * 3) % (maxW + 10));
+      flR(ox, 0, 8, 16); flR(ox, 32, 8, maxH - 32);
+      flC(20, py, 3);
+      break;
+    }
+    case 3: { // Breakout
+      for (int r = 0; r < 2; r++)
+        for (int c = 0; c < 6; c++)
+          if (((f / 6) + c + r) % 3 != 0) flR(6 + c * 14, 8 + r * 6, 12, 4);
+      int bx = 10 + abs(((f * 3) % (maxW - 20)));
+      flR(bx - 8, maxH - 8, 16, 3);
+      flC(bx, 22 + abs(((f * 2) % 16) - 8), 2);
+      break;
+    }
+    case 4: { // Space Invaders
+      for (int i = 0; i < 5; i++) {
+        int ix = 8 + i * 16 + (int)(sinf(f * 0.2f) * 5);
+        flR(ix, 12, 8, 5);
+      }
+      int px = 12 + abs(((f * 2) % (maxW - 24)));
+      flR(px, maxH - 10, 8, 4);
+      lnV(px + 4, maxH - 10 - ((f * 5) % 28), 5);
+      break;
+    }
+    case 5: { // Dino Run
+      lnH(0, maxH - 8, maxW);
+      int cxo = maxW - ((f * 4) % (maxW + 12));
+      flR(cxo, maxH - 16, 5, 8);
+      int dy = (cxo > 10 && cxo < 34) ? maxH - 28 : maxH - 16;
+      flR(18, dy, 6, 8);
+      break;
+    }
+    case 6: { // Tetris Caindo
+      for (int i = 0; i < 6; i++) flR(20 + i * 8, maxH - 10, 7, 7);
+      int ty = 6 + ((f * 2) % (maxH - 24));
+      flR(cx - 8, ty, 16, 6); flR(cx - 4, ty - 6, 6, 6);
+      break;
+    }
+    case 7: { // Geometry Dash
+      lnH(0, maxH - 10, maxW);
+      int tx = maxW - ((f * 4) % (maxW + 10));
+      display.fillTriangle(tx, maxH - 10, tx + 5, maxH - 20, tx + 10, maxH - 10, SSD1306_WHITE);
+      int py = (tx > 12 && tx < 34) ? maxH - 26 : maxH - 16;
+      drR(18, py, 6, 6);
+      break;
+    }
+    case 8: { // Doom 3D Corredor
+      drR(cx - 28, 6, 56, maxH - 14);
+      drR(cx - 12, 16, 24, maxH - 34);
+      drL(cx - 28, 6, cx - 12, 16); drL(cx + 28, 6, cx + 12, 16);
+      drL(cx - 28, maxH - 8, cx - 12, maxH - 18); drL(cx + 28, maxH - 8, cx + 12, maxH - 18);
+      int r = 2 + (f % 8);
+      flC(cx, cy, r / 2);
+      break;
+    }
+    case 9: { // BedWars 3D
+      lnH(0, cy + 8, maxW);
+      flR(14, cy + 2, 14, 6); // cama
+      int ax = 20 + ((f * 3) % (maxW - 36));
+      flR(ax, cy - 6, 5, 8);
+      drL(ax + 5, cy - 2, ax + 12, cy - 6);
+      break;
+    }
+    case 10: { // Minicraft 3D
+      for (int i = 0; i < 6; i++)
+        drR(10 + i * 12, maxH - 16 - ((i % 2) * 6), 10, 10);
+      drR(cx - 4 + (int)(sinf(f * 0.2f) * 16), 14, 8, 8);
+      break;
+    }
+    case 11: { // Street Fighter Hadouken
+      drC(18, maxH - 24, 3); lnV(18, maxH - 21, 10);
+      drC(maxW - 20, maxH - 24, 3); lnV(maxW - 20, maxH - 21, 10);
+      int hx = 24 + ((f * 4) % (maxW - 44));
+      flC(hx, maxH - 18, 4); drC(hx - 4, maxH - 18, 3);
+      break;
+    }
+    case 12: { // Subway Bolt
+      drL(cx - 10, 8, 6, maxH - 6); drL(cx + 10, 8, maxW - 6, maxH - 6);
+      int ry = 10 + ((f * 3) % (maxH - 16));
+      flR(cx - 6, ry, 12, 8);
+      flR(cx - 3 + (int)(sinf(f * 0.2f) * 18), maxH - 12, 6, 6);
+      break;
+    }
+    case 13: { // Jetpack Bolt
+      int jy = 14 + (int)(sinf(f * 0.25f) * 10);
+      flR(16, jy, 6, 9); pxW(15, jy + 10 + (f % 4));
+      int lx = maxW - ((f * 4) % maxW);
+      flR(lx, 12, 3, 20);
+      break;
+    }
+    case 14: { // Fruit Ninja
+      int fy = maxH - abs(((f * 3) % 44) - 22) - 8;
+      drC(cx, fy, 6);
+      drL(cx - 14, fy + 8, cx + 14, fy - 8);
+      break;
+    }
+    case 15: { // Tank Arena
+      int tx = 14 + ((f * 2) % (maxW - 28));
+      flR(tx, maxH - 18, 14, 8); lnH(tx + 10, maxH - 15, 8);
+      flR(tx + 18 + ((f * 5) % 40), maxH - 16, 3, 3);
+      break;
+    }
+    case 16: { // Ninja Jump
+      lnV(10, 4, maxH - 8); lnV(maxW - 10, 4, maxH - 8);
+      int nx = ((f / 8) % 2 == 0) ? 14 : (maxW - 18);
+      int ny = maxH - ((f * 3) % (maxH - 14)) - 6;
+      flR(nx, ny, 5, 5);
+      break;
+    }
+    case 17: { // Helicoptero
+      int hy = cy + (int)(sinf(f * 0.2f) * 10);
+      flR(20, hy, 14, 6); lnH(16, hy - 3, 20);
+      flR(maxW - ((f * 4) % maxW), 8, 8, 16);
+      break;
+    }
+    case 18: { // Frogger
+      for (int i = 0; i < 3; i++) flR(((f * (2 + i) + i * 30) % (maxW + 10)) - 10, 12 + i * 10, 14, 5);
+      flC(cx, maxH - ((f * 2) % (maxH - 10)) - 4, 3);
+      break;
+    }
+    case 19: { // Asteroides
+      drC(cx, cy, 3);
+      for (int i = 0; i < 4; i++) {
+        float a = f * 0.1f + i * 1.57f;
+        drC(cx + (int)(cosf(a) * 20), cy + (int)(sinf(a) * 12), 4);
+      }
+      break;
+    }
+    case 20: { // Submarino
+      flR(16, cy, 18, 7); lnV(24, cy - 4, 4);
+      int px = 38 + ((f * 4) % (maxW - 42));
+      lnH(px, cy + 3, 6);
+      break;
+    }
+    case 21: { // Pescaria
+      lnH(0, 22, maxW);
+      int hy = 22 + ((f * 2) % 24);
+      lnV(cx, 6, hy - 6);
+      drC(cx + (int)(sinf(f * 0.2f) * 16), hy, 3);
+      break;
+    }
+    case 22: { // Battle Royale
+      drR(12, 8, maxW - 24, maxH - 16);
+      int shrink = (f / 2) % 10;
+      drR(12 + shrink, 8 + shrink / 2, maxW - 24 - shrink * 2, maxH - 16 - shrink);
+      flR(cx + (int)(cosf(f * 0.2f) * 10), cy + (int)(sinf(f * 0.2f) * 6), 3, 3);
+      break;
+    }
+    case 23: { // Corrida Turbo
+      drL(cx - 24, 6, 4, maxH - 4); drL(cx + 24, 6, maxW - 4, maxH - 4);
+      for (int i = 0; i < 4; i++) lnV(cx, 8 + ((f * 4 + i * 12) % (maxH - 12)), 6);
+      flR(cx - 6, maxH - 14, 12, 7);
+      break;
+    }
+    case 24: { // Coin Rush
+      for (int i = 0; i < 5; i++) drC(14 + i * 16, 12 + ((f * 2 + i * 9) % (maxH - 18)), 3);
+      flR(cx + (int)(sinf(f * 0.2f) * 24), maxH - 10, 6, 6);
+      break;
+    }
+    case 25: { // Defesa de Torre
+      lnH(0, cy, maxW);
+      flR(14, cy - 12, 8, 10);
+      int ex = maxW - ((f * 2) % maxW);
+      drC(ex, cy, 3);
+      drL(18, cy - 7, ex, cy);
+      break;
+    }
+    case 26: { // Esquiva Laser
+      int ly = 10 + ((f * 2) % (maxH - 20));
+      lnH(0, ly, maxW);
+      flR(cx, (ly > cy) ? 14 : maxH - 16, 5, 5);
+      break;
+    }
+    case 27: { // Boss Fight
+      flC(cx, 16, 8);
+      int bx = cx + (int)(sinf(f * 0.25f) * 22);
+      flR(bx - 3, 28 + ((f * 2) % 18), 6, 6);
+      break;
+    }
+    case 28: { // Campo Minado
+      for (int r = 0; r < 3; r++)
+        for (int c = 0; c < 6; c++)
+          drR(12 + c * 12, 10 + r * 12, 10, 10);
+      flC(17 + ((f / 6) % 6) * 12, 15 + ((f / 18) % 3) * 12, 2);
+      break;
+    }
+    case 29: { // Jogo da Velha
+      lnV(cx - 12, 10, 36); lnV(cx + 12, 10, 36);
+      lnH(cx - 28, 22, 56); lnH(cx - 28, 34, 56);
+      txtAt(cx - 22, 13, "X"); drC(cx, 28, 4); txtAt(cx + 16, 37, "X");
+      break;
+    }
+    case 30: { // Xadrez Mini
+      for (int r = 0; r < 4; r++)
+        for (int c = 0; c < 4; c++)
+          if ((r + c) % 2 == 0) flR(cx - 20 + c * 10, 8 + r * 10, 10, 10);
+      break;
+    }
+    case 31: { // 2048
+      drR(cx - 22, 8, 44, 38);
+      for (int i = 0; i < 4; i++) flR(cx - 18 + ((i + f / 10) % 2) * 20, 12 + (i / 2) * 16, 16, 12);
+      break;
+    }
+    case 32: { // Torre de Hanoi
+      for (int i = 0; i < 3; i++) lnV(20 + i * 28, 18, 28);
+      lnH(10, 46, 76);
+      flR(12 + ((f / 8) % 3) * 28, 38, 16, 5);
+      flR(14, 32, 12, 5);
+      break;
+    }
+    case 33: { // Labirinto
+      drR(8, 8, maxW - 16, maxH - 16);
+      lnV(28, 8, 26); lnH(28, 24, 32);
+      flC(16 + ((f * 2) % 44), 18 + (int)(sinf(f * 0.2f) * 8), 2);
+      break;
+    }
+    case 34: { // Batalha Naval
+      for (int r = 0; r < 4; r++) lnH(10, 10 + r * 10, 64);
+      int tx = 14 + ((f / 4) % 5) * 12;
+      drC(tx, 25, 4);
+      break;
+    }
+    case 35: { // Sans Gaster Blaster
+      drC(14, cy, 6);
+      if ((f / 4) % 2 == 0) flR(22, cy - 5, maxW - 26, 10);
+      else lnH(22, cy, maxW - 26);
+      break;
+    }
+    case 36: { // Asgore Tridente
+      lnH(0, 16 + ((f * 2) % 28), maxW);
+      drL(cx - 12, 10, cx + 12, maxH - 10);
+      break;
+    }
+    case 37: { // Undyne Lancas
+      drC(cx, cy, 5);
+      int lx = maxW - ((f * 4) % (maxW / 2));
+      lnH(lx, cy, 8);
+      break;
+    }
+    case 38: { // Papyrus Ossos
+      for (int i = 0; i < 4; i++) {
+        int bx = maxW - ((f * 3 + i * 24) % (maxW + 10));
+        flR(bx, maxH - 18, 4, 14);
+      }
+      break;
+    }
+    case 39: { // Omega Flowey TV
+      drR(cx - 22, 8, 44, 28);
+      txtAt(cx - 14, 18, (f % 4 < 2) ? "X_X" : "O_O");
+      flR(cx - 18, 40, 36, 6);
+      break;
+    }
+    case 40: { // Asriel Estrelas
+      for (int i = 0; i < 6; i++) {
+        float a = f * 0.15f + i * 1.04f;
+        flC(cx + (int)(cosf(a) * 24), cy + (int)(sinf(a) * 14), 2);
+      }
+      break;
+    }
+    case 41: { // Jukebox Vinyl
+      drC(cx, cy, 16); drC(cx, cy, 5);
+      drL(cx, cy, cx + (int)(cosf(f * 0.25f) * 14), cy + (int)(sinf(f * 0.25f) * 14));
+      break;
+    }
+    case 42: { // Ondas de Radar
+      drC(cx, cy, 20);
+      drL(cx, cy, cx + (int)(cosf(f * 0.2f) * 20), cy + (int)(sinf(f * 0.2f) * 20));
+      flC(cx + 8, cy - 6, 2);
+      break;
+    }
+    case 43: { // Coracoes Pulando
+      for (int i = 0; i < 3; i++) {
+        int hx = 18 + i * 24;
+        int hy = cy + (int)(sinf(f * 0.25f + i) * 10);
+        flC(hx - 2, hy, 2); flC(hx + 2, hy, 2);
+        display.fillTriangle(hx - 4, hy + 1, hx + 4, hy + 1, hx, hy + 6, SSD1306_WHITE);
+      }
+      break;
+    }
+    case 44: { // Engrenagem Girando
+      drC(cx, cy, 12);
+      for (int i = 0; i < 8; i++) {
+        float a = f * 0.12f + i * 0.785f;
+        flR(cx + (int)(cosf(a) * 14) - 2, cy + (int)(sinf(a) * 14) - 2, 4, 4);
+      }
+      break;
+    }
+    case 45: { // Chave/Relogio
+      drC(cx, cy, 15);
+      drL(cx, cy, cx + (int)(cosf(f * 0.15f) * 10), cy + (int)(sinf(f * 0.15f) * 10));
+      drL(cx, cy, cx + (int)(cosf(f * 0.04f) * 7), cy + (int)(sinf(f * 0.04f) * 7));
+      break;
+    }
+    case 46: { // Fogos Duplos
+      int r = (f * 2) % 18;
+      for (int i = 0; i < 8; i++) {
+        float a = i * 0.785f;
+        pxW(24 + (int)(cosf(a) * r), 22 + (int)(sinf(a) * r));
+        pxW(maxW - 24 + (int)(cosf(a) * r), 28 + (int)(sinf(a) * r));
+      }
+      break;
+    }
+    case 47: { // DNA Girando
+      for (int i = 0; i < 10; i++) {
+        int x = 8 + i * 8;
+        int y1 = cy + (int)(sinf(f * 0.2f + i * 0.6f) * 12);
+        int y2 = cy - (int)(sinf(f * 0.2f + i * 0.6f) * 12);
+        flC(x, y1, 2); drC(x, y2, 2);
+      }
+      break;
+    }
+    case 48: { // Tunel 3D
+      for (int i = 0; i < 4; i++) {
+        int s = ((f * 2 + i * 10) % 40) + 4;
+        drR(cx - s, cy - s / 2, s * 2, s);
+      }
+      break;
+    }
+    default: { // 49: Explosao Final
+      int r = 4 + ((f * 3) % 24);
+      drC(cx, cy, r);
+      drC(cx, cy, max(1, r - 6));
+      break;
+    }
+  }
+}
+
 void reproduzirMiniVideo(int vidId, const char* titulo) {
   pararMusicaFundo();
   const int TOTAL_FRAMES = 150;
@@ -6962,6 +7416,10 @@ void reproduzirMiniVideo(int vidId, const char* titulo) {
         if (somLigado && ciclo == 12) tone(pinoBuzzer, 160, 70);
       }
     }
+    if (vidId >= 20) {
+      telaLimpa();
+      desenharAnimacaoExtra50(vidId - 20, f, 128, 52);
+    }
 
     lnH(0, 56, 128);
     int progW = (f * 124) / TOTAL_FRAMES;
@@ -6981,11 +7439,25 @@ void abrirYouTubeShorts() {
   bool curtiu = false;
   unsigned long likesBase = 1240;
 
-  const char* prefixos[8] = {"POV:", "OMG!", "TESTE", "MEGA", "TOP", "WOW!", "MODO", "TURBO"};
-  const char* temas[12] = {
-    "Parkour", "Satisfat", "Espiral", "Dodge", "Neon", "Foguete",
-    "Batida", "Meme", "Cubo 3D", "Portal", "Drift", "Slime"
+  // Baralho embaralhado com 62 animacoes DIFERENTES (12 Shorts + 50 Gameplays)!
+  // Nenhuma animacao se repete ate passar por TODAS as 62!
+  const int TOTAL_SHORTS = 62;
+  uint8_t deck[62];
+  int deckPos = TOTAL_SHORTS;
+  auto embaralharDeck = [&]() {
+    for (int i = 0; i < TOTAL_SHORTS; i++) deck[i] = i;
+    for (int i = TOTAL_SHORTS - 1; i > 0; i--) {
+      int j = random(0, i + 1);
+      uint8_t tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp;
+    }
+    deckPos = 0;
   };
+  embaralharDeck();
+  int animAtual = deck[deckPos++];
+  unsigned long seed = millis() ^ 0x5A3C19UL;
+
+  const char* prefixos[12] = {"POV:", "OMG!", "TESTE", "MEGA", "TOP", "WOW!", "MODO", "TURBO", "RARO", "EPIC", "ULTRA", "LIVE"};
+  const char* temas12[12]  = {"Parkour", "Quica", "Espiral", "Dodge", "Chuva", "Foguete", "Batida", "Meme", "Cubo3D", "Portal", "Drift", "Slime"};
 
   while (true) {
     processarControleP2();
@@ -6997,15 +7469,19 @@ void abrirYouTubeShorts() {
 
     int d = lerDirecaoJoystick();
     if (d == 2 || p2Baixo) {
-      shortNum++;
-      frame = 0; curtiu = false;
-      likesBase = 500 + ((shortNum * 7919UL) % 95000UL);
+      shortNum++; frame = 0; curtiu = false;
+      if (deckPos >= TOTAL_SHORTS) embaralharDeck();
+      animAtual = deck[deckPos++];
+      seed = (seed * 1103515245UL + 12345UL) ^ micros();
+      likesBase = 500 + (seed % 95000UL);
       beep(760, 20);
       esperarVoltarAoCentro();
     } else if ((d == 0 || p2Cima) && shortNum > 1) {
-      shortNum--;
-      frame = 0; curtiu = false;
-      likesBase = 500 + ((shortNum * 7919UL) % 95000UL);
+      shortNum--; frame = 0; curtiu = false;
+      if (deckPos >= TOTAL_SHORTS) embaralharDeck();
+      animAtual = deck[deckPos++];
+      seed = (seed * 1103515245UL + 12345UL) ^ micros();
+      likesBase = 500 + (seed % 95000UL);
       beep(520, 20);
       esperarVoltarAoCentro();
     }
@@ -7016,15 +7492,7 @@ void abrirYouTubeShorts() {
       while (btnA() || botao8Pressionado()) delay(10);
     }
 
-    // Semente procedural unica para cada Short (infinito!)
-    unsigned long seed = shortNum * 2654435761UL;
-    int estilo = (int)(seed % 12);
-    int vel = 1 + (int)((seed >> 4) % 3);
-    int f = frame * vel;
-
     telaLimpa();
-
-    // Moldura vertical de Short no centro + barra lateral estilo YouTube Shorts
     lnV(96, 0, 64);
     txtAt(99, 2, "SHRT");
     txtAt(99, 12, "#"); display.print(shortNum);
@@ -7032,89 +7500,36 @@ void abrirYouTubeShorts() {
     curAt(99, 36); display.print((likesBase + (curtiu ? 1 : 0)) / 1000); prTxt("K");
     txtAt(99, 50, "^v");
 
-    // Area da animacao (0..94, 0..52)
-    if (estilo == 0) {
-      // Parkour infinito
-      lnH(0, 46, 94);
-      int ox = 94 - (f * 3) % 96;
-      flR(ox, 38, 6, 8);
-      int py = (ox > 16 && ox < 40) ? 26 : 36;
-      drC(24, py, 3); lnV(24, py + 3, 7);
-    } else if (estilo == 1) {
-      // Bola Quicando Satisfatoria
-      int bx = 10 + abs(((f * 3) % 148) - 74);
-      int by = 8 + abs(((f * 2) % 72) - 36);
-      drR(6, 4, 82, 44);
-      flC(bx, by, 4);
-    } else if (estilo == 2) {
-      // Espiral Hipnotica
-      for (int i = 0; i < 16; i++) {
-        float a = (f * 0.12f) + i * 0.45f;
-        int r = 2 + i * 2;
-        pxW(48 + (int)(cosf(a) * r), 26 + (int)(sinf(a) * r * 0.65f));
-      }
-    } else if (estilo == 3) {
-      // Mini Dodge
-      drR(14, 8, 66, 36);
-      int hx = 47 + (int)(sinf(f * 0.15f) * 20.0f);
-      int hy = 26 + (int)(cosf(f * 0.2f) * 10.0f);
-      flR(hx, hy, 3, 3);
-      flR(16 + (f * 3) % 60, 32, 3, 10);
-    } else if (estilo == 4) {
-      // Chuva Neon
-      for (int c = 0; c < 11; c++) {
-        int y = (f * 2 + c * 13) % 48;
-        lnV(4 + c * 8, y, 6);
-      }
-    } else if (estilo == 5) {
-      // Foguetinho Loop
-      int ry = 48 - (f * 2) % 48;
-      display.fillTriangle(48, ry - 8, 43, ry, 53, ry, SSD1306_WHITE);
-      pxW(48, ry + 3);
-    } else if (estilo == 6) {
-      // Equalizador Musical
-      for (int b = 0; b < 9; b++) {
-        int h = 6 + abs((int)(sinf(f * 0.2f + b * 0.8f) * 34.0f));
-        flR(6 + b * 9, 48 - h, 6, h);
-      }
-    } else if (estilo == 7) {
-      // Carinha Meme Piscando
-      drC(48, 26, 18);
-      flC(41, 22, 2);
-      if ((frame / 8) % 2 == 0) flC(55, 22, 2);
-      else lnH(52, 22, 6);
-      drL(40, 33, 56, 33);
-    } else if (estilo == 8) {
-      // Cubo 3D Girando
-      int w = 6 + abs((int)(sinf(f * 0.1f) * 16.0f));
-      drR(48 - w, 12, w * 2, 28);
-      drR(48 - w / 2, 16, w, 20);
-    } else if (estilo == 9) {
-      // Portal Dimensional
-      for (int r = (f % 8); r < 24; r += 6) drC(48, 26, r);
-    } else if (estilo == 10) {
-      // Mini Carro Drift
-      lnH(0, 44, 94);
-      int cx = (f * 3) % 82;
-      flR(cx, 36, 14, 6);
-      drC(cx - 3, 42, 2);
+    if (animAtual >= 12) {
+      // Uma das 50 gameplays/animacoes totalmente diferentes!
+      desenharAnimacaoExtra50(animAtual - 12, frame, 94, 52);
     } else {
-      // Slime Pulando
-      int sy = 44 - abs((int)(sinf(f * 0.2f) * 20.0f));
-      flC(48, sy, 7);
-      display.drawPixel(46, sy - 2, SSD1306_BLACK); display.drawPixel(50, sy - 2, SSD1306_BLACK);
+      int f = frame;
+      if (animAtual == 0) { lnH(0, 46, 94); int ox = 94 - (f * 3) % 96; flR(ox, 38, 6, 8); int py = (ox > 16 && ox < 40) ? 26 : 36; drC(24, py, 3); lnV(24, py + 3, 7); }
+      else if (animAtual == 1) { int bx = 10 + abs(((f * 3) % 148) - 74); int by = 8 + abs(((f * 2) % 72) - 36); drR(6, 4, 82, 44); flC(bx, by, 4); }
+      else if (animAtual == 2) { for (int i = 0; i < 16; i++) { float a = (f * 0.12f) + i * 0.45f; int r = 2 + i * 2; pxW(48 + (int)(cosf(a) * r), 26 + (int)(sinf(a) * r * 0.65f)); } }
+      else if (animAtual == 3) { drR(14, 8, 66, 36); int hx = 47 + (int)(sinf(f * 0.15f) * 20.0f); int hy = 26 + (int)(cosf(f * 0.2f) * 10.0f); flR(hx, hy, 3, 3); flR(16 + (f * 3) % 60, 32, 3, 10); }
+      else if (animAtual == 4) { for (int c = 0; c < 11; c++) { int y = (f * 2 + c * 13) % 48; lnV(4 + c * 8, y, 6); } }
+      else if (animAtual == 5) { int ry = 48 - (f * 2) % 48; display.fillTriangle(48, ry - 8, 43, ry, 53, ry, SSD1306_WHITE); pxW(48, ry + 3); }
+      else if (animAtual == 6) { for (int b = 0; b < 9; b++) { int h = 6 + abs((int)(sinf(f * 0.2f + b * 0.8f) * 34.0f)); flR(6 + b * 9, 48 - h, 6, h); } }
+      else if (animAtual == 7) { drC(48, 26, 18); flC(41, 22, 2); if ((frame / 8) % 2 == 0) flC(55, 22, 2); else lnH(52, 22, 6); drL(40, 33, 56, 33); }
+      else if (animAtual == 8) { int w = 6 + abs((int)(sinf(f * 0.1f) * 16.0f)); drR(48 - w, 12, w * 2, 28); drR(48 - w / 2, 16, w, 20); }
+      else if (animAtual == 9) { for (int r = (f % 8); r < 24; r += 6) drC(48, 26, r); }
+      else if (animAtual == 10) { lnH(0, 44, 94); int cx = (f * 3) % 82; flR(cx, 36, 14, 6); drC(cx - 3, 42, 2); }
+      else { int sy = 44 - abs((int)(sinf(f * 0.2f) * 20.0f)); flC(48, sy, 7); display.drawPixel(46, sy - 2, SSD1306_BLACK); display.drawPixel(50, sy - 2, SSD1306_BLACK); }
     }
 
-    // Som procedural leve por batida
     if (somLigado && frame % 5 == 0) {
-      int nota = 260 + ((int)((seed + (frame / 5) * 97) % 8) * 75);
-      tone(pinoBuzzer, nota, 32);
+      int nota = 240 + ((int)((seed + (frame / 5) * 97) % 10) * 65);
+      tone(pinoBuzzer, nota, 30);
     }
 
-    // Legenda no rodape do Short
     display.fillRect(0, 53, 95, 11, SSD1306_BLACK);
     curAt(1, 55);
-    display.print(prefixos[(seed >> 8) % 8]); prTxt(" "); display.print(temas[estilo]);
+    display.print(prefixos[animAtual % 12]);
+    prTxt(" ");
+    if (animAtual < 12) display.print(temas12[animAtual]);
+    else { prTxt("Bolt #"); display.print(animAtual - 11); }
 
     dispShow();
     frame++;
@@ -7123,28 +7538,26 @@ void abrirYouTubeShorts() {
 }
 
 void abrirMiniYouTube() {
-  const int TOTAL_VIDEOS = 20;
-  const char* videos[20] = {
-    "Stickman: Luta Epica",
-    "Sans vs Frisk (Anim)",
-    "Foguete ate a Lua",
-    "Gatinho Nyan Cat",
-    "Corrida F1 Turbo",
-    "Chuva de Meteoros",
-    "Pac-Man Perseguicao",
-    "Matrix: Chuva Codigo",
-    "Duelo Sabre de Luz",
-    "Dino vs Meteoro",
-    "Aquario de Peixes",
-    "Futebol: Golaco!",
-    "Invasao OVNI Disco",
-    "Vulcao em Erupcao",
-    "Robo Dancando Funk",
-    "Ninja das Shurikens",
-    "Trem Bala Expresso",
-    "Batalha Espacial 3D",
-    "Pinguim no Gelo",
-    "Fogos de Artificio"
+  const int TOTAL_VIDEOS = 70;
+  const char* videos[70] = {
+    "Stickman: Luta Epica", "Sans vs Frisk (Anim)", "Foguete ate a Lua", "Gatinho Nyan Cat",
+    "Corrida F1 Turbo", "Chuva de Meteoros", "Pac-Man Perseguicao", "Matrix: Chuva Codigo",
+    "Duelo Sabre de Luz", "Dino vs Meteoro", "Aquario de Peixes", "Futebol: Golaco!",
+    "Invasao OVNI Disco", "Vulcao em Erupcao", "Robo Dancando Funk", "Ninja das Shurikens",
+    "Trem Bala Expresso", "Batalha Espacial 3D", "Pinguim no Gelo", "Fogos de Artificio",
+    "GP: Snake Recorde", "GP: Pong Rally Pro", "GP: Flappy Bird 99", "GP: Breakout Turbo",
+    "GP: Space Invaders", "GP: Dino Run Speed", "GP: Tetris Line 4x", "GP: Geometry Dash",
+    "GP: Doom 3D Rush", "GP: BedWars 3D", "GP: Minicraft 3D", "GP: Hadouken SF!",
+    "GP: Subway Bolt", "GP: Jetpack Bolt", "GP: Fruit Ninja", "GP: Tank Arena",
+    "GP: Ninja Jump", "GP: Helicoptero", "GP: Frogger Pro", "GP: Asteroides",
+    "GP: Submarino", "GP: Pescaria Epica", "GP: Battle Royale", "GP: Corrida Turbo",
+    "GP: Coin Rush", "GP: Defesa Torre", "GP: Esquiva Laser", "GP: Boss Fight",
+    "GP: Campo Minado", "GP: Jogo da Velha", "GP: Xadrez Mini", "GP: 2048 Combo",
+    "GP: Torre Hanoi", "GP: Labirinto", "GP: Batalha Naval", "GP: Sans Blaster",
+    "GP: Asgore Tridente", "GP: Undyne Lancas", "GP: Papyrus Ossos", "GP: Omega Flowey",
+    "GP: Asriel Estrelas", "Anim: Jukebox Vinyl", "Anim: Radar Esp.", "Anim: Coracoes",
+    "Anim: Engrenagem", "Anim: Relogio", "Anim: Fogos Duplos", "Anim: DNA Girando",
+    "Anim: Tunel 3D", "Anim: Explosao"
   };
   int aba = 0; // 0 = VIDEOS, 1 = SHORTS
   int sel = 0, top = 0;

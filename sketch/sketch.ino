@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v66"
+#define BOLT_VERSAO "v67"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -7851,28 +7851,32 @@ void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxN
 // bossId: 0=Toriel, 1=Papyrus, 2=Undyne, 3=Mettaton, 4=Asgore, 5=OmegaFlowey, 6=Asriel, 7=Sans
 // expr: 0=normal, 1=ataque/bravo, 2=dano/cansado, 3=feliz/sorriso, 4=glitch/pesadelo
 // =========================================================================
-// Skin de Coracao fixa para TODAS as lutas de Undertale (0=baixo, 1=cima, 2=dir, 3=esq)
+// Skin de Coracao compacta (5x4 px) para facilitar desviar nas lutas de Undertale!
 void utDesenharCoracao(int x, int y, int dirGrav = 0) {
   if (dirGrav == 2) {
-    // Coracao girado com a parte de baixo apontando para a DIREITA
-    flC(x - 2, y - 2, 1);
-    flC(x - 2, y + 2, 1);
-    display.fillTriangle(x - 2, y - 3, x - 2, y + 3, x + 3, y, SSD1306_WHITE);
+    // Apontando para a DIREITA
+    pxW(x - 1, y - 2); pxW(x - 1, y + 2);
+    lnV(x - 1, y - 1, 3);
+    lnV(x, y - 1, 3);
+    pxW(x + 1, y);
   } else if (dirGrav == 3) {
-    // Esquerda
-    flC(x + 2, y - 2, 1);
-    flC(x + 2, y + 2, 1);
-    display.fillTriangle(x + 2, y - 3, x + 2, y + 3, x - 3, y, SSD1306_WHITE);
+    // Apontando para a ESQUERDA
+    pxW(x + 1, y - 2); pxW(x + 1, y + 2);
+    lnV(x + 1, y - 1, 3);
+    lnV(x, y - 1, 3);
+    pxW(x - 1, y);
   } else if (dirGrav == 1) {
-    // Cima
-    flC(x - 2, y + 2, 1);
-    flC(x + 2, y + 2, 1);
-    display.fillTriangle(x - 3, y + 2, x + 3, y + 2, x, y - 3, SSD1306_WHITE);
+    // Apontando para CIMA
+    pxW(x - 2, y + 1); pxW(x + 2, y + 1);
+    lnH(x - 1, y + 1, 3);
+    lnH(x - 1, y, 3);
+    pxW(x, y - 1);
   } else {
-    // Normal (baixo)
-    flC(x - 2, y - 2, 1);
-    flC(x + 2, y - 2, 1);
-    display.fillTriangle(x - 3, y - 2, x + 3, y - 2, x, y + 3, SSD1306_WHITE);
+    // Normal (baixo) — 5px larg x 4px alt
+    pxW(x - 1, y - 1); pxW(x + 1, y - 1);
+    lnH(x - 2, y, 5);
+    lnH(x - 1, y + 1, 3);
+    pxW(x, y + 2);
   }
 }
 

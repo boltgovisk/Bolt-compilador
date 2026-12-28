@@ -46,20 +46,29 @@ jobs:
 
       - name: Compilar .ino para ESP32 Dev Module
         run: |
-          INO_FILE=$(find sketch -maxdepth 2 -name "*.ino" | head -n 1)
+          # Pega o .ino modificado mais recentemente dentro de sketch/
+          INO_FILE=$(ls -t sketch/*.ino 2>/dev/null | head -n 1)
           if [ -z "$INO_FILE" ]; then
             echo "Erro: nenhum arquivo .ino encontrado em sketch/"
             exit 1
           fi
 
-          SKETCH_DIR=$(dirname "$INO_FILE")
-          BASE_NAME=$(basename "$SKETCH_DIR")
-          TARGET_INO="${SKETCH_DIR}/${BASE_NAME}.ino"
+          SKETCH_DIR="sketch"
+          TARGET_INO="sketch/sketch.ino"
 
           if [ "$INO_FILE" != "$TARGET_INO" ]; then
-            mv "$INO_FILE" "$TARGET_INO"
+            mv -f "$INO_FILE" "$TARGET_INO"
             echo "Movido $INO_FILE -> $TARGET_INO"
           fi
+
+          # Deleta qualquer outro .ino antigo que tenha sobrado em sketch/
+          find "$SKETCH_DIR" -maxdepth 1 -name "*.ino" ! -name "sketch.ino" -delete
+
+          mkdir -p build_out
+          arduino-cli compile \
+            --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs \
+            --output-dir build_out \
+            "$SKETCH_DIR"
 
           # Garante que so exista 1 arquivo .ino na pasta (evita erro de duplicacao)
           find "$SKETCH_DIR" -maxdepth 1 -name "*.ino" ! -name "${BASE_NAME}.ino" -delete

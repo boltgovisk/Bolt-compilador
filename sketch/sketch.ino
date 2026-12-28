@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v65"
+#define BOLT_VERSAO "v66"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -7851,6 +7851,31 @@ void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxN
 // bossId: 0=Toriel, 1=Papyrus, 2=Undyne, 3=Mettaton, 4=Asgore, 5=OmegaFlowey, 6=Asriel, 7=Sans
 // expr: 0=normal, 1=ataque/bravo, 2=dano/cansado, 3=feliz/sorriso, 4=glitch/pesadelo
 // =========================================================================
+// Skin de Coracao fixa para TODAS as lutas de Undertale (0=baixo, 1=cima, 2=dir, 3=esq)
+void utDesenharCoracao(int x, int y, int dirGrav = 0) {
+  if (dirGrav == 2) {
+    // Coracao girado com a parte de baixo apontando para a DIREITA
+    flC(x - 2, y - 2, 1);
+    flC(x - 2, y + 2, 1);
+    display.fillTriangle(x - 2, y - 3, x - 2, y + 3, x + 3, y, SSD1306_WHITE);
+  } else if (dirGrav == 3) {
+    // Esquerda
+    flC(x + 2, y - 2, 1);
+    flC(x + 2, y + 2, 1);
+    display.fillTriangle(x + 2, y - 3, x + 2, y + 3, x - 3, y, SSD1306_WHITE);
+  } else if (dirGrav == 1) {
+    // Cima
+    flC(x - 2, y + 2, 1);
+    flC(x + 2, y + 2, 1);
+    display.fillTriangle(x - 3, y + 2, x + 3, y + 2, x, y - 3, SSD1306_WHITE);
+  } else {
+    // Normal (baixo)
+    flC(x - 2, y - 2, 1);
+    flC(x + 2, y - 2, 1);
+    display.fillTriangle(x - 3, y - 2, x + 3, y - 2, x, y + 3, SSD1306_WHITE);
+  }
+}
+
 void utDesenharBoss(int bossId, int x, int y, int expr, int dx) {
   int cx = x + dx + 7;
   int cy = y + 6;
@@ -8292,7 +8317,7 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
 
     // Alma
     if (agora >= invulAte || ((agora / 70) & 1)) {
-      flR((int)sx - 1, (int)sy - 1, 3, 3);
+      utDesenharCoracao((int)sx, (int)sy, 0);
     }
     dispShow();
     esperarFrameMillis(28);
@@ -8320,13 +8345,176 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
   delay(1100);
 
   while (true) {
-    // --- PARTE FINAL: SANS DORMINDO! (Depois do Ataque Especial!) ---
+    // --- ATAQUE ESPECIAL DO SANS (Antes do "tudo ou nada"!) ---
     if (ataquesFeitos >= 12) {
+      auto piscarTelaSans = []() {
+        for (int p = 0; p < 2; p++) {
+          dispClr(); flR(0, 0, 128, 64); dispShow(); beep(180, 35); delay(45);
+          dispClr(); dispShow(); delay(45);
+        }
+      };
+
+      // A) Caixa quadrada + gravidade mudando + aviso em barra 0.5s antes dos ossos! (Alma AZUL)
+      piscarTelaSans();
+      {
+        const int qx = 40, qy = 14, qs = 46;
+        float sx = qx + qs / 2.0f, sy = qy + qs / 2.0f;
+        for (int rod = 0; rod < 6; rod++) {
+          int grav = random(0, 4); // 0=baixo, 1=cima, 2=dir, 3=esq
+          unsigned long tAviso = millis();
+          while (millis() - tAviso < 500UL) {
+            processarControleP2(); utAtualizarMusica(7, 0, musPasso, musProx);
+            int d = lerDirecaoJoystick();
+            if (d == 3 || p2Esq) sx -= 2.2f; if (d == 1 || p2Dir) sx += 2.2f;
+            if (d == 0 || p2Cima) sy -= 2.2f; if (d == 2 || p2Baixo) sy += 2.2f;
+            if (grav == 0) sy += 1.6f; else if (grav == 1) sy -= 1.6f; else if (grav == 2) sx += 1.6f; else sx -= 1.6f;
+            sx = constrain(sx, (float)(qx + 4), (float)(qx + qs - 5));
+            sy = constrain(sy, (float)(qy + 4), (float)(qy + qs - 5));
+            telaLimpa();
+            drR(qx, qy, qs, qs);
+            // Barra de aviso de onde o osso vai aparecer!
+            if (grav == 0) drR(qx + 1, qy + qs - 11, qs - 2, 10);
+            else if (grav == 1) drR(qx + 1, qy + 1, qs - 2, 10);
+            else if (grav == 2) drR(qx + qs - 11, qy + 1, 10, qs - 2);
+            else drR(qx + 1, qy + 1, 10, qs - 2);
+            utDesenharCoracao((int)sx, (int)sy, grav);
+            strAt(66, 56, "ALMA:AZUL");
+            dispShow(); delay(22);
+          }
+          // Osso aparece apos 0.5s!
+          unsigned long tOsso = millis();
+          beep(320, 40);
+          while (millis() - tOsso < 280UL) {
+            processarControleP2(); utAtualizarMusica(7, 0, musPasso, musProx);
+            telaLimpa();
+            drR(qx, qy, qs, qs);
+            if (grav == 0) flR(qx + 1, qy + qs - 11, qs - 2, 10);
+            else if (grav == 1) flR(qx + 1, qy + 1, qs - 2, 10);
+            else if (grav == 2) flR(qx + qs - 11, qy + 1, 10, qs - 2);
+            else flR(qx + 1, qy + 1, 10, qs - 2);
+            utDesenharCoracao((int)sx, (int)sy, grav);
+            strAt(66, 56, "ALMA:AZUL");
+            dispShow(); delay(22);
+          }
+        }
+      }
+
+      // B) Alma AZUL girada pra DIREITA + caixa retangulo + ondas em zigue-zague por 7s + aviso final!
+      piscarTelaSans();
+      {
+        const int rx = 10, ry = 18, rw = 108, rh = 34;
+        float sx = rx + 24.0f, sy = ry + rh / 2.0f;
+        unsigned long tFim7s = millis() + 7000UL;
+        int offX = 0;
+        while (millis() < tFim7s) {
+          processarControleP2(); utAtualizarMusica(7, 0, musPasso, musProx);
+          int d = lerDirecaoJoystick();
+          if (d == 3 || p2Esq) sx -= 2.4f;
+          if (d == 1 || p2Dir) sx += 2.4f;
+          if (d == 0 || p2Cima) sy -= 2.2f;
+          if (d == 2 || p2Baixo) sy += 2.2f;
+          sx = constrain(sx, (float)(rx + 4), (float)(rx + rw - 6));
+          sy = constrain(sy, (float)(ry + 4), (float)(ry + rh - 5));
+          offX += 3;
+          telaLimpa();
+          drR(rx, ry, rw, rh);
+          // Ossos da direita em padrao ondulado (tipo . . / . . / . .)
+          for (int k = 0; k < 6; k++) {
+            int ox = rx + rw - ((offX + k * 20) % rw);
+            int pad = (k % 3 == 0) ? 10 : ((k % 3 == 1) ? 4 : 16);
+            flR(ox, ry + 1, 3, pad);
+            flR(ox, ry + rh - 1 - (18 - pad / 2), 3, (18 - pad / 2));
+          }
+          utDesenharCoracao((int)sx, (int)sy, 2); // parte de baixo apontando para a DIREITA!
+          strAt(66, 56, "ALMA:AZUL");
+          dispShow(); delay(26);
+        }
+        // Final da onda: barra de aviso 0.5s + osso na direita
+        unsigned long tAv = millis();
+        while (millis() - tAv < 500UL) {
+          telaLimpa(); drR(rx, ry, rw, rh);
+          drR(rx + rw - 14, ry + 1, 13, rh - 2);
+          utDesenharCoracao((int)sx, (int)sy, 2);
+          dispShow(); delay(25);
+        }
+        telaLimpa(); drR(rx, ry, rw, rh);
+        flR(rx + rw - 14, ry + 1, 13, rh - 2);
+        utDesenharCoracao((int)sx, (int)sy, 2);
+        dispShow(); beep(280, 60); delay(260);
+      }
+
+      // C) Pisca a tela + ataques em L na caixa quadrada (so um canto seguro!) com Alma AZUL
+      piscarTelaSans();
+      {
+        const int qx = 40, qy = 14, qs = 46;
+        float sx = qx + qs / 2.0f, sy = qy + qs / 2.0f;
+        for (int k = 0; k < 4; k++) {
+          int cantoSeguro = random(0, 4); // 0=TL, 1=TR, 2=BL, 3=BR
+          unsigned long tAvL = millis();
+          while (millis() - tAvL < 500UL) {
+            processarControleP2(); utAtualizarMusica(7, 0, musPasso, musProx);
+            int d = lerDirecaoJoystick();
+            if (d == 3 || p2Esq) sx -= 2.4f; if (d == 1 || p2Dir) sx += 2.4f;
+            if (d == 0 || p2Cima) sy -= 2.4f; if (d == 2 || p2Baixo) sy += 2.4f;
+            sx = constrain(sx, (float)(qx + 4), (float)(qx + qs - 5));
+            sy = constrain(sy, (float)(qy + 4), (float)(qy + qs - 5));
+            telaLimpa(); drR(qx, qy, qs, qs);
+            if (cantoSeguro != 0) drR(qx + 1, qy + 1, qs / 2 - 2, qs / 2 - 2);
+            if (cantoSeguro != 1) drR(qx + qs / 2, qy + 1, qs / 2 - 1, qs / 2 - 2);
+            if (cantoSeguro != 2) drR(qx + 1, qy + qs / 2, qs / 2 - 2, qs / 2 - 1);
+            if (cantoSeguro != 3) drR(qx + qs / 2, qy + qs / 2, qs / 2 - 1, qs / 2 - 1);
+            utDesenharCoracao((int)sx, (int)sy, 0);
+            strAt(66, 56, "ALMA:AZUL");
+            dispShow(); delay(22);
+          }
+          telaLimpa(); drR(qx, qy, qs, qs);
+          if (cantoSeguro != 0) flR(qx + 1, qy + 1, qs / 2 - 2, qs / 2 - 2);
+          if (cantoSeguro != 1) flR(qx + qs / 2, qy + 1, qs / 2 - 1, qs / 2 - 2);
+          if (cantoSeguro != 2) flR(qx + 1, qy + qs / 2, qs / 2 - 2, qs / 2 - 1);
+          if (cantoSeguro != 3) flR(qx + qs / 2, qy + qs / 2, qs / 2 - 1, qs / 2 - 1);
+          utDesenharCoracao((int)sx, (int)sy, 0);
+          dispShow(); beep(240, 55); delay(280);
+        }
+      }
+
+      // D) Muda para ALMA VERMELHA + Gaster Blasters girando ao redor do quadrado!
+      piscarTelaSans();
+      {
+        const int qx = 40, qy = 14, qs = 46;
+        int cx = qx + qs / 2, cy = qy + qs / 2;
+        float sx = cx + 10.0f, sy = cy;
+        for (int b = 0; b < 32; b++) {
+          processarControleP2(); utAtualizarMusica(7, 0, musPasso, musProx);
+          int d = lerDirecaoJoystick();
+          if (d == 3 || p2Esq) sx -= 2.4f; if (d == 1 || p2Dir) sx += 2.4f;
+          if (d == 0 || p2Cima) sy -= 2.4f; if (d == 2 || p2Baixo) sy += 2.4f;
+          sx = constrain(sx, (float)(qx + 4), (float)(qx + qs - 5));
+          sy = constrain(sy, (float)(qy + 4), (float)(qy + qs - 5));
+          float ang = b * 0.45f;
+          int gx = cx + (int)(cosf(ang) * 32.0f);
+          int gy = cy + (int)(sinf(ang) * 24.0f);
+          telaLimpa(); drR(qx, qy, qs, qs);
+          drC(gx, gy, 4);
+          if (b % 2 == 0) drL(gx, gy, cx + (int)(cosf(ang + 3.1415f) * 26.0f), cy + (int)(sinf(ang + 3.1415f) * 20.0f));
+          utDesenharCoracao((int)sx, (int)sy, 0);
+          strAt(66, 56, "ALMA:VERM.");
+          dispShow();
+          if (b % 4 == 0) beep(920, 22);
+          delay(55);
+        }
+      }
+
+      // E) Fala do "tudo ou nada" -> escolhe NADA -> dorme!
       dispClr();
       utDesenharBoss(7, 57, 6, 2, 0);
-      txtAt(4, 24, "Sans: meu ataque esp.");
-      txtAt(16, 36, "e... NADA! (espere)");
+      txtAt(4, 24, "Sans: agora e tudo");
+      txtAt(24, 36, "ou nada...");
       showDelay(1500);
+      dispClr();
+      utDesenharBoss(7, 57, 6, 2, 0);
+      txtAt(4, 24, "Sans: eu escolho...");
+      txtAt(10, 36, "NADA! (espere)");
+      showDelay(1600);
 
       // Espera o Sans pegar no sono, depois o jogador empurra a caixa pra esquerda ate [FIGHT]!
       float boxX = 36;
@@ -8384,7 +8572,7 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
           txtAt(74, 2 + ((ag / 300) % 2), "Zzz");
         }
         drR((int)boxX, 18, 56, 36);
-        flR((int)sx - 1, (int)sy - 1, 3, 3);
+        utDesenharCoracao((int)sx, (int)sy, 0);
 
         // Botao FIGHT no canto inferior esquerdo
         drR(2, 55, 34, 9);
@@ -8662,7 +8850,7 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
           flR((int)p[i].x, gapBot, 3, (by + bh - 1) - gapBot);
         }
       }
-      if (ag >= invulAte || ((ag / 60) & 1)) flR((int)sx - 1, (int)sy - 1, 3, 3);
+      if (ag >= invulAte || ((ag / 60) & 1)) utDesenharCoracao((int)sx, (int)sy, 0);
       txtAt(0, 56, "HP");
       drR(14, 57, 24, 6);
       int wHpS = max(0, (hp * 22) / maxHp);
@@ -8946,7 +9134,7 @@ void jogarSansLastBreath(int &musPasso, unsigned long &musProx) {
           flR((int)p[i].x, gapBot, 3, (by + bh - 1) - gapBot);
         }
       }
-      if (ag >= invulAte || ((ag / 60) & 1)) flR((int)sx - 1, (int)sy - 1, 3, 3);
+      if (ag >= invulAte || ((ag / 60) & 1)) utDesenharCoracao((int)sx, (int)sy, 0);
       txtAt(0, 56, "HP");
       drR(14, 57, 24, 6);
       int wHpLB = max(0, (hp * 22) / maxHp);
@@ -9278,16 +9466,12 @@ void jogarSansBoss() {
         asgSeq[s] = (random(0, 2) == 0) ? 1 : 2;
         dispClr();
         utDesenharBoss(4, 57, 4, 1, 0);
-        // Olho esquerdo (AZUL) ou direito (LARANJA) brilhando!
+        // Mostra APENAS o olho brilhando no Asgore (sem texto de cor!)
         if (asgSeq[s] == 1) {
-          flC(51, 8, 3); // olho esquerdo grande
-          txtAt(18, 28, "OLHO ESQ: AZUL!");
-          txtAt(26, 40, "(FIQUE PARADO)");
+          flC(51, 8, 3); // olho esquerdo brilhando (azul)
           beep(520, 120);
         } else {
-          drC(63, 8, 3); flC(63, 8, 1); // olho direito anel
-          txtAt(16, 28, "OLHO DIR: LARANJA");
-          txtAt(28, 40, "(CONTINUE MOVENDO)");
+          drC(63, 8, 3); flC(63, 8, 1); // olho direito brilhando (laranja)
           beep(880, 120);
         }
         dispShow();
@@ -9348,7 +9532,7 @@ void jogarSansBoss() {
       }
 
       unsigned long spawnGap = (unsigned long)max(210, 420 - bossSel * 32);
-      if (agora - ultSpawn > spawnGap) {
+      if ((bossSel != 4) && (agora - ultSpawn > spawnGap)) {
         ultSpawn = agora;
         for (int i = 0; i < 10; i++) {
           if (!p[i].ativo) {
@@ -9416,10 +9600,10 @@ void jogarSansBoss() {
         // Ataque ocupa a TELA TODA (azul = listras horizontais, laranja = solido)
         if (asgSweepAtivo == 1) {
           for (int ry = 18; ry < 56; ry += 4) lnH(0, ry, 128);
-          strAt(76, 0, "AZUL:PARE");
+          // sem texto de cor
         } else {
           flR(0, 18, 128, 38);
-          strAt(76, 0, "LAR:MOVA!");
+          // sem texto de cor
         }
       }
       drR(bx, by, bw, bh);
@@ -9437,7 +9621,7 @@ void jogarSansBoss() {
         else if (shieldDir == 1) lnV(isx + 7, isy - 5, 11);
         else lnV(isx - 7, isy - 5, 11);
       }
-      if (agora >= invulAte || ((agora / 80) & 1)) flR((int)sx - 1, (int)sy - 1, 3, 3);
+      if (agora >= invulAte || ((agora / 80) & 1)) utDesenharCoracao((int)sx, (int)sy, 0);
       txtAt(0, 56, "HP");
       drR(14, 57, 24, 6);
       int wHpB = max(0, (hp * 22) / maxHp);

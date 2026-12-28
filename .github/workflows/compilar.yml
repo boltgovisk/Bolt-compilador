@@ -55,7 +55,7 @@ jobs:
           mkdir -p build_sketch/bolt_build build_cache
           cp "$INO_FILE" build_sketch/bolt_build/bolt_build.ino
           arduino-cli compile \
-            --fqbn esp32:esp32:esp32 \
+            --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs
             --build-path build_cache \
             --output-dir build_out \
             build_sketch/bolt_build

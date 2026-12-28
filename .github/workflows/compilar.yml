@@ -2,8 +2,10 @@ name: Compilar Bolt Console (.bin)
 
 on:
   push:
+    branches: [ "main" ]
     paths:
-      - 'sketch/**.ino'
+      - "sketch/**"
+      - ".github/workflows/compilar.yml"
   workflow_dispatch:
 
 permissions:
@@ -12,67 +14,84 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Baixar repositorio
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Instalar Arduino CLI
-        uses: arduino/setup-arduino-cli@v2
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | sh
+          echo "$PWD/bin" >> "$GITHUB_PATH"
 
       - name: Cache do ESP32 e bibliotecas
-        id: cache-esp32
         uses: actions/cache@v4
         with:
           path: |
             ~/.arduino15
             ~/Arduino/libraries
-          key: esp32-core-libs-v1
+          key: esp32-cli-cache-v1
 
       - name: Instalar ESP32 e bibliotecas (so na 1a vez)
-        if: steps.cache-esp32.outputs.cache-hit != 'true'
         run: |
-          arduino-cli config init --overwrite
+          arduino-cli config init --overwrite || true
           arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
-          arduino-cli core update-index
-          arduino-cli core install esp32:esp32
-          arduino-cli lib install "Adafruit GFX Library" "Adafruit SSD1306" "IRremote"
-
-      - name: Cache dos arquivos pre-compilados
-        uses: actions/cache@v4
-        with:
-          path: build_cache
-          key: esp32-build-${{ github.run_id }}
-          restore-keys: |
-            esp32-build-
+          if [ ! -d "$HOME/.arduino15/packages/esp32" ]; then
+            arduino-cli core update-index
+            arduino-cli core install esp32:esp32
+          fi
+          arduino-cli lib install "Adafruit GFX Library" "Adafruit SSD1306" "IRremote" || true
 
       - name: Compilar .ino para ESP32 Dev Module
         run: |
           INO_FILE=$(find sketch -maxdepth 2 -name "*.ino" | head -n 1)
           if [ -z "$INO_FILE" ]; then
-            echo "Nenhum .ino encontrado na pasta sketch/"
+            echo "Erro: nenhum arquivo .ino encontrado em sketch/"
             exit 1
           fi
-          mkdir -p build_sketch/bolt_build build_cache
-          cp "$INO_FILE" build_sketch/bolt_build/bolt_build.ino
+
+          SKETCH_DIR=$(dirname "$INO_FILE")
+          BASE_NAME=$(basename "$SKETCH_DIR")
+          TARGET_INO="${SKETCH_DIR}/${BASE_NAME}.ino"
+
+          if [ "$INO_FILE" != "$TARGET_INO" ]; then
+            cp "$INO_FILE" "$TARGET_INO"
+            echo "Copiado $INO_FILE -> $TARGET_INO"
+          fi
+
+          mkdir -p build_out
           arduino-cli compile \
-            --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs
-            --build-path build_cache \
+            --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs \
             --output-dir build_out \
-            build_sketch/bolt_build
+            "$SKETCH_DIR"
 
       - name: Salvar .bin e version.txt na pasta builds/
         run: |
           mkdir -p builds
-          cp build_out/bolt_build.ino.bin builds/latest.bin
-          INO_FILE=$(find sketch -maxdepth 2 -name "*.ino" | head -n 1)
-          VER=$(grep -m1 '#define BOLT_VERSAO' "$INO_FILE" | sed -E 's/.*"([^"]+)".*/\1/' || true)
-          if [ -z "$VER" ]; then
-            VER="v$(date +%Y%m%d%H%M)"
+          BIN_FILE=$(find build_out -maxdepth 2 -name "*.ino.bin" | head -n 1)
+          if [ -z "$BIN_FILE" ]; then
+            echo "Erro: arquivo .ino.bin nao encontrado em build_out/"
+            exit 1
           fi
-          echo "$VER" > builds/version.txt
-          echo "Versao publicada: $VER"
-          git config user.name "Bolt Compiler Bot"
-          git config user.email "bot@boltconsole.local"
+          cp "$BIN_FILE" builds/latest.bin
+
+          INO_FILE=$(find sketch -maxdepth 2 -name "*.ino" | head -n 1)
+          VERSAO=$(grep -oP '#define\s+BOLT_VERSAO\s+"\K[^"]+' "$INO_FILE" | head -n 1)
+          if [ -z "$VERSAO" ]; then
+            VERSAO="v0"
+          fi
+          echo "$VERSAO" > builds/version.txt
+          echo "Versao gerada: $VERSAO"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add builds/latest.bin builds/version.txt
-          git commit -m "Build $VER pronto [skip ci]" || echo "Sem mudancas no .bin"
-          git push
+          if git diff --cached --quiet; then
+            echo "Sem mudancas em builds/"
+          else
+            git commit -m "Build automatico ${VERSAO} [skip ci]"
+            git pull --rebase origin main || true
+            git push origin main
+          fi

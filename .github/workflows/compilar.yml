@@ -46,7 +46,6 @@ jobs:
 
       - name: Compilar .ino para ESP32 Dev Module
         run: |
-          # Pega o .ino modificado mais recentemente dentro de sketch/
           INO_FILE=$(ls -t sketch/*.ino 2>/dev/null | head -n 1)
           if [ -z "$INO_FILE" ]; then
             echo "Erro: nenhum arquivo .ino encontrado em sketch/"
@@ -61,37 +60,7 @@ jobs:
             echo "Movido $INO_FILE -> $TARGET_INO"
           fi
 
-          # Deleta qualquer outro .ino antigo que tenha sobrado em sketch/
           find "$SKETCH_DIR" -maxdepth 1 -name "*.ino" ! -name "sketch.ino" -delete
-
-          mkdir -p build_out
-          arduino-cli compile \
-            --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs \
-            --output-dir build_out \
-            "$SKETCH_DIR"
-
-          # Garante que so exista 1 arquivo .ino na pasta (evita erro de duplicacao)
-          find "$SKETCH_DIR" -maxdepth 1 -name "*.ino" ! -name "${BASE_NAME}.ino" -delete
-
-          mkdir -p build_out
-          arduino-cli compile \
-            --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs \
-            --output-dir build_out \
-            "$SKETCH_DIR"
-          INO_FILE=$(find sketch -maxdepth 2 -name "*.ino" | head -n 1)
-          if [ -z "$INO_FILE" ]; then
-            echo "Erro: nenhum arquivo .ino encontrado em sketch/"
-            exit 1
-          fi
-
-          SKETCH_DIR=$(dirname "$INO_FILE")
-          BASE_NAME=$(basename "$SKETCH_DIR")
-          TARGET_INO="${SKETCH_DIR}/${BASE_NAME}.ino"
-
-          if [ "$INO_FILE" != "$TARGET_INO" ]; then
-            cp "$INO_FILE" "$TARGET_INO"
-            echo "Copiado $INO_FILE -> $TARGET_INO"
-          fi
 
           mkdir -p build_out
           arduino-cli compile \
@@ -109,8 +78,7 @@ jobs:
           fi
           cp "$BIN_FILE" builds/latest.bin
 
-          INO_FILE=$(find sketch -maxdepth 2 -name "*.ino" | head -n 1)
-          VERSAO=$(grep -oP '#define\s+BOLT_VERSAO\s+"\K[^"]+' "$INO_FILE" | head -n 1)
+          VERSAO=$(grep -oP '#define\s+BOLT_VERSAO\s+"\K[^"]+' sketch/sketch.ino | head -n 1)
           if [ -z "$VERSAO" ]; then
             VERSAO="v0"
           fi
@@ -119,9 +87,9 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add builds/latest.bin builds/version.txt
+          git add -A sketch builds/latest.bin builds/version.txt
           if git diff --cached --quiet; then
-            echo "Sem mudancas em builds/"
+            echo "Sem mudancas em builds/ ou sketch/"
           else
             git commit -m "Build automatico ${VERSAO} [skip ci]"
             git pull --rebase origin main || true

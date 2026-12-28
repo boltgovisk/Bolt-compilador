@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v56"
+#define BOLT_VERSAO "v59"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -118,6 +118,7 @@ bool skinEstrelaDesbloqueada = false;
 bool skinBloco3x3Desbloqueada = false;
 bool skinSetaDesbloqueada = false;
 bool skinXDesbloqueada = false;
+bool skinCoracaoDesbloqueada = false;
 int skinSelecionada = 0;
 
 bool itemInimigoEditorDesbloqueado = false;
@@ -769,7 +770,8 @@ void salvarDadosSistemaEEPROM() {
   d.flags3 = (jukeboxUndertaleDesbloqueada ? 1 : 0) |
              (temaInvertidoDesbloqueado ? 2 : 0) |
              (temaInvertidoAtivo ? 4 : 0) |
-             (mira3DDesbloqueada ? 8 : 0);
+             (mira3DDesbloqueada ? 8 : 0) |
+             (skinCoracaoDesbloqueada ? 16 : 0);
   EEPROM.write(EEPROM_ADDR_MAGIC, EEPROM_MAGIC_VAL);
   EEPROM.put(EEPROM_ADDR_SYS, d);
   EEPROM.commit();
@@ -785,7 +787,7 @@ void carregarDadosSistemaEEPROM() {
   boltCoins = max(0, d.coins);
   limiteMapasAtivo = constrain(d.limiteMapas, 3, 12);
   desafiosConcluidos = max(0, d.desafios);
-  skinSelecionada = constrain(d.skinSel, 0, 6);
+  skinSelecionada = constrain(d.skinSel, 0, 7);
   skinArrobaDesbloqueada = (d.flags1 & 1) != 0;
   skinJogoDaVelhaDesbloqueada = (d.flags1 & 2) != 0;
   skinEstrelaDesbloqueada = (d.flags1 & 4) != 0;
@@ -822,6 +824,7 @@ void carregarDadosSistemaEEPROM() {
   temaInvertidoDesbloqueado = (d.flags3 & 2) != 0;
   temaInvertidoAtivo = (d.flags3 & 4) != 0;
   mira3DDesbloqueada = (d.flags3 & 8) != 0;
+  skinCoracaoDesbloqueada = (d.flags3 & 16) != 0;
   display.invertDisplay(temaInvertidoAtivo);
   carregarMusicaCustomEEPROM();
 }
@@ -833,7 +836,7 @@ void formatarEEPROM() {
   limiteMapasAtivo = 3; desafiosConcluidos = 0; boltCoins = 0;
   skinArrobaDesbloqueada = false; skinJogoDaVelhaDesbloqueada = false;
   skinEstrelaDesbloqueada = false; skinBloco3x3Desbloqueada = false;
-  skinSetaDesbloqueada = false; skinXDesbloqueada = false;
+  skinSetaDesbloqueada = false; skinXDesbloqueada = false; skinCoracaoDesbloqueada = false;
   itemInimigoEditorDesbloqueado = false; jukeboxDesbloqueada = false;
   somRetroExtraDesbloqueado = false; codigoSecretoUsado = false; skinSelecionada = 0; irCima = irBaixo = irEsq = irDir = irBotaoA = irBotaoB = irBotao8 = 0;
   salvarDadosSistemaEEPROM();
@@ -921,6 +924,14 @@ void desenharPlayerEmJogo(int x, int y) {
   else if (skinSelecionada == 4) { flR(x, y, 3, 3); }
   else if (skinSelecionada == 5) { txtAt(x, y, ">"); }
   else if (skinSelecionada == 6) { txtAt(x, y, "X"); }
+  else if (skinSelecionada == 7) {
+    // Coracao 5x5
+    pxW(x + 1, y); pxW(x + 3, y);
+    lnH(x, y + 1, 5);
+    lnH(x, y + 2, 5);
+    lnH(x + 1, y + 3, 3);
+    pxW(x + 2, y + 4);
+  }
   else { txtAt(x, y, "O"); }
 }
 
@@ -1342,7 +1353,7 @@ void abrirJukeboxUndertale() {
 void abrirLojaItens() {
   int itemSelecionado = 0;
   int primeiroVisivel = 0;
-  const int totalItens = 17;
+  const int totalItens = 18;
   const int visiveis = 4;
 
   while (true) {
@@ -1386,10 +1397,11 @@ void abrirLojaItens() {
       else if (i == 10) { prTxt("Skin 3x3 "); display.print(skinBloco3x3Desbloqueada ? (skinSelecionada == 4 ? "[USO]" : "[OK]") : "50c"); }
       else if (i == 11) { prTxt("Skin >  "); display.print(skinSetaDesbloqueada ? (skinSelecionada == 5 ? "[USO]" : "[OK]") : "40c"); }
       else if (i == 12) { prTxt("Skin X  "); display.print(skinXDesbloqueada ? (skinSelecionada == 6 ? "[USO]" : "[OK]") : "60c"); }
-      else if (i == 13) { prTxt("InimigoEd "); display.print(itemInimigoEditorDesbloqueado ? "[OK]" : "15c"); }
-      else if (i == 14) { prTxt("Som Retro "); display.print(somRetroExtraDesbloqueado ? "[OK]" : "90c"); }
-      else if (i == 15) { prTxt("+3 Mapas  "); display.print(limiteMapasAtivo >= 12 ? "[MAX]" : "120c"); }
-      else if (i == 16) { prTxt("Voltar"); }
+      else if (i == 13) { prTxt("Skin <3 "); display.print(skinCoracaoDesbloqueada ? (skinSelecionada == 7 ? "[USO]" : "[OK]") : "75c"); }
+      else if (i == 14) { prTxt("InimigoEd "); display.print(itemInimigoEditorDesbloqueado ? "[OK]" : "15c"); }
+      else if (i == 15) { prTxt("Som Retro "); display.print(somRetroExtraDesbloqueado ? "[OK]" : "90c"); }
+      else if (i == 16) { prTxt("+3 Mapas  "); display.print(limiteMapasAtivo >= 12 ? "[MAX]" : "120c"); }
+      else if (i == 17) { prTxt("Voltar"); }
     }
     dispShow();
 
@@ -1417,10 +1429,11 @@ void abrirLojaItens() {
       else if (itemSelecionado == 10) { if (!skinBloco3x3Desbloqueada && boltCoins >= 50) { boltCoins -= 50; skinBloco3x3Desbloqueada = true; skinSelecionada = 4; salvarDadosSistemaEEPROM(); beep(1000, 70); } else if (skinBloco3x3Desbloqueada) { skinSelecionada = (skinSelecionada == 4) ? 0 : 4; salvarDadosSistemaEEPROM(); beep(760, 40); } }
       else if (itemSelecionado == 11) { if (!skinSetaDesbloqueada && boltCoins >= 40) { boltCoins -= 40; skinSetaDesbloqueada = true; skinSelecionada = 5; salvarDadosSistemaEEPROM(); beep(1000, 70); } else if (skinSetaDesbloqueada) { skinSelecionada = (skinSelecionada == 5) ? 0 : 5; salvarDadosSistemaEEPROM(); beep(760, 40); } }
       else if (itemSelecionado == 12) { if (!skinXDesbloqueada && boltCoins >= 60) { boltCoins -= 60; skinXDesbloqueada = true; skinSelecionada = 6; salvarDadosSistemaEEPROM(); beep(1000, 70); } else if (skinXDesbloqueada) { skinSelecionada = (skinSelecionada == 6) ? 0 : 6; salvarDadosSistemaEEPROM(); beep(760, 40); } }
-      else if (itemSelecionado == 13 && !itemInimigoEditorDesbloqueado && boltCoins >= 15) { boltCoins -= 15; itemInimigoEditorDesbloqueado = true; salvarDadosSistemaEEPROM(); beep(1000, 70); }
-      else if (itemSelecionado == 14 && !somRetroExtraDesbloqueado && boltCoins >= 90) { boltCoins -= 90; somRetroExtraDesbloqueado = true; salvarDadosSistemaEEPROM(); beep(1000, 70); }
-      else if (itemSelecionado == 15 && limiteMapasAtivo < 12 && boltCoins >= 120) { boltCoins -= 120; limiteMapasAtivo = min(12, limiteMapasAtivo + 3); salvarDadosSistemaEEPROM(); beep(1000, 70); }
-      else if (itemSelecionado == 16) { beep(380, 40); return; }
+      else if (itemSelecionado == 13) { if (!skinCoracaoDesbloqueada && boltCoins >= 75) { boltCoins -= 75; skinCoracaoDesbloqueada = true; skinSelecionada = 7; salvarDadosSistemaEEPROM(); beep(1000, 70); } else if (skinCoracaoDesbloqueada) { skinSelecionada = (skinSelecionada == 7) ? 0 : 7; salvarDadosSistemaEEPROM(); beep(760, 40); } }
+      else if (itemSelecionado == 14 && !itemInimigoEditorDesbloqueado && boltCoins >= 15) { boltCoins -= 15; itemInimigoEditorDesbloqueado = true; salvarDadosSistemaEEPROM(); beep(1000, 70); }
+      else if (itemSelecionado == 15 && !somRetroExtraDesbloqueado && boltCoins >= 90) { boltCoins -= 90; somRetroExtraDesbloqueado = true; salvarDadosSistemaEEPROM(); beep(1000, 70); }
+      else if (itemSelecionado == 16 && limiteMapasAtivo < 12 && boltCoins >= 120) { boltCoins -= 120; limiteMapasAtivo = min(12, limiteMapasAtivo + 3); salvarDadosSistemaEEPROM(); beep(1000, 70); }
+      else if (itemSelecionado == 17) { beep(380, 40); return; }
     }
     delay(10);
   }
@@ -7702,56 +7715,60 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
 
     // --- ATAQUES ORIGINAIS DO OMEGA FLOWEY ---
     if (agora >= proxTrocaAtk) {
-      proxTrocaAtk = agora + 3200UL;
+      proxTrocaAtk = agora + (finale ? 2300UL : 2600UL);
       atkTipo = (atkTipo + 1) % 5; // 0=Pellets X, 1=Finger Guns, 2=Bombas, 3=Cipos, 4=Laser Boca
-      if (atkTipo == 4) { laserAviso = true; laserAtivo = false; laserTimer = agora + 900UL; }
-      if (atkTipo == 3) { cipoAviso = true; cipoAtivo = false; cipoY = (int)sy; cipoTimer = agora + 750UL; }
+      if (atkTipo == 4) { laserAviso = true; laserAtivo = false; laserTimer = agora + 680UL; beep(780, 40); }
+      if (atkTipo == 3) { cipoAviso = true; cipoAtivo = false; cipoY = (int)sy; cipoTimer = agora + 540UL; beep(560, 40); }
     }
 
-    if (laserAviso && agora >= laserTimer) { laserAviso = false; laserAtivo = true; laserTimer = agora + 1000UL; beep(160, 200); }
+    if (laserAviso && agora >= laserTimer) { laserAviso = false; laserAtivo = true; laserTimer = agora + 950UL; beep(140, 240); }
     if (laserAtivo && agora >= laserTimer) laserAtivo = false;
 
-    if (cipoAviso && agora >= cipoTimer) { cipoAviso = false; cipoAtivo = true; cipoTimer = agora + 500UL; beep(480, 70); }
+    if (cipoAviso && agora >= cipoTimer) { cipoAviso = false; cipoAtivo = true; cipoTimer = agora + 560UL; beep(460, 80); }
     if (cipoAtivo && agora >= cipoTimer) cipoAtivo = false;
 
-    if (agora - ultAtaque > (finale ? 340UL : 420UL)) {
+    if (agora - ultAtaque > (finale ? 240UL : 260UL)) {
       ultAtaque = agora;
-      for (int i = 0; i < 14; i++) {
-        if (!p[i].ativo) {
-          p[i].ativo = true;
-          if (finale && random(0, 5) == 0) {
-            // No Finale, as Almas mandam coracoes de cura!
-            p[i].tipo = 2; p[i].x = random(10, 118); p[i].y = 18; p[i].vx = 0; p[i].vy = 1.6f;
-          } else if (atkTipo == 0) {
-            // X-Pellets saindo dos cantos
-            p[i].tipo = 0;
-            bool esq = (random(0, 2) == 0);
-            p[i].x = esq ? 8 : 120; p[i].y = 18;
-            p[i].vx = esq ? 2.1f : -2.1f; p[i].vy = 1.6f;
-          } else if (atkTipo == 1) {
-            // Finger Guns mirados na alma
-            p[i].tipo = 3;
-            p[i].x = (random(0, 2) == 0) ? 18 : 110; p[i].y = 18;
-            float dx = sx - p[i].x, dy = sy - p[i].y;
-            float len = max(1.0f, sqrtf(dx * dx + dy * dy));
-            p[i].vx = (dx / len) * 2.6f; p[i].vy = (dy / len) * 2.6f;
-          } else {
-            // Bombas caindo do topo
-            p[i].tipo = 1;
-            p[i].x = random(10, 118); p[i].y = 16; p[i].vx = 0; p[i].vy = 2.1f;
+      int burst = (atkTipo == 0 || atkTipo == 1) ? 2 : 1;
+      for (int b = 0; b < burst; b++) {
+        for (int i = 0; i < 14; i++) {
+          if (!p[i].ativo) {
+            p[i].ativo = true;
+            if (finale && b == 0 && random(0, 6) == 0) {
+              // No Finale, as Almas mandam coracoes de cura!
+              p[i].tipo = 2; p[i].x = random(10, 118); p[i].y = 18; p[i].vx = 0; p[i].vy = 1.8f;
+            } else if (atkTipo == 0) {
+              // X-Pellets saindo dos dois cantos em espiral
+              p[i].tipo = 0;
+              bool esq = (b == 0);
+              p[i].x = esq ? 8 : 120; p[i].y = 18 + random(0, 12);
+              p[i].vx = esq ? 2.8f : -2.8f; p[i].vy = 1.8f + random(0, 8) * 0.1f;
+            } else if (atkTipo == 1) {
+              // Finger Guns mirados em rajada na alma
+              p[i].tipo = 3;
+              p[i].x = (b == 0) ? 16 : 112; p[i].y = 18;
+              float dx = sx - p[i].x, dy = sy - p[i].y;
+              float len = max(1.0f, sqrtf(dx * dx + dy * dy));
+              p[i].vx = (dx / len) * 3.4f; p[i].vy = (dy / len) * 3.4f;
+            } else {
+              // Bombas e espinhos caindo rapido do topo
+              p[i].tipo = 1;
+              p[i].x = random(10, 118); p[i].y = 16;
+              p[i].vx = random(-8, 9) * 0.12f; p[i].vy = 2.8f;
+            }
+            break;
           }
-          break;
         }
       }
     }
 
     // Colisao Laser gigante da boca
     if (laserAtivo && sx > 44 && sx < 84 && agora >= invulAte) {
-      hp -= 6; invulAte = agora + 550UL; beep(130, 80);
+      hp -= 9; invulAte = agora + 420UL; beep(130, 80);
     }
     // Colisao Cipo
     if (cipoAtivo && abs((int)sy - cipoY) < 6 && agora >= invulAte) {
-      hp -= 5; invulAte = agora + 550UL; beep(150, 70);
+      hp -= 7; invulAte = agora + 420UL; beep(150, 70);
     }
 
     // Atualiza projeteis
@@ -7765,8 +7782,8 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
           hp = min(maxHp, hp + 8);
           beep(1320, 30);
         } else if (agora >= invulAte) {
-          hp -= (p[i].tipo == 1) ? 5 : 4;
-          invulAte = agora + 550UL;
+          hp -= (p[i].tipo == 1) ? 7 : 6;
+          invulAte = agora + 400UL;
           beep(150, 55);
         }
       }
@@ -8057,16 +8074,17 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
     float sx = bx + bw / 2.0f, sy = by + bh - 6, svy = 0;
     bool azul = (ataquesFeitos % 2 == 0);
 
-    struct ProjS { float x, y, vx, vy; uint8_t tipo; bool ativo; }; // 0=osso chao, 1=osso teto
-    ProjS p[10];
-    for (int i = 0; i < 10; i++) p[i].ativo = false;
+    struct ProjS { float x, y, vx, vy; uint8_t tipo; bool ativo; }; // 0=chao, 1=teto, 2=AZUL(parado), 3=corredor
+    ProjS p[12];
+    for (int i = 0; i < 12; i++) p[i].ativo = false;
 
     bool blasterAviso = false, blasterAtivo = false;
     int blasterY = 34;
-    unsigned long blasterTimer = millis() + (fase2 ? 900UL : 1400UL);
-    unsigned long fimTurno = millis() + (ataquesFeitos == 11 ? 6500UL : (fase2 ? 5000UL : 4200UL));
+    unsigned long blasterTimer = millis() + (fase2 ? 650UL : 950UL);
+    unsigned long fimTurno = millis() + (ataquesFeitos == 11 ? 7500UL : (fase2 ? 5600UL : 4800UL));
     unsigned long ultSpawn = 0, invulAte = 0;
-    unsigned long proxBlackout = fase2 ? (millis() + 1800UL) : (millis() + 99999UL);
+    unsigned long proxBlackout = fase2 ? (millis() + 1450UL) : (millis() + 99999UL);
+    int padraoSans = ataquesFeitos % 4; // 0=salto ritmado, 1=corredor, 2=ossos azuis, 3=caos blaster
 
     while (millis() < fimTurno) {
       processarControleP2();
@@ -8076,75 +8094,92 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
 
       // FASE 2: Piscada preta instantanea trocando o ataque (igual ao original!)
       if (fase2 && ag >= proxBlackout) {
-        proxBlackout = ag + 1900UL;
+        proxBlackout = ag + 1450UL;
         dispClr(); dispShow();
         beep(110, 40);
-        delay(120);
+        delay(90);
         azul = !azul;
-        for (int i = 0; i < 10; i++) p[i].ativo = false;
+        padraoSans = (padraoSans + 1) % 4;
+        for (int i = 0; i < 12; i++) p[i].ativo = false;
       }
 
       int d = lerDirecaoJoystick();
+      bool mexeuS = (d >= 0 || p2Esq || p2Dir || p2Cima || p2Baixo);
       if (azul) {
-        if (d == 3 || p2Esq) sx -= 2.4f;
-        if (d == 1 || p2Dir) sx += 2.4f;
+        if (d == 3 || p2Esq) sx -= 2.5f;
+        if (d == 1 || p2Dir) sx += 2.5f;
         if ((d == 0 || p2Cima || btnA()) && sy >= by + bh - 6) {
-          svy = -4.3f; beep(520, 15);
+          svy = -4.5f; beep(520, 15);
         }
-        svy += 0.35f; sy += svy;
+        svy += 0.36f; sy += svy;
         if (sy > by + bh - 5) { sy = by + bh - 5; svy = 0; }
         if (sy < by + 3) { sy = by + 3; svy = 0; }
       } else {
-        if (d == 3 || p2Esq) sx -= 2.5f;
-        if (d == 1 || p2Dir) sx += 2.5f;
-        if (d == 0 || p2Cima) sy -= 2.5f;
-        if (d == 2 || p2Baixo) sy += 2.5f;
+        if (d == 3 || p2Esq) sx -= 2.6f;
+        if (d == 1 || p2Dir) sx += 2.6f;
+        if (d == 0 || p2Cima) sy -= 2.6f;
+        if (d == 2 || p2Baixo) sy += 2.6f;
       }
       sx = constrain(sx, (float)(bx + 3), (float)(bx + bw - 5));
       sy = constrain(sy, (float)(by + 3), (float)(by + bh - 5));
 
-      // Gaster Blaster
+      // Gaster Blaster rapido (Fase 2 mira mais rapido e causa mais dano!)
       if (!blasterAviso && !blasterAtivo && ag >= blasterTimer) {
-        blasterAviso = true; blasterY = (int)sy; blasterTimer = ag + (fase2 ? 550UL : 750UL);
-        beep(880, 40);
+        blasterAviso = true; blasterY = (int)sy; blasterTimer = ag + (fase2 ? 420UL : 580UL);
+        beep(920, 35);
       } else if (blasterAviso && ag >= blasterTimer) {
-        blasterAviso = false; blasterAtivo = true; blasterTimer = ag + 420UL;
-        beep(180, 160);
+        blasterAviso = false; blasterAtivo = true; blasterTimer = ag + 380UL;
+        beep(170, 160);
       } else if (blasterAtivo && ag >= blasterTimer) {
-        blasterAtivo = false; blasterTimer = ag + (fase2 ? 1100UL : 1600UL);
+        blasterAtivo = false; blasterTimer = ag + (fase2 ? 780UL : 1150UL);
       }
 
-      if (ag - ultSpawn > (fase2 ? 380UL : 480UL)) {
+      if (ag - ultSpawn > (fase2 ? 290UL : 360UL)) {
         ultSpawn = ag;
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < 12; i++) {
           if (!p[i].ativo) {
             p[i].ativo = true;
-            p[i].tipo = (!azul && random(0, 2) == 0) ? 1 : 0; // 0=chao, 1=teto (alma vermelha!)
             bool daDir = (random(0, 2) == 0);
             p[i].x = daDir ? (bx + bw - 3) : (bx + 2);
-            if (p[i].tipo == 0) {
-              p[i].y = by + bh - random(9, 16);
-            } else {
-              p[i].y = by + 1 + random(9, 16); // altura do osso vindo do teto
-            }
-            p[i].vx = daDir ? (fase2 ? -2.6f : -2.1f) : (fase2 ? 2.6f : 2.1f);
+            p[i].vx = daDir ? (fase2 ? -3.1f : -2.6f) : (fase2 ? 3.1f : 2.6f);
             p[i].vy = 0;
+
+            if (padraoSans == 2 && random(0, 2) == 0) {
+              // OSSO AZUL (fica parado para atravessar!)
+              p[i].tipo = 2;
+              p[i].y = by + 2;
+            } else if (padraoSans == 1 && !azul) {
+              // CORREDOR: par de ossos chao + teto com abertura no meio
+              p[i].tipo = 3;
+              p[i].y = by + 13 + random(0, 11); // centro da abertura
+            } else if (!azul && random(0, 2) == 0) {
+              p[i].tipo = 1; // teto
+              p[i].y = by + 1 + random(10, 18);
+            } else {
+              p[i].tipo = 0; // chao
+              p[i].y = by + bh - random(10, 18);
+            }
             break;
           }
         }
       }
 
+      // Gaster Blaster (Karma/KR: invulnerabilidade bem curta!)
       if (blasterAtivo && abs((int)sy - blasterY) < 6 && ag >= invulAte) {
-        hp -= 6; invulAte = ag + 220UL; beep(150, 40);
+        hp -= (fase2 ? 10 : 8); invulAte = ag + 140UL; beep(140, 40);
       }
 
-      for (int i = 0; i < 10; i++) {
+      for (int i = 0; i < 12; i++) {
         if (!p[i].ativo) continue;
         p[i].x += p[i].vx;
         if (p[i].x < bx || p[i].x > bx + bw - 2) { p[i].ativo = false; continue; }
-        bool hitOsso = (p[i].tipo == 0) ? (sy + 3 > p[i].y) : (sy - 1 < p[i].y);
+        bool hitOsso = false;
+        if (p[i].tipo == 0) hitOsso = (sy + 3 > p[i].y);
+        else if (p[i].tipo == 1) hitOsso = (sy - 1 < p[i].y);
+        else if (p[i].tipo == 2) hitOsso = mexeuS; // Osso azul so acerta se mexer!
+        else if (p[i].tipo == 3) hitOsso = (abs(sy - p[i].y) > 7); // Corredor: fora da brecha!
         if (abs(p[i].x - sx) < 4 && hitOsso && ag >= invulAte) {
-          hp -= 4; invulAte = ag + 200UL; beep(160, 35);
+          hp -= (fase2 ? 7 : 6); invulAte = ag + 120UL; beep(160, 30);
         }
       }
 
@@ -8166,12 +8201,21 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
         flC(bx - 6, blasterY, 4);
       }
 
-      for (int i = 0; i < 10; i++) {
+      for (int i = 0; i < 12; i++) {
         if (!p[i].ativo) continue;
         if (p[i].tipo == 0) {
           flR((int)p[i].x, (int)p[i].y, 3, (by + bh - 1) - (int)p[i].y);
-        } else {
+        } else if (p[i].tipo == 1) {
           flR((int)p[i].x, by + 1, 3, (int)p[i].y - (by + 1));
+        } else if (p[i].tipo == 2) {
+          // Osso AZUL (desenhado vazado/listrado: fique parado!)
+          drR((int)p[i].x, by + 2, 3, bh - 4);
+        } else if (p[i].tipo == 3) {
+          // Corredor: osso no teto + osso no chao com brecha no meio
+          int gapTop = max(by + 2, (int)p[i].y - 7);
+          int gapBot = min(by + bh - 2, (int)p[i].y + 7);
+          flR((int)p[i].x, by + 1, 3, gapTop - (by + 1));
+          flR((int)p[i].x, gapBot, 3, (by + bh - 1) - gapBot);
         }
       }
       if (ag >= invulAte || ((ag / 60) & 1)) flR((int)sx - 1, (int)sy - 1, 3, 3);
@@ -8190,11 +8234,292 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
 // =========================================================================
 // JOGO 31 (ACAO): UNDERTALE BOSSES (8 BOSSES COMPLETOS E EQUILIBRADOS!)
 // =========================================================================
+// =========================================================================
+// BATALHA EXCLUSIVA: SANS LAST BREATH (Fases 1, 2 e 3 + Gaster!)
+// =========================================================================
+void jogarSansLastBreath(int &musPasso, unsigned long &musProx) {
+  int hp = 92, maxHp = 92;
+  int itensRestantes = 6;
+  int fase = 1;           // 1, 2 ou 3
+  int hitsNaFase = 0;     // 4 turnos de ataque por fase (total 12)
+  String msgLB = "voce achou que acabou?";
+
+  // Intro dramatica Last Breath
+  for (int k = 0; k < 10; k++) {
+    dispClr();
+    utDesenharBoss(7, 57, 6, 1, (k % 2 == 0) ? -1 : 1);
+    txtAt(10, 24, "SANS: LAST BREATH");
+    txtAt(14, 38, "FASE 1 - COMECOU!");
+    dispShow();
+    if (somLigado) tone(pinoBuzzer, 220 + k * 35, 35);
+    delay(90);
+  }
+
+  while (true) {
+    // --- MENU DO JOGADOR ---
+    int menuSel = 0;
+    while (true) {
+      processarControleP2();
+      utAtualizarMusica(7, 0, musPasso, musProx);
+      if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
+
+      int d = lerDirecaoJoystick();
+      if (d == 1 || p2Dir) { menuSel = (menuSel + 1) % 4; beep(620, 15); esperarVoltarAoCentro(); }
+      if (d == 3 || p2Esq) { menuSel = (menuSel + 3) % 4; beep(540, 15); esperarVoltarAoCentro(); }
+
+      if (btnA() || btn8()) {
+        while (btnA() || btn8()) { processarControleP2(); utAtualizarMusica(7, 0, musPasso, musProx); delay(10); }
+        beep(880, 30);
+        break;
+      }
+
+      telaLimpa();
+      utDesenharBoss(7, 57, 2, (fase >= 2) ? 1 : 0, 0);
+      if (fase >= 2) drL(53, 3, 62, 10); // Rachadura no cranio na Fase 2/3!
+      if (fase == 3) {
+        // Maos / presenca do Gaster ao lado do Sans
+        drC(40, 6, 3); pxW(40, 6);
+        drC(74, 6, 3); pxW(74, 6);
+      }
+      txtAt(0, 0, "HP:"); display.print(hp);
+      strAt(76, 0, fase == 1 ? "LB:F1" : (fase == 2 ? "LB:F2" : "LB:F3"));
+
+      drR(2, 16, 124, 24);
+      curAt(6, 19); display.print(msgLB);
+      curAt(6, 30); prTxt("Fase "); display.print(fase); prTxt("/3  Turno "); display.print(hitsNaFase); prTxt("/4");
+
+      const char* botoes[4] = {"FIG", "ACT", "ITM", "MRC"};
+      for (int i = 0; i < 4; i++) {
+        int bx = 2 + i * 31;
+        if (menuSel == i) { flR(bx, 46, 29, 14); display.setTextColor(SSD1306_BLACK); }
+        else { drR(bx, 46, 29, 14); display.setTextColor(SSD1306_WHITE); }
+        curAt(bx + 5, 49); display.print(botoes[i]);
+      }
+      display.setTextColor(SSD1306_WHITE);
+      showDelay(20);
+    }
+
+    if (menuSel == 0) { // FIGHT
+      hitsNaFase++;
+      beep(920, 70);
+      if (hitsNaFase >= 4) {
+        if (fase == 1) {
+          // TRANSICAO PARA FASE 2: Corte + cranio rachado!
+          for (int f = 0; f < 14; f++) {
+            dispClr();
+            utDesenharBoss(7, 57, 6, 2, (f % 2 == 0) ? -3 : 3);
+            if (f > 4) drL(48, 3, 66, 14);
+            txtAt(28, 28, "CRACK... 999?");
+            txtAt(10, 42, "FASE 2: EU CONTINUO!");
+            showDelay(85);
+          }
+          fase = 2; hitsNaFase = 0;
+          msgLB = "ainda nao acabou...";
+          continue;
+        } else if (fase == 2) {
+          // TRANSICAO PARA FASE 3: Gaster assume!
+          for (int f = 0; f < 16; f++) {
+            dispClr();
+            utDesenharBoss(7, 57, 6, 1, (f % 2 == 0) ? -3 : 3);
+            drL(48, 3, 66, 14);
+            drC(38, 8, 4); drC(76, 8, 4);
+            txtAt(8, 28, "GASTER INTERVEIO!");
+            txtAt(6, 42, "FASE 3: ULTIMO SUSPIRO");
+            if (somLigado) tone(pinoBuzzer, 140 + (f % 4) * 55, 40);
+            showDelay(95);
+          }
+          fase = 3; hitsNaFase = 0;
+          hp = min(maxHp, hp + 20);
+          msgLB = "O FIM COMECA AGORA.";
+          continue;
+        } else {
+          // VITORIA LAST BREATH!
+          noTone(pinoBuzzer);
+          for (int f = 0; f < 14; f++) {
+            dispClr();
+            utDesenharBoss(7, 57, 6, 2, (f % 2 == 0) ? -4 : 4);
+            txtAt(24, 28, "LAST BREATH");
+            txtAt(30, 42, "DERROTADO!");
+            if (somLigado) tone(pinoBuzzer, 880 - f * 50, 50);
+            showDelay(100);
+          }
+          darCoins(300, "SANS LAST BREATH VENCIDO!");
+          return;
+        }
+      } else {
+        for (int f = 0; f < 6; f++) {
+          dispClr();
+          utDesenharBoss(7, 57, 4, (fase >= 2) ? 1 : 0, (f < 3) ? f * 4 : (6 - f) * 4);
+          txtAt(48, 30, "MISS!");
+          showDelay(40);
+        }
+        msgLB = (fase == 3) ? "GASTER DESVIOU!" : "Sans desviou rapido!";
+      }
+    } else if (menuSel == 1) {
+      msgLB = (fase == 3) ? "ATK ?? DEF ?? - Gaster" : "Lembra-se de voce.";
+    } else if (menuSel == 2) {
+      if (itensRestantes > 0) {
+        itensRestantes--; hp = min(maxHp, hp + 45); beep(1175, 90); msgLB = "Item! +45 HP";
+      } else msgLB = "Sem itens!";
+    } else {
+      msgLB = "Sem piedade aqui.";
+    }
+
+    // --- TURNO DE ATAQUE LAST BREATH ---
+    const int bx = 22, by = 18, bw = 84, bh = 38;
+    float sx = bx + bw / 2.0f, sy = by + bh - 6, svy = 0;
+    bool azul = (hitsNaFase % 2 == 0);
+
+    struct ProjLB { float x, y, vx; uint8_t tipo; bool ativo; }; // 0=chao, 1=teto, 2=azul(parado), 3=corredor
+    ProjLB p[12];
+    for (int i = 0; i < 12; i++) p[i].ativo = false;
+
+    bool bhAviso = false, bhAtivo = false; int blasterY = 34;
+    bool bvAviso = false, bvAtivo = false; int blasterX = 64;
+    unsigned long timerBH = millis() + (fase == 3 ? 520UL : (fase == 2 ? 680UL : 900UL));
+    unsigned long timerBV = millis() + (fase == 3 ? 1100UL : 99999UL);
+    unsigned long fimTurno = millis() + (fase == 3 ? 6200UL : (fase == 2 ? 5400UL : 4800UL));
+    unsigned long ultSpawn = 0, invulAte = 0;
+    unsigned long proxBlack = (fase >= 2) ? (millis() + (fase == 3 ? 1200UL : 1550UL)) : (millis() + 99999UL);
+
+    while (millis() < fimTurno) {
+      processarControleP2();
+      utAtualizarMusica(7, 0, musPasso, musProx);
+      unsigned long ag = millis();
+      if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
+
+      if (fase >= 2 && ag >= proxBlack) {
+        proxBlack = ag + (fase == 3 ? 1250UL : 1600UL);
+        dispClr(); dispShow(); beep(100, 35); delay(80);
+        azul = !azul;
+        for (int i = 0; i < 12; i++) p[i].ativo = false;
+      }
+
+      int d = lerDirecaoJoystick();
+      bool mexeu = (d >= 0 || p2Esq || p2Dir || p2Cima || p2Baixo);
+      if (azul) {
+        if (d == 3 || p2Esq) sx -= 2.6f;
+        if (d == 1 || p2Dir) sx += 2.6f;
+        if ((d == 0 || p2Cima || btnA()) && sy >= by + bh - 6) { svy = -4.6f; beep(520, 14); }
+        svy += 0.37f; sy += svy;
+        if (sy > by + bh - 5) { sy = by + bh - 5; svy = 0; }
+        if (sy < by + 3) { sy = by + 3; svy = 0; }
+      } else {
+        if (d == 3 || p2Esq) sx -= 2.7f;
+        if (d == 1 || p2Dir) sx += 2.7f;
+        if (d == 0 || p2Cima) sy -= 2.7f;
+        if (d == 2 || p2Baixo) sy += 2.7f;
+      }
+      sx = constrain(sx, (float)(bx + 3), (float)(bx + bw - 5));
+      sy = constrain(sy, (float)(by + 3), (float)(by + bh - 5));
+
+      // Gaster Blaster Horizontal
+      if (!bhAviso && !bhAtivo && ag >= timerBH) {
+        bhAviso = true; blasterY = (int)sy; timerBH = ag + (fase == 3 ? 360UL : (fase == 2 ? 430UL : 540UL)); beep(940, 30);
+      } else if (bhAviso && ag >= timerBH) {
+        bhAviso = false; bhAtivo = true; timerBH = ag + 340UL; beep(170, 140);
+      } else if (bhAtivo && ag >= timerBH) {
+        bhAtivo = false; timerBH = ag + (fase == 3 ? 680UL : (fase == 2 ? 820UL : 1080UL));
+      }
+
+      // Gaster Blaster Vertical (EXCLUSIVO FASE 3 - Gaster!)
+      if (fase == 3) {
+        if (!bvAviso && !bvAtivo && ag >= timerBV) {
+          bvAviso = true; blasterX = (int)sx; timerBV = ag + 420UL; beep(1040, 30);
+        } else if (bvAviso && ag >= timerBV) {
+          bvAviso = false; bvAtivo = true; timerBV = ag + 340UL; beep(150, 140);
+        } else if (bvAtivo && ag >= timerBV) {
+          bvAtivo = false; timerBV = ag + 900UL;
+        }
+      }
+
+      unsigned long gapLB = (fase == 3 ? 230UL : (fase == 2 ? 270UL : 330UL));
+      if (ag - ultSpawn > gapLB) {
+        ultSpawn = ag;
+        for (int i = 0; i < 12; i++) {
+          if (!p[i].ativo) {
+            p[i].ativo = true;
+            bool daDir = (random(0, 2) == 0);
+            p[i].x = daDir ? (bx + bw - 3) : (bx + 2);
+            float spd = (fase == 3 ? 3.5f : (fase == 2 ? 3.1f : 2.7f));
+            p[i].vx = daDir ? -spd : spd;
+            int r = random(0, 10);
+            if (r < 2) { p[i].tipo = 2; p[i].y = by + 2; } // azul
+            else if (r < 5 && !azul) { p[i].tipo = 3; p[i].y = by + 13 + random(0, 11); } // corredor
+            else if (r < 7 && !azul) { p[i].tipo = 1; p[i].y = by + 1 + random(10, 18); } // teto
+            else { p[i].tipo = 0; p[i].y = by + bh - random(10, 18); } // chao
+            break;
+          }
+        }
+      }
+
+      if (bhAtivo && abs((int)sy - blasterY) < 6 && ag >= invulAte) {
+        hp -= (fase == 3 ? 11 : 9); invulAte = ag + 120UL; beep(140, 40);
+      }
+      if (bvAtivo && abs((int)sx - blasterX) < 6 && ag >= invulAte) {
+        hp -= 11; invulAte = ag + 120UL; beep(140, 40);
+      }
+
+      for (int i = 0; i < 12; i++) {
+        if (!p[i].ativo) continue;
+        p[i].x += p[i].vx;
+        if (p[i].x < bx || p[i].x > bx + bw - 2) { p[i].ativo = false; continue; }
+        bool hitO = false;
+        if (p[i].tipo == 0) hitO = (sy + 3 > p[i].y);
+        else if (p[i].tipo == 1) hitO = (sy - 1 < p[i].y);
+        else if (p[i].tipo == 2) hitO = mexeu;
+        else if (p[i].tipo == 3) hitO = (abs(sy - p[i].y) > 7);
+        if (abs(p[i].x - sx) < 4 && hitO && ag >= invulAte) {
+          hp -= (fase == 3 ? 8 : 6); invulAte = ag + 110UL; beep(160, 30);
+        }
+      }
+
+      if (hp <= 0) {
+        noTone(pinoBuzzer);
+        darCoins(40 + fase * 30, "LAST BREATH TE VENCEU!");
+        return;
+      }
+
+      telaLimpa();
+      utDesenharBoss(7, 57, 2, 1, 0);
+      if (fase >= 2) drL(53, 3, 62, 10);
+      drR(bx, by, bw, bh);
+
+      if (bhAviso) { lnH(bx + 1, blasterY, bw - 2); drC(bx - 6, blasterY, 4); }
+      else if (bhAtivo) { flR(bx + 1, blasterY - 4, bw - 2, 9); flC(bx - 6, blasterY, 4); }
+      if (bvAviso) { lnV(blasterX, by + 1, bh - 2); }
+      else if (bvAtivo) { flR(blasterX - 4, by + 1, 9, bh - 2); }
+
+      for (int i = 0; i < 12; i++) {
+        if (!p[i].ativo) continue;
+        if (p[i].tipo == 0) flR((int)p[i].x, (int)p[i].y, 3, (by + bh - 1) - (int)p[i].y);
+        else if (p[i].tipo == 1) flR((int)p[i].x, by + 1, 3, (int)p[i].y - (by + 1));
+        else if (p[i].tipo == 2) drR((int)p[i].x, by + 2, 3, bh - 4);
+        else if (p[i].tipo == 3) {
+          int gapTop = max(by + 2, (int)p[i].y - 7);
+          int gapBot = min(by + bh - 2, (int)p[i].y + 7);
+          flR((int)p[i].x, by + 1, 3, gapTop - (by + 1));
+          flR((int)p[i].x, gapBot, 3, (by + bh - 1) - gapBot);
+        }
+      }
+      if (ag >= invulAte || ((ag / 60) & 1)) flR((int)sx - 1, (int)sy - 1, 3, 3);
+      txtAt(0, 56, "HP");
+      drR(14, 57, 24, 6);
+      int wHpLB = max(0, (hp * 22) / maxHp);
+      if (wHpLB > 0) flR(15, 58, wHpLB, 4);
+      curAt(40, 56); display.print(hp);
+      strAt(66, 56, azul ? "ALMA:AZUL" : "ALMA:VERM.");
+      dispShow();
+      esperarFrameMillis(26);
+    }
+  }
+}
+
 void jogarSansBoss() {
   pararMusicaFundo();
   emBatalhaUT = true;
 
-  const char* nomesBoss[8] = {
+  const char* nomesBoss[9] = {
     "1. Toriel",
     "2. Papyrus",
     "3. Undyne",
@@ -8202,7 +8527,8 @@ void jogarSansBoss() {
     "5. Asgore",
     "6. Omega Flowey",
     "7. Asriel",
-    "8. Sans"
+    "8. Sans",
+    "9. Last Breath"
   };
   const char* frasesAct[8] = {
     "Conversou c/ Toriel!",
@@ -8228,8 +8554,8 @@ void jogarSansBoss() {
     utAtualizarMusica(8, 0, menuMusPasso, menuMusProx);
     if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
     int d = lerDirecaoJoystick();
-    if (d == 0 || p2Cima) { bossSel = (bossSel + 7) % 8; beep(620, 20); esperarVoltarAoCentro(); delay(120); }
-    if (d == 2 || p2Baixo) { bossSel = (bossSel + 1) % 8; beep(560, 20); esperarVoltarAoCentro(); delay(120); }
+    if (d == 0 || p2Cima) { bossSel = (bossSel + 8) % 9; beep(620, 20); esperarVoltarAoCentro(); delay(120); }
+    if (d == 2 || p2Baixo) { bossSel = (bossSel + 1) % 9; beep(560, 20); esperarVoltarAoCentro(); delay(120); }
     if (bossSel < topScroll) topScroll = bossSel;
     if (bossSel >= topScroll + 5) topScroll = bossSel - 4;
 
@@ -8244,7 +8570,7 @@ void jogarSansBoss() {
     lnH(0, 9, 128);
     for (int i = 0; i < 5; i++) {
       int idx = topScroll + i;
-      if (idx >= 8) break;
+      if (idx >= 9) break;
       strAt(2, 12 + i * 9, bossSel == idx ? ">" : " ");
       display.print(nomesBoss[idx]);
     }
@@ -8258,6 +8584,7 @@ void jogarSansBoss() {
   // Bosses com lutas 100% exclusivas!
   if (bossSel == 5) { jogarOmegaFlowey(musPasso, musProx); return; }
   if (bossSel == 7) { jogarSansOriginal(musPasso, musProx); return; }
+  if (bossSel == 8) { jogarSansLastBreath(musPasso, musProx); return; }
 
   // 2. Batalha para os outros 6 Bosses (Toriel, Papyrus, Undyne, Mettaton EX, Asgore, Asriel)
   int hp = 20, maxHp = 20;
@@ -8270,13 +8597,51 @@ void jogarSansBoss() {
   String msgTopo = "";
 
   if (bossSel == 4) {
-    dispClr();
-    utDesenharBoss(4, 57, 6, 1, 0);
-    txtAt(10, 26, "ASGORE QUEBROU O");
-    txtAt(24, 38, "BOTAO MERCY!");
-    dispShow();
-    beep(160, 250);
-    delay(1100);
+    // Animacao: Asgore chega, vai ate cima do botao MERCY e lanca o tridente para quebra-lo!
+    for (int f = 0; f < 18; f++) {
+      dispClr();
+      int ax = 57 + (f * 50) / 17; // Desliza em direcao ao botao MERCY (lado direito)
+      utDesenharBoss(4, ax, 4, 1, 0);
+      // Botoes inferiores
+      drR(2, 46, 29, 14); txtAt(7, 49, "FIG");
+      drR(33, 46, 29, 14); txtAt(38, 49, "ACT");
+      drR(64, 46, 29, 14); txtAt(69, 49, "ITM");
+      drR(95, 46, 29, 14); txtAt(100, 49, "MRC");
+      dispShow();
+      delay(45);
+    }
+    // Lanca o tridente pra baixo em cima do botao MERCY!
+    for (int ty = 14; ty <= 48; ty += 5) {
+      dispClr();
+      utDesenharBoss(4, 107, 4, 1, 0);
+      drR(2, 46, 29, 14); txtAt(7, 49, "FIG");
+      drR(33, 46, 29, 14); txtAt(38, 49, "ACT");
+      drR(64, 46, 29, 14); txtAt(69, 49, "ITM");
+      drR(95, 46, 29, 14); txtAt(100, 49, "MRC");
+      // Tridente descendo
+      lnV(109, ty - 8, 12);
+      lnH(105, ty - 8, 9);
+      dispShow();
+      beep(380 - ty * 4, 25);
+      delay(35);
+    }
+    // Impacto: MERCY quebra em pedacos!
+    for (int f = 0; f < 10; f++) {
+      dispClr();
+      utDesenharBoss(4, 107, 4, 1, (f % 2 == 0) ? -2 : 2);
+      drR(2, 46, 29, 14); txtAt(7, 49, "FIG");
+      drR(33, 46, 29, 14); txtAt(38, 49, "ACT");
+      drR(64, 46, 29, 14); txtAt(69, 49, "ITM");
+      // Pedacos voando do botao MERCY
+      flR(95 - f * 2, 46 - f, 4, 3);
+      flR(112 + f, 48 + f, 4, 3);
+      flR(105, 46 - f * 2, 3, 3);
+      txtAt(10, 26, "MERCY DESTRUIDO!");
+      dispShow();
+      if (somLigado) tone(pinoBuzzer, 140 + (f % 2) * 60, 40);
+      delay(70);
+    }
+    delay(400);
   }
 
   while (true) {
@@ -8451,15 +8816,45 @@ void jogarSansBoss() {
     Proj p[10];
     for (int i = 0; i < 10; i++) p[i].ativo = false;
 
-    unsigned long fimTurno = millis() + 4500UL;
+    unsigned long fimTurno = millis() + 4600UL + (unsigned long)(bossSel * 200UL);
     unsigned long ultSpawn = 0, invulAte = 0;
     bool almaAzul = (bossSel == 1);
     bool almaVerde = (bossSel == 2 && turno % 3 != 0);
     bool almaAmarela = (bossSel == 3);
-    // Asgore: ataque de cor (0=nenhum, 1=AZUL fique parado, 2=LARANJA mova-se!)
-    int asgoreSweep = (bossSel == 4 && turno % 2 == 0) ? ((random(0, 2) == 0) ? 1 : 2) : 0;
-    unsigned long asgoreSweepHora = millis() + 1800UL;
-    bool asgoreSweepFeito = false;
+    // Asgore: sequencia de piscada dos olhos (1=ESQUERDO AZUL pare, 2=DIREITO LARANJA mova!)
+    uint8_t asgSeq[4] = {0, 0, 0, 0};
+    int asgSeqLen = 0;
+    int asgSeqIdx = 0;
+    unsigned long asgSeqHora = millis() + 99999UL;
+    int asgSweepAtivo = 0; // 0=nenhum, 1=AZUL tela toda, 2=LARANJA tela toda
+    if (bossSel == 4) {
+      asgSeqLen = min(4, 2 + (turno / 2));
+      // Mostra a sequencia piscando os olhos do Asgore!
+      for (int s = 0; s < asgSeqLen; s++) {
+        asgSeq[s] = (random(0, 2) == 0) ? 1 : 2;
+        dispClr();
+        utDesenharBoss(4, 57, 4, 1, 0);
+        // Olho esquerdo (AZUL) ou direito (LARANJA) brilhando!
+        if (asgSeq[s] == 1) {
+          flC(51, 8, 3); // olho esquerdo grande
+          txtAt(18, 28, "OLHO ESQ: AZUL!");
+          txtAt(26, 40, "(FIQUE PARADO)");
+          beep(520, 120);
+        } else {
+          drC(63, 8, 3); flC(63, 8, 1); // olho direito anel
+          txtAt(16, 28, "OLHO DIR: LARANJA");
+          txtAt(28, 40, "(CONTINUE MOVENDO)");
+          beep(880, 120);
+        }
+        dispShow();
+        delay(520);
+        dispClr();
+        utDesenharBoss(4, 57, 4, 0, 0);
+        dispShow();
+        delay(160);
+      }
+      asgSeqHora = millis() + 700UL;
+    }
 
     while (millis() < fimTurno) {
       processarControleP2();
@@ -8495,16 +8890,21 @@ void jogarSansBoss() {
       sy = constrain(sy, (float)(by + 3), (float)(by + bh - 5));
       if (tiroY >= 0) { tiroY -= 4.5f; if (tiroY < by) tiroY = -1; }
 
-      // Asgore: golpe de tridente Azul (parado) / Laranja (movendo)
-      if (asgoreSweep > 0 && !asgoreSweepFeito && agora >= asgoreSweepHora) {
-        asgoreSweepFeito = true;
-        beep(260, 120);
-        if ((asgoreSweep == 1 && mexeu) || (asgoreSweep == 2 && !mexeu)) {
-          hp -= 4; invulAte = agora + 600UL; beep(150, 80);
+      // Asgore: golpes de tridente tela toda seguindo a sequencia dos olhos!
+      if (bossSel == 4 && asgSeqIdx < asgSeqLen && agora >= asgSeqHora) {
+        asgSweepAtivo = asgSeq[asgSeqIdx];
+        beep(asgSweepAtivo == 1 ? 520 : 880, 140);
+        if (((asgSweepAtivo == 1 && mexeu) || (asgSweepAtivo == 2 && !mexeu)) && agora >= invulAte) {
+          hp -= 7; invulAte = agora + 380UL; beep(150, 90);
         }
+        asgSeqIdx++;
+        asgSeqHora = agora + 850UL;
+      } else if (asgSweepAtivo > 0 && agora > (asgSeqHora - 580UL)) {
+        asgSweepAtivo = 0;
       }
 
-      if (agora - ultSpawn > 480UL) {
+      unsigned long spawnGap = (unsigned long)max(210, 420 - bossSel * 32);
+      if (agora - ultSpawn > spawnGap) {
         ultSpawn = agora;
         for (int i = 0; i < 10; i++) {
           if (!p[i].ativo) {
@@ -8522,7 +8922,7 @@ void jogarSansBoss() {
               p[i].vx = daDir ? -2.1f : 2.1f; p[i].vy = 0;
             } else {
               p[i].x = bx + random(4, bw - 6); p[i].y = by + 2;
-              p[i].vx = random(-10, 11) * 0.1f; p[i].vy = 1.6f + (bossSel * 0.08f);
+              p[i].vx = random(-14, 15) * 0.1f; p[i].vy = 1.9f + (bossSel * 0.18f);
             }
             break;
           }
@@ -8546,7 +8946,7 @@ void jogarSansBoss() {
         }
         bool bateu = (p[i].tipo == 2) ? (abs(p[i].x - sx) < 4 && sy + 3 > p[i].y) : (abs(p[i].x - sx) < 4 && abs(p[i].y - sy) < 4);
         if (bateu && agora >= invulAte) {
-          p[i].ativo = false; hp -= 3; invulAte = agora + 650UL; beep(160, 60);
+          p[i].ativo = false; hp -= (3 + bossSel / 2); invulAte = agora + (unsigned long)max(300, 520 - bossSel * 30); beep(160, 60);
         }
       }
 
@@ -8568,8 +8968,15 @@ void jogarSansBoss() {
 
       telaLimpa();
       utDesenharBoss(bossSel, 57, 2, 1, 0);
-      if (asgoreSweep > 0 && !asgoreSweepFeito) {
-        strAt(76, 0, asgoreSweep == 1 ? "AZUL:PARE" : "LAR:MOVA!");
+      if (asgSweepAtivo > 0) {
+        // Ataque ocupa a TELA TODA (azul = listras horizontais, laranja = solido)
+        if (asgSweepAtivo == 1) {
+          for (int ry = 18; ry < 56; ry += 4) lnH(0, ry, 128);
+          strAt(76, 0, "AZUL:PARE");
+        } else {
+          flR(0, 18, 128, 38);
+          strAt(76, 0, "LAR:MOVA!");
+        }
       }
       drR(bx, by, bw, bh);
 

@@ -108,91 +108,7 @@ bool recServerAtivo = false;
 String recIpStr = "";
 bool recClienteConectado = false;
 
-void iniciarGravadorTela() {
-  if (recServerAtivo) return;
-  // Tenta conectar usando a rede Wi-Fi salva (ou abre AP proprio se nao tiver)
-  WiFi.mode(WIFI_STA);
-  if (WiFi.status() != WL_CONNECTED) {
-    BancoWifiEEPROM banco;
-    if (carregarBancoWifi(banco) && banco.qtd > 0) {
-      telaLimpa();
-      txtAt(6, 16, "LIGANDO GRAVADOR...");
-      txtAt(6, 30, banco.redes[0].ssid);
-      dispShow();
-      WiFi.begin(banco.redes[0].ssid, banco.redes[0].senha);
-      unsigned long t0 = millis();
-      while (WiFi.status() != WL_CONNECTED && millis() - t0 < 8000UL) {
-        delay(200);
-      }
-    }
-  }
-  if (WiFi.status() == WL_CONNECTED) {
-    recIpStr = WiFi.localIP().toString();
-  } else {
-    WiFi.mode(WIFI_AP);
-    WiFi.softAP("Bolt-Console", "12345678");
-    recIpStr = WiFi.softAPIP().toString();
-  }
-
-  recServer.on("/frame", HTTP_GET, []() {
-    recClienteConectado = true;
-    recServer.sendHeader("Access-Control-Allow-Origin", "*");
-    recServer.sendHeader("Access-Control-Expose-Headers", "X-Bolt-Freq, X-Bolt-Dur");
-    recServer.sendHeader("X-Bolt-Freq", String(ultFreqGrav));
-    recServer.sendHeader("X-Bolt-Dur", String(ultDurGrav));
-    ultFreqGrav = 0;
-    ultDurGrav = 0;
-    uint8_t* buf = display.getBuffer();
-    recServer.setContentLength(1024);
-    recServer.send(200, "application/octet-stream", "");
-    recServer.client().write(buf, 1024);
-  });
-
-  recServer.on("/", HTTP_GET, []() {
-    recServer.send(200, "text/plain", "Bolt Gravador ativo! Use o site boltgovisk.github.io/Bolt-gravador/");
-  });
-
-  recServer.begin();
-  recServerAtivo = true;
-  gravandoTela = true;
-
-  recClienteConectado = false;
-  while (!recClienteConectado) {
-    recServer.handleClient();
-    telaLimpa();
-    txtAt(4, 4, "GRAVADOR LIGADO!");
-    lnH(0, 14, 128);
-    txtAt(4, 19, "Digite IP no site:");
-    curAt(4, 30); display.print(recIpStr);
-    txtAt(4, 43, "Aguardando conexao...");
-    txtAt(4, 54, "[B] Cancelar");
-    dispShow();
-    if (btnB()) {
-      while (btnB()) delay(10);
-      pararGravadorTela();
-      return;
-    }
-    delay(40);
-  }
-  telaLimpa();
-  txtAt(12, 22, "CONECTADO!");
-  txtAt(8, 36, "Pode gravar no site");
-  dispShow();
-  beep(1046, 100);
-  delay(800);
-}
-
-void pararGravadorTela() {
-  gravandoTela = false;
-  if (recServerAtivo) {
-    recServer.stop();
-    recServerAtivo = false;
-  }
-  WiFi.disconnect(true);
-  WiFi.mode(WIFI_OFF);
-  recIpStr = "";
-  recClienteConectado = false;
-}
+// (iniciarGravadorTela e pararGravadorTela movidas para antes de rodarMenuConfiguracoes)
 unsigned long ultimaAtividade = 0;
 const unsigned long TEMPO_SLEEP = 60000;
 bool telaDesligadaPorInatividade = false;
@@ -2300,6 +2216,92 @@ void configurarControleIR() {
   dispShow();
   beep2(1100, 80, 1400, 120);
   delay(1100);
+}
+
+void iniciarGravadorTela() {
+  if (recServerAtivo) return;
+  // Tenta conectar usando a rede Wi-Fi salva (ou abre AP proprio se nao tiver)
+  WiFi.mode(WIFI_STA);
+  if (WiFi.status() != WL_CONNECTED) {
+    BancoWifiEEPROM banco;
+    if (carregarBancoWifi(banco) && banco.qtd > 0) {
+      telaLimpa();
+      txtAt(6, 16, "LIGANDO GRAVADOR...");
+      txtAt(6, 30, banco.redes[0].ssid);
+      dispShow();
+      WiFi.begin(banco.redes[0].ssid, banco.redes[0].senha);
+      unsigned long t0 = millis();
+      while (WiFi.status() != WL_CONNECTED && millis() - t0 < 8000UL) {
+        delay(200);
+      }
+    }
+  }
+  if (WiFi.status() == WL_CONNECTED) {
+    recIpStr = WiFi.localIP().toString();
+  } else {
+    WiFi.mode(WIFI_AP);
+    WiFi.softAP("Bolt-Console", "12345678");
+    recIpStr = WiFi.softAPIP().toString();
+  }
+
+  recServer.on("/frame", HTTP_GET, []() {
+    recClienteConectado = true;
+    recServer.sendHeader("Access-Control-Allow-Origin", "*");
+    recServer.sendHeader("Access-Control-Expose-Headers", "X-Bolt-Freq, X-Bolt-Dur");
+    recServer.sendHeader("X-Bolt-Freq", String(ultFreqGrav));
+    recServer.sendHeader("X-Bolt-Dur", String(ultDurGrav));
+    ultFreqGrav = 0;
+    ultDurGrav = 0;
+    uint8_t* buf = display.getBuffer();
+    recServer.setContentLength(1024);
+    recServer.send(200, "application/octet-stream", "");
+    recServer.client().write(buf, 1024);
+  });
+
+  recServer.on("/", HTTP_GET, []() {
+    recServer.send(200, "text/plain", "Bolt Gravador ativo! Use o site boltgovisk.github.io/Bolt-gravador/");
+  });
+
+  recServer.begin();
+  recServerAtivo = true;
+  gravandoTela = true;
+
+  recClienteConectado = false;
+  while (!recClienteConectado) {
+    recServer.handleClient();
+    telaLimpa();
+    txtAt(4, 4, "GRAVADOR LIGADO!");
+    lnH(0, 14, 128);
+    txtAt(4, 19, "Digite IP no site:");
+    curAt(4, 30); display.print(recIpStr);
+    txtAt(4, 43, "Aguardando conexao...");
+    txtAt(4, 54, "[B] Cancelar");
+    dispShow();
+    if (btnB()) {
+      while (btnB()) delay(10);
+      pararGravadorTela();
+      return;
+    }
+    delay(40);
+  }
+  telaLimpa();
+  txtAt(12, 22, "CONECTADO!");
+  txtAt(8, 36, "Pode gravar no site");
+  dispShow();
+  beep(1046, 100);
+  delay(800);
+}
+
+void pararGravadorTela() {
+  gravandoTela = false;
+  if (recServerAtivo) {
+    recServer.stop();
+    recServerAtivo = false;
+  }
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_OFF);
+  recIpStr = "";
+  recClienteConectado = false;
 }
 
 void rodarMenuConfiguracoes() {

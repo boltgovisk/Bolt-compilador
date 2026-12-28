@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v67"
+#define BOLT_VERSAO "v68"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -8085,7 +8085,7 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
               beep(1320, 25);
             } else if (ag >= invulAte) {
               hp = max(1, hp - 3); // Nas fases das almas dificilmente morre direto
-              invulAte = ag + 550UL;
+              p[i].ativo = false; invulAte = ag + 2500UL;
               beep(160, 45);
             }
           }
@@ -8237,11 +8237,11 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
 
     // Colisao Laser gigante da boca
     if (laserAtivo && sx > 44 && sx < 84 && agora >= invulAte) {
-      hp -= 9; invulAte = agora + 420UL; beep(130, 80);
+      hp -= 9; laserAtivo = false; invulAte = agora + 2500UL; beep(130, 80);
     }
     // Colisao Cipo
     if (cipoAtivo && abs((int)sy - cipoY) < 6 && agora >= invulAte) {
-      hp -= 7; invulAte = agora + 420UL; beep(150, 70);
+      hp -= 7; cipoAtivo = false; invulAte = agora + 2500UL; beep(150, 70);
     }
 
     // Atualiza projeteis
@@ -8256,7 +8256,8 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
           beep(1320, 30);
         } else if (agora >= invulAte) {
           hp -= (p[i].tipo == 1) ? 7 : 6;
-          invulAte = agora + 400UL;
+          p[i].ativo = false;
+          invulAte = agora + 2500UL;
           beep(150, 55);
         }
       }
@@ -8802,7 +8803,7 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
 
       // Gaster Blaster (Karma/KR: invulnerabilidade bem curta!)
       if (blasterAtivo && abs((int)sy - blasterY) < 6 && ag >= invulAte) {
-        hp -= (fase2 ? 10 : 8); invulAte = ag + 140UL; beep(140, 40);
+        hp -= (fase2 ? 10 : 8); blasterAtivo = false; invulAte = ag + 2500UL; beep(140, 40);
       }
 
       for (int i = 0; i < 12; i++) {
@@ -8815,7 +8816,7 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
         else if (p[i].tipo == 2) hitOsso = mexeuS; // Osso azul so acerta se mexer!
         else if (p[i].tipo == 3) hitOsso = (abs(sy - p[i].y) > 7); // Corredor: fora da brecha!
         if (abs(p[i].x - sx) < 4 && hitOsso && ag >= invulAte) {
-          hp -= (fase2 ? 7 : 6); invulAte = ag + 120UL; beep(160, 30);
+          hp -= (fase2 ? 7 : 6); p[i].ativo = false; invulAte = ag + 2500UL; beep(160, 30);
         }
       }
 
@@ -9090,10 +9091,10 @@ void jogarSansLastBreath(int &musPasso, unsigned long &musProx) {
       }
 
       if (bhAtivo && abs((int)sy - blasterY) < 6 && ag >= invulAte) {
-        hp -= (fase == 3 ? 11 : 9); invulAte = ag + 120UL; beep(140, 40);
+        hp -= (fase == 3 ? 11 : 9); bhAtivo = false; invulAte = ag + 2500UL; beep(140, 40);
       }
       if (bvAtivo && abs((int)sx - blasterX) < 6 && ag >= invulAte) {
-        hp -= 11; invulAte = ag + 120UL; beep(140, 40);
+        hp -= 11; bvAtivo = false; invulAte = ag + 2500UL; beep(140, 40);
       }
 
       for (int i = 0; i < 12; i++) {
@@ -9106,7 +9107,7 @@ void jogarSansLastBreath(int &musPasso, unsigned long &musProx) {
         else if (p[i].tipo == 2) hitO = mexeu;
         else if (p[i].tipo == 3) hitO = (abs(sy - p[i].y) > 7);
         if (abs(p[i].x - sx) < 4 && hitO && ag >= invulAte) {
-          hp -= (fase == 3 ? 8 : 6); invulAte = ag + 110UL; beep(160, 30);
+          hp -= (fase == 3 ? 8 : 6); p[i].ativo = false; invulAte = ag + 2500UL; beep(160, 30);
         }
       }
 
@@ -9527,7 +9528,7 @@ void jogarSansBoss() {
         asgSweepAtivo = asgSeq[asgSeqIdx];
         beep(asgSweepAtivo == 1 ? 520 : 880, 140);
         if (((asgSweepAtivo == 1 && mexeu) || (asgSweepAtivo == 2 && !mexeu)) && agora >= invulAte) {
-          hp -= 7; invulAte = agora + 380UL; beep(150, 90);
+          hp -= 7; asgSweepAtivo = 0; invulAte = agora + 2500UL; beep(150, 90);
         }
         asgSeqIdx++;
         asgSeqHora = agora + 850UL;
@@ -9578,7 +9579,7 @@ void jogarSansBoss() {
         }
         bool bateu = (p[i].tipo == 2) ? (abs(p[i].x - sx) < 4 && sy + 3 > p[i].y) : (abs(p[i].x - sx) < 4 && abs(p[i].y - sy) < 4);
         if (bateu && agora >= invulAte) {
-          p[i].ativo = false; hp -= (3 + bossSel / 2); invulAte = agora + (unsigned long)max(300, 520 - bossSel * 30); beep(160, 60);
+          p[i].ativo = false; hp -= (3 + bossSel / 2); invulAte = agora + 2500UL; beep(160, 60);
         }
       }
 

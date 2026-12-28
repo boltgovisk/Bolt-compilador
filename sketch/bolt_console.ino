@@ -2224,7 +2224,8 @@ void iniciarGravadorTela() {
   WiFi.mode(WIFI_STA);
   if (WiFi.status() != WL_CONNECTED) {
     BancoWifiEEPROM banco;
-    if (carregarBancoWifi(banco) && banco.qtd > 0) {
+    carregarBancoWifi(banco);
+    if (banco.qtd > 0) {
       telaLimpa();
       txtAt(6, 16, "LIGANDO GRAVADOR...");
       txtAt(6, 30, banco.redes[0].ssid);

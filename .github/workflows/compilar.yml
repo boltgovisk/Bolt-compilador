@@ -46,18 +46,19 @@ jobs:
 
       - name: Compilar .ino para ESP32 Dev Module
         run: |
-          INO_FILE=$(ls -t sketch/*.ino 2>/dev/null | head -n 1)
-          if [ -z "$INO_FILE" ]; then
-            echo "Erro: nenhum arquivo .ino encontrado em sketch/"
-            exit 1
+          if [ -f "sketch/bolt_console.ino" ]; then
+            mv -f "sketch/bolt_console.ino" "sketch/sketch.ino"
+            echo "Atualizado sketch/sketch.ino com o novo bolt_console.ino"
           fi
 
           SKETCH_DIR="sketch"
-          TARGET_INO="sketch/sketch.ino"
-
-          if [ "$INO_FILE" != "$TARGET_INO" ]; then
-            mv -f "$INO_FILE" "$TARGET_INO"
-            echo "Movido $INO_FILE -> $TARGET_INO"
+          if [ ! -f "$SKETCH_DIR/sketch.ino" ]; then
+            INO_FILE=$(find "$SKETCH_DIR" -maxdepth 1 -name "*.ino" | head -n 1)
+            if [ -z "$INO_FILE" ]; then
+              echo "Erro: nenhum arquivo .ino encontrado em sketch/"
+              exit 1
+            fi
+            mv -f "$INO_FILE" "$SKETCH_DIR/sketch.ino"
           fi
 
           find "$SKETCH_DIR" -maxdepth 1 -name "*.ino" ! -name "sketch.ino" -delete

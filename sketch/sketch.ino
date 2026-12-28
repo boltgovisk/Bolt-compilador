@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v63"
+#define BOLT_VERSAO "v64"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -2225,14 +2225,14 @@ void iniciarGravadorTela() {
   if (WiFi.status() != WL_CONNECTED) {
     BancoWifiEEPROM banco;
     carregarBancoWifi(banco);
-    if (banco.qtd > 0) {
+    for (int i = 0; i < banco.qtd && WiFi.status() != WL_CONNECTED; i++) {
       telaLimpa();
       txtAt(6, 16, "LIGANDO GRAVADOR...");
-      txtAt(6, 30, banco.redes[0].ssid);
+      txtAt(6, 30, banco.redes[i].ssid);
       dispShow();
-      WiFi.begin(banco.redes[0].ssid, banco.redes[0].senha);
+      WiFi.begin(banco.redes[i].ssid, banco.redes[i].senha);
       unsigned long t0 = millis();
-      while (WiFi.status() != WL_CONNECTED && millis() - t0 < 8000UL) {
+      while (WiFi.status() != WL_CONNECTED && millis() - t0 < 5000UL) {
         delay(200);
       }
     }

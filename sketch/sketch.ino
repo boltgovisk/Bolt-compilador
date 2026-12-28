@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v54"
+#define BOLT_VERSAO "v56"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -41,6 +41,16 @@ struct BancoWifiEEPROM {
 };
 #define EEPROM_ADDR_MAGIC 0
 #define EEPROM_ADDR_SYS 3500
+#define EEPROM_ADDR_CUSTOM_SONG 3600
+#define EEPROM_CUSTOM_SONG_MAGIC 0x6A
+
+struct MusicaSalvaEEPROM {
+  uint8_t magic;
+  uint8_t salva;
+  char nome[15];
+  uint8_t nota[16];   // 0=pausa, 1=Do, 2=Re, 3=Mi, 4=Fa, 5=Sol, 6=La, 7=Si
+  uint8_t oitava[16]; // 0=grave(3), 1=normal(4), 2=aguda(5), 3=super aguda(6)
+};
 #define EEPROM_MAGIC_VAL 0x42
 
 #define NOTE_C4  262
@@ -88,7 +98,8 @@ unsigned long irUltimoTempoDir = 0;
 unsigned long irUltimoTempoAcao = 0;
 bool irAtivoDir = false;
 bool irAtivoAcao = false;
-bool somLigado = true;
+bool somLigado = true;      // Efeitos sonoros (beeps, tiros, dano)
+bool musicaLigada = true;   // Musicas de fundo (BGM e Undertale)
 unsigned long ultimaAtividade = 0;
 const unsigned long TEMPO_SLEEP = 60000;
 bool telaDesligadaPorInatividade = false;
@@ -128,7 +139,57 @@ unsigned long tempoBoot = 0;
 bool sairParaMenu = true;
 
 int customSong[16] = {NOTE_C4, NOTE_E4, NOTE_G4, NOTE_C5, 0, NOTE_G4, NOTE_E4, 0, NOTE_A4, NOTE_C5, NOTE_B4, NOTE_A4, NOTE_G4, 0, 0, 0};
-int customSongLen = 14;
+uint8_t customSongNota[16] = {1, 3, 5, 1, 0, 5, 3, 0, 6, 1, 7, 6, 5, 0, 0, 0}; // 0=pausa, 1=Do..7=Si
+uint8_t customSongOitava[16] = {1, 1, 1, 2, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1}; // 0..3 (oitavas 3..6)
+char customSongNome[15] = "Minha Musica";
+bool customSongSalva = false;
+int customSongLen = 16;
+
+// Frequencias base para Do, Re, Mi, Fa, Sol, La, Si em 4 oitavas (3=grave, 4=normal, 5=aguda, 6=super aguda)
+static const uint16_t freqNotasSolfejo[4][7] = {
+  {131, 147, 165, 175, 196, 220, 247}, // Oitava 3 (Grave)
+  {262, 294, 330, 349, 392, 440, 494}, // Oitava 4 (Media)
+  {523, 587, 659, 698, 784, 880, 988}, // Oitava 5 (Aguda)
+  {1047, 1175, 1319, 1397, 1568, 1760, 1976} // Oitava 6 (Super Aguda)
+};
+static const char* nomesNotasSolfejo[8] = {"---", "Do", "Re", "Mi", "Fa", "Sol", "La", "Si"};
+
+void atualizarCustomSongDeSolfejo() {
+  for (int i = 0; i < 16; i++) {
+    uint8_t n = customSongNota[i];
+    uint8_t o = constrain(customSongOitava[i], (uint8_t)0, (uint8_t)3);
+    customSong[i] = (n >= 1 && n <= 7) ? freqNotasSolfejo[o][n - 1] : 0;
+  }
+}
+
+void salvarMusicaCustomEEPROM() {
+  MusicaSalvaEEPROM m;
+  m.magic = EEPROM_CUSTOM_SONG_MAGIC;
+  m.salva = customSongSalva ? 1 : 0;
+  strncpy(m.nome, customSongNome, 14);
+  m.nome[14] = '\0';
+  for (int i = 0; i < 16; i++) {
+    m.nota[i] = customSongNota[i];
+    m.oitava[i] = customSongOitava[i];
+  }
+  EEPROM.put(EEPROM_ADDR_CUSTOM_SONG, m);
+  EEPROM.commit();
+}
+
+void carregarMusicaCustomEEPROM() {
+  MusicaSalvaEEPROM m;
+  EEPROM.get(EEPROM_ADDR_CUSTOM_SONG, m);
+  if (m.magic == EEPROM_CUSTOM_SONG_MAGIC && m.salva == 1) {
+    customSongSalva = true;
+    strncpy(customSongNome, m.nome, 14);
+    customSongNome[14] = '\0';
+    for (int i = 0; i < 16; i++) {
+      customSongNota[i] = (m.nota[i] <= 7) ? m.nota[i] : 0;
+      customSongOitava[i] = (m.oitava[i] <= 3) ? m.oitava[i] : 1;
+    }
+    atualizarCustomSongDeSolfejo();
+  }
+}
 
 // --- BIBLIOTECA DE 35 MUSICAS CHIPTUNE (PROGMEM) + BGM ESTILO MARIO ---
 struct MusicaChiptune {
@@ -199,7 +260,7 @@ void escolherNovaMusicaFundo(bool modoLogica) {
 }
 
 void atualizarMusicaFundo(bool modoLogica = false) {
-  if (!somLigado || emBatalhaUT) return;
+  if (!musicaLigada || telaDesligadaPorInatividade || emBatalhaUT) return;
   unsigned long agora = millis();
   if (agora < sfxAte) return;
   if (agora >= bgmProxNota) {
@@ -418,7 +479,7 @@ void gerenciarArmazenamento(int slot);
 // --- SISTEMA E AUDIO ---
 
 void tocarSom(int pino, int freq, int duracao) {
-  if (!somLigado || freq <= 0) return;
+  if (!somLigado || telaDesligadaPorInatividade || freq <= 0) return;
   sfxAte = millis() + duracao + 30;
   tone(pino, freq, duracao);
   delay(duracao);
@@ -687,7 +748,7 @@ void salvarDadosSistemaEEPROM() {
              (inverterEixoX ? 2 : 0) |
              (inverterEixoY ? 4 : 0) |
              (somLigado ? 8 : 0) |
-             (codigoSecretoUsado ? 16 : 0) | (controlePrincipalP2 ? 32 : 0);
+             (codigoSecretoUsado ? 16 : 0) | (controlePrincipalP2 ? 32 : 0) | (musicaLigada ? 64 : 0);
   d.irCima = irCima;
   d.irBaixo = irBaixo;
   d.irEsq = irEsq;
@@ -739,6 +800,7 @@ void carregarDadosSistemaEEPROM() {
   somLigado = (d.flags2 & 8) != 0;
   codigoSecretoUsado = (d.flags2 & 16) != 0;
   controlePrincipalP2 = (d.flags2 & 32) != 0;
+  musicaLigada = (d.flags2 & 64) != 0;
   irCima = d.irCima;
   irBaixo = d.irBaixo;
   irEsq = d.irEsq;
@@ -761,6 +823,7 @@ void carregarDadosSistemaEEPROM() {
   temaInvertidoAtivo = (d.flags3 & 4) != 0;
   mira3DDesbloqueada = (d.flags3 & 8) != 0;
   display.invertDisplay(temaInvertidoAtivo);
+  carregarMusicaCustomEEPROM();
 }
 
 void formatarEEPROM() {
@@ -869,6 +932,7 @@ void verificarInatividade() {
     return;
   }
   if (millis() - ultimaAtividade > TEMPO_SLEEP && !telaDesligadaPorInatividade) {
+    noTone(pinoBuzzer);
     display.ssd1306_command(SSD1306_DISPLAYOFF);
     telaDesligadaPorInatividade = true;
   }
@@ -912,35 +976,201 @@ void mostrarTutorialComScroll(const char* titulo, const char* texto) {
 
 void jogarEditorDeMusica() {
   int notaAtualIdx = 0;
+  const char* nomesOitava[4] = {"Grave", "Media", "Aguda", "Super"};
   while (true) {
     verificarInatividade();
-    if (botaoBPressionado()) { beep(380, 40); delay(200); return; }
-    int dir = lerDirecaoJoystick();
-    if (dir == 0) { customSong[notaAtualIdx] += 20; beep(customSong[notaAtualIdx], 80); esperarVoltarAoCentro(); }
-    if (dir == 2) { customSong[notaAtualIdx] = max(0, customSong[notaAtualIdx] - 20); beep(customSong[notaAtualIdx], 80); esperarVoltarAoCentro(); }
-    if (dir == 1) { notaAtualIdx = (notaAtualIdx + 1) % 16; beep(600, 20); esperarVoltarAoCentro(); }
-    if (dir == 3) { notaAtualIdx = (notaAtualIdx - 1 + 16) % 16; beep(520, 20); esperarVoltarAoCentro(); }
-    if (botaoAPressionado() || botao8Pressionado()) {
-      for (int i = 0; i < customSongLen; i++) if (customSong[i] > 0) beep(customSong[i], 120);
-      while (botaoAPressionado() || botao8Pressionado()) delay(10);
+    processarControleP2();
+    if (btnB()) {
+      while (btnB()) delay(10);
+      // Pergunta se deseja salvar a musica
+      int optSalvar = 0; // 0 = SIM, 1 = NAO
+      while (true) {
+        verificarInatividade();
+        processarControleP2();
+        int ds = lerDirecaoJoystick();
+        if (ds == 3 || ds == 1 || p2Esq || p2Dir || btn8()) {
+          optSalvar = 1 - optSalvar;
+          beep(560, 20);
+          esperarVoltarAoCentro();
+          while (btn8()) delay(10);
+        }
+        if (btnB()) {
+          while (btnB()) delay(10);
+          return;
+        }
+        if (btnA()) {
+          while (btnA()) delay(10);
+          if (optSalvar == 0) {
+            String nomeM = customSongSalva ? String(customSongNome) : String("");
+            if (digitarTextoOLED("NOME DA MUSICA:", nomeM)) {
+              nomeM.trim();
+              if (nomeM.length() == 0) nomeM = "Minha Musica";
+              strncpy(customSongNome, nomeM.c_str(), 14);
+              customSongNome[14] = '\0';
+              customSongSalva = true;
+              atualizarCustomSongDeSolfejo();
+              salvarMusicaCustomEEPROM();
+              telaLimpa();
+              txtAt(10, 20, "SALVA NA JUKEBOX!");
+              curAt(10, 36); display.print(customSongNome);
+              dispShow();
+              beep2(988, 70, 1319, 120);
+              delay(1100);
+            }
+          }
+          return;
+        }
+        telaLimpa();
+        txtAt(12, 8, "SALVAR MUSICA?");
+        txtAt(8, 22, "Vai para a Jukebox!");
+        strAt(16, 44, optSalvar == 0 ? "> [SIM]" : "  [SIM]");
+        strAt(74, 44, optSalvar == 1 ? "> [NAO]" : "  [NAO]");
+        showDelay(20);
+      }
     }
+
+    int dir = lerDirecaoJoystick();
+    if (dir == 0 || p2Cima) {
+      customSongNota[notaAtualIdx] = (customSongNota[notaAtualIdx] + 1) % 8;
+      atualizarCustomSongDeSolfejo();
+      if (customSong[notaAtualIdx] > 0) beep(customSong[notaAtualIdx], 90);
+      else beep(180, 25);
+      esperarVoltarAoCentro();
+    }
+    if (dir == 2 || p2Baixo) {
+      customSongNota[notaAtualIdx] = (customSongNota[notaAtualIdx] + 7) % 8;
+      atualizarCustomSongDeSolfejo();
+      if (customSong[notaAtualIdx] > 0) beep(customSong[notaAtualIdx], 90);
+      else beep(180, 25);
+      esperarVoltarAoCentro();
+    }
+    if (dir == 1 || p2Dir) { notaAtualIdx = (notaAtualIdx + 1) % 16; beep(600, 18); esperarVoltarAoCentro(); }
+    if (dir == 3 || p2Esq) { notaAtualIdx = (notaAtualIdx + 15) % 16; beep(520, 18); esperarVoltarAoCentro(); }
+
+    if (btnA() || btn8()) {
+      unsigned long tIniPress = millis();
+      bool segurouOuvir = false;
+      while (btnA() || btn8()) {
+        processarControleP2();
+        if (millis() - tIniPress >= 1300UL) {
+          segurouOuvir = true;
+          break;
+        }
+        delay(10);
+      }
+
+      if (segurouOuvir) {
+        // Espera soltar o botao antes de comecar a tocar
+        while (btnA() || btn8()) { processarControleP2(); delay(10); }
+
+        // Monta a sequencia de texto: ex. "Do-0.2s-Re-0.1s-Mi"
+        const unsigned long passoMs = 165UL;
+        String seqTxt = "";
+        int i = 0;
+        while (i < 16) {
+          if (customSongNota[i] > 0) {
+            if (seqTxt.length() > 0) seqTxt += "-";
+            seqTxt += nomesNotasSolfejo[customSongNota[i]];
+            i++;
+          } else {
+            int pCnt = 0;
+            while (i < 16 && customSongNota[i] == 0) { pCnt++; i++; }
+            if (seqTxt.length() > 0 && i < 16) {
+              float seg = (pCnt * passoMs) / 1000.0f;
+              seqTxt += "-";
+              seqTxt += String(seg, 1);
+              seqTxt += "s";
+            }
+          }
+        }
+        if (seqTxt.length() == 0) seqTxt = "(sem notas)";
+
+        // Toca a musica e mostra nota por nota na tela
+        for (int n = 0; n < 16; n++) {
+          verificarInatividade();
+          processarControleP2();
+          if (btnB() || telaDesligadaPorInatividade) {
+            noTone(pinoBuzzer);
+            while (btnB()) delay(10);
+            break;
+          }
+
+          int freq = customSong[n];
+          if (musicaLigada && freq > 0) tone(pinoBuzzer, freq, 140);
+          else noTone(pinoBuzzer);
+
+          telaLimpa();
+          txtAt(0, 0, "TOCANDO NOTAS ");
+          display.print(n + 1); prTxt("/16");
+          lnH(0, 9, 128);
+
+          // Nota atual em destaque
+          display.setTextSize(2);
+          curAt(4, 15);
+          if (customSongNota[n] > 0) {
+            display.print(nomesNotasSolfejo[customSongNota[n]]);
+          } else {
+            prTxt("...");
+          }
+          display.setTextSize(1);
+          curAt(76, 19);
+          if (customSongNota[n] > 0) {
+            display.print(freq); prTxt("Hz");
+          } else {
+            prTxt("Pausa");
+          }
+
+          // Linha da sequencia completa: ex. Do-0.2s-Re-0.1s-Mi
+          lnH(0, 35, 128);
+          curAt(0, 40);
+          if (seqTxt.length() > 21) {
+            int offset = constrain((n * (int)(seqTxt.length() - 21)) / 15, 0, (int)(seqTxt.length() - 21));
+            display.print(seqTxt.substring(offset, offset + 21));
+          } else {
+            display.print(seqTxt);
+          }
+          txtAt(0, 55, "[B] Parar");
+          dispShow();
+
+          unsigned long tNota = millis();
+          while (millis() - tNota < passoMs) {
+            processarControleP2();
+            if (btnB()) break;
+            delay(5);
+          }
+        }
+        noTone(pinoBuzzer);
+      } else {
+        // Toque curto -> muda o Tom / Oitava (Grave -> Media -> Aguda -> Super)
+        customSongOitava[notaAtualIdx] = (customSongOitava[notaAtualIdx] + 1) % 4;
+        atualizarCustomSongDeSolfejo();
+        if (customSong[notaAtualIdx] > 0) beep(customSong[notaAtualIdx], 90);
+        else beep(420, 30);
+      }
+    }
+
     telaLimpa();
     txtAt(0, 0, "EDITOR DE MUSICA");
-    txtAt(0, 22, "Nota "); display.print(notaAtualIdx + 1);
-    prTxt("/16: "); display.print(customSong[notaAtualIdx]); prTxt("Hz");
-    txtAt(0, 46, "[A/8] Tocar | [B] Sair");
+    lnH(0, 9, 128);
+    txtAt(0, 13, "Passo: "); display.print(notaAtualIdx + 1); prTxt("/16");
+    txtAt(0, 25, "Nota:  "); display.print(nomesNotasSolfejo[customSongNota[notaAtualIdx]]);
+    if (customSong[notaAtualIdx] > 0) {
+      prTxt(" ("); display.print(customSong[notaAtualIdx]); prTxt("Hz)");
+    }
+    txtAt(0, 37, "Tom:   "); display.print(nomesOitava[customSongOitava[notaAtualIdx]]);
+    txtAt(0, 52, "C:Tom 1.3s:Ver B:Sair");
     showDelay(20);
   }
 }
 
 void menuJukebox() {
-  const int totalItens = 36; // 35 musicas + 1 Editor de Musica
   const int visiveis = 4;
   int faixaSel = 0;
   int primeiroVisivel = 0;
 
   while (true) {
     verificarInatividade();
+    int totalItens = customSongSalva ? 37 : 36; // 35 musicas + Editor + (1 musica salva)
     int dir = lerDirecaoJoystick();
     if (dir == 2) { faixaSel = (faixaSel + 1) % totalItens; beep(580, 20); esperarVoltarAoCentro(); }
     if (dir == 0) { faixaSel = (faixaSel - 1 + totalItens) % totalItens; beep(640, 20); esperarVoltarAoCentro(); }
@@ -959,6 +1189,31 @@ void menuJukebox() {
       while (botaoAPressionado() || botao8Pressionado()) delay(10);
       if (faixaSel == 35) {
         jogarEditorDeMusica();
+      } else if (faixaSel == 36 && customSongSalva) {
+        telaLimpa();
+        txtAt(0, 2, "SUA MUSICA:");
+        lnH(0, 12, 128);
+        curAt(4, 26); display.print(customSongNome);
+        txtAt(16, 48, "[B] Parar musica");
+        dispShow();
+        for (int rep = 0; rep < 3; rep++) {
+          bool parou = false;
+          for (int n = 0; n < 16; n++) {
+            verificarInatividade();
+            if (botaoBPressionado() || telaDesligadaPorInatividade) { parou = true; break; }
+            int freq = customSong[n];
+            if (musicaLigada && freq > 0) tone(pinoBuzzer, freq, 140);
+            else noTone(pinoBuzzer);
+            unsigned long tNota = millis();
+            while (millis() - tNota < 165) {
+              if (botaoBPressionado()) { parou = true; break; }
+              delay(5);
+            }
+            if (parou) break;
+          }
+          if (parou) { noTone(pinoBuzzer); while (botaoBPressionado()) delay(10); break; }
+        }
+        noTone(pinoBuzzer);
       } else {
         // Toca a musica selecionada da Jukebox (B para parar)
         const char* nomeM = (const char*)pgm_read_ptr(&jukeboxSongs[faixaSel].nome);
@@ -973,9 +1228,10 @@ void menuJukebox() {
         for (int rep = 0; rep < 2; rep++) {
           bool parou = false;
           for (int n = 0; n < 24; n++) {
-            if (botaoBPressionado()) { parou = true; break; }
+            verificarInatividade();
+            if (botaoBPressionado() || telaDesligadaPorInatividade) { parou = true; break; }
             uint16_t freq = pgm_read_word(&jbFreqTab[pgm_read_byte(&jukeboxSongs[faixaSel].notas[n])]);
-            if (somLigado && freq > 0) tone(pinoBuzzer, freq, max(30, (int)tempoM - 20));
+            if (musicaLigada && freq > 0) tone(pinoBuzzer, freq, max(30, (int)tempoM - 20));
             else noTone(pinoBuzzer);
             unsigned long tNota = millis();
             while (millis() - tNota < tempoM) {
@@ -995,7 +1251,7 @@ void menuJukebox() {
     }
 
     telaLimpa();
-    txtAt(0, 0, "JUKEBOX "); display.print(faixaSel + 1); prTxt("/36");
+    txtAt(0, 0, "JUKEBOX "); display.print(faixaSel + 1); prTxt("/"); display.print(totalItens);
     lnH(0, 10, 128);
 
     for (int k = 0; k < visiveis; k++) {
@@ -1004,6 +1260,8 @@ void menuJukebox() {
       strAt(2, 14 + k * 12, faixaSel == idxM ? ">" : " ");
       if (idxM == 35) {
         prTxt("Editor de Musica");
+      } else if (idxM == 36 && customSongSalva) {
+        display.print(customSongNome);
       } else {
         const char* nomeM = (const char*)pgm_read_ptr(&jukeboxSongs[idxM].nome);
         display.print(nomeM);
@@ -1887,10 +2145,10 @@ void configurarControleIR() {
   beep(520, 70);
   delay(700);
 
-  const char* nomesPasso[11] = {"CIMA", "BAIXO", "ESQUERDA", "DIREITA", "BOTAO A", "BOTAO B", "BOTAO 8", "TECLA 1", "TECLA 2", "TECLA 3", "TECLA 4"};
-  uint32_t* destinos[11] = {&irCima, &irBaixo, &irEsq, &irDir, &irBotaoA, &irBotaoB, &irBotao8, &irBotao1, &irBotao2, &irBotao3, &irBotao4};
+  const char* nomesPasso[7] = {"CIMA", "BAIXO", "ESQUERDA", "DIREITA", "BOTAO A", "BOTAO B", "BOTAO 8"};
+  uint32_t* destinos[7] = {&irCima, &irBaixo, &irEsq, &irDir, &irBotaoA, &irBotaoB, &irBotao8};
 
-  for (int i = 0; i < 11; i++) {
+  for (int i = 0; i < 7; i++) {
     // Limpa qualquer sinal antigo no buffer
     while (IrReceiver.decode()) { IrReceiver.resume(); delay(10); }
 
@@ -1939,7 +2197,7 @@ void configurarControleIR() {
 
 void rodarMenuConfiguracoes() {
   int opcaoConfig = 0, primeiroVisivel = 0;
-  const int totalOpcoes = 8, visiveis = 4;
+  const int totalOpcoes = 9, visiveis = 4;
   while (true) {
     verificarInatividade();
     int direcao = lerDirecaoJoystick();
@@ -1957,26 +2215,28 @@ void rodarMenuConfiguracoes() {
       if (i >= totalOpcoes) break;
       strAt(4, 16 + (k * 12), opcaoConfig == i ? "> " : "  ");
       if (i == 0) { prTxt("Som: "); display.print(somLigado ? "ON" : "OFF"); }
-      else if (i == 1) { prTxt("Inv. X: "); display.print(inverterEixoX ? "SIM" : "NAO"); }
-      else if (i == 2) { prTxt("Norm. Y: "); display.print(inverterEixoY ? "SIM" : "NAO"); }
-      else if (i == 3) prTxt("Atualizar Wi-Fi");
-      else if (i == 4) prTxt("Controle IR (P2)");
-      else if (i == 5) { prTxt("Principal: "); display.print(controlePrincipalP2 ? "P2 (TV)" : "P1"); }
-      else if (i == 6) prTxt("Resetar EEPROM");
-      else if (i == 7) prTxt("Voltar");
+      else if (i == 1) { prTxt("Musica: "); display.print(musicaLigada ? "ON" : "OFF"); }
+      else if (i == 2) { prTxt("Inv. X: "); display.print(inverterEixoX ? "SIM" : "NAO"); }
+      else if (i == 3) { prTxt("Norm. Y: "); display.print(inverterEixoY ? "SIM" : "NAO"); }
+      else if (i == 4) prTxt("Atualizar Wi-Fi");
+      else if (i == 5) prTxt("Controle IR (P2)");
+      else if (i == 6) { prTxt("Principal: "); display.print(controlePrincipalP2 ? "P2 (TV)" : "P1"); }
+      else if (i == 7) prTxt("Resetar EEPROM");
+      else if (i == 8) prTxt("Voltar");
     }
     dispShow();
 
     if (btnA()) {
       delay(150); while (botaoAPressionado()) delay(10);
       if (opcaoConfig == 0) { somLigado = !somLigado; salvarDadosSistemaEEPROM(); if (somLigado) beep(880, 60); }
-      else if (opcaoConfig == 1) { inverterEixoX = !inverterEixoX; salvarDadosSistemaEEPROM(); beep(760, 40); }
-      else if (opcaoConfig == 2) { inverterEixoY = !inverterEixoY; salvarDadosSistemaEEPROM(); beep(760, 40); }
-      else if (opcaoConfig == 3) { beep(820, 40); modoAtualizarWiFi(); }
-      else if (opcaoConfig == 4) { beep(820, 40); configurarControleIR(); }
-      else if (opcaoConfig == 5) { controlePrincipalP2 = !controlePrincipalP2; beep(860, 40); salvarDadosSistemaEEPROM(); }
-      else if (opcaoConfig == 6) { beep(640, 40); confirmarResetEEPROM(); }
-      else if (opcaoConfig == 7) { beep(380, 40); return; }
+      else if (opcaoConfig == 1) { musicaLigada = !musicaLigada; if (!musicaLigada) noTone(pinoBuzzer); salvarDadosSistemaEEPROM(); beep(760, 40); }
+      else if (opcaoConfig == 2) { inverterEixoX = !inverterEixoX; salvarDadosSistemaEEPROM(); beep(760, 40); }
+      else if (opcaoConfig == 3) { inverterEixoY = !inverterEixoY; salvarDadosSistemaEEPROM(); beep(760, 40); }
+      else if (opcaoConfig == 4) { beep(820, 40); modoAtualizarWiFi(); }
+      else if (opcaoConfig == 5) { beep(820, 40); configurarControleIR(); }
+      else if (opcaoConfig == 6) { controlePrincipalP2 = !controlePrincipalP2; beep(860, 40); salvarDadosSistemaEEPROM(); }
+      else if (opcaoConfig == 7) { beep(640, 40); confirmarResetEEPROM(); }
+      else if (opcaoConfig == 8) { beep(380, 40); return; }
     }
     delay(10);
   }
@@ -6942,7 +7202,7 @@ void abrirMiniYouTube() {
 struct NotaUT { uint16_t freq; uint16_t durMs; };
 
 void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxNota) {
-  if (!somLigado) return;
+  if (!musicaLigada || telaDesligadaPorInatividade) return;
   unsigned long agora = millis();
   if (agora < sfxAte || agora < proxNota) return;
 
@@ -7915,8 +8175,12 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
         }
       }
       if (ag >= invulAte || ((ag / 60) & 1)) flR((int)sx - 1, (int)sy - 1, 3, 3);
-      txtAt(0, 56, "HP "); display.print(hp);
-      strAt(52, 56, azul ? "ALMA:AZUL" : "ALMA:VERM.");
+      txtAt(0, 56, "HP");
+      drR(14, 57, 24, 6);
+      int wHpS = max(0, (hp * 22) / maxHp);
+      if (wHpS > 0) flR(15, 58, wHpS, 4);
+      curAt(40, 56); display.print(hp);
+      strAt(66, 56, azul ? "ALMA:AZUL" : "ALMA:VERM.");
       dispShow();
       esperarFrameMillis(26);
     }
@@ -8323,8 +8587,12 @@ void jogarSansBoss() {
         else lnV(isx - 7, isy - 5, 11);
       }
       if (agora >= invulAte || ((agora / 80) & 1)) flR((int)sx - 1, (int)sy - 1, 3, 3);
-      txtAt(0, 56, "HP "); display.print(hp);
-      strAt(52, 56, almaVerde ? "ALMA:VERDE" : (almaAzul ? "ALMA:AZUL" : (almaAmarela ? "ALMA:AMAR." : "ALMA:VERM.")));
+      txtAt(0, 56, "HP");
+      drR(14, 57, 24, 6);
+      int wHpB = max(0, (hp * 22) / maxHp);
+      if (wHpB > 0) flR(15, 58, wHpB, 4);
+      curAt(40, 56); display.print(hp);
+      strAt(62, 56, almaVerde ? "ALMA:VERDE" : (almaAzul ? "ALMA:AZUL" : (almaAmarela ? "ALMA:AMAR." : "ALMA:VERM.")));
       dispShow();
       esperarFrameMillis(28);
     }

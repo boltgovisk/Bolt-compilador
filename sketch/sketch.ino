@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v64"
+#define BOLT_VERSAO "v65"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -7778,7 +7778,38 @@ void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxN
   const NotaUT* tab = mHeartache;
   int tam = 13;
 
+  // Last Breath (3 fases com musicas distintas!)
+  static const NotaUT mLB1[] PROGMEM = {
+    // Fase 1: "Not a Slacker Anymore" — tema calmo/melancolico + virada
+    {294,140},{0,40},{294,140},{0,40},{587,220},{0,40},{440,260},{0,70},
+    {415,150},{0,30},{392,180},{0,30},{349,220},{0,30},{294,150},{349,150},{392,220},{0,60},
+    {262,140},{0,40},{262,140},{0,40},{587,220},{0,40},{440,260},{0,70},
+    {415,150},{0,30},{392,180},{0,30},{349,220},{0,30},{294,150},{349,150},{392,240},{0,120},
+    {247,140},{0,40},{247,140},{0,40},{587,220},{0,40},{440,260},{0,70},
+    {415,150},{0,30},{392,180},{0,30},{349,260},{0,40},{440,220},{392,220},{349,300},{0,100}
+  };
+  static const NotaUT mLB2[] PROGMEM = {
+    // Fase 2: "The Slaughter Continues" — rapido, agressivo e tenso!
+    {294,95},{294,95},{587,120},{440,140},{415,100},{392,110},{349,120},{294,95},{349,95},{392,120},
+    {262,95},{262,95},{587,120},{440,140},{415,100},{392,110},{349,120},{294,95},{349,95},{392,120},
+    {349,95},{392,95},{440,110},{523,120},{466,100},{440,110},{392,120},{349,100},{330,110},{294,130},
+    {587,95},{554,95},{523,95},{494,95},{466,95},{440,120},{415,110},{392,110},{349,110},{440,180},{0,60}
+  };
+  static const NotaUT mLB3[] PROGMEM = {
+    // Fase 3: "An Enigmatic Encounter" — Gaster sombrio, grave e epico!
+    {147,190},{0,30},{220,170},{0,30},{233,180},{0,30},{220,210},{0,50},
+    {147,190},{0,30},{294,170},{0,30},{277,180},{0,30},{233,210},{0,50},
+    {165,160},{196,160},{220,180},{262,180},{233,180},{220,180},{196,180},{175,240},{0,60},
+    {147,120},{220,120},{294,120},{349,160},{330,140},{294,160},{277,200},{220,240},{0,80},
+    {110,220},{147,200},{165,200},{175,220},{196,220},{220,260},{0,90}
+  };
+
   if (bossId == 7) { tab = mSans; tam = 111; }
+  else if (bossId == 9) {
+    if (faseMus <= 1) { tab = mLB1; tam = (int)(sizeof(mLB1) / sizeof(mLB1[0])); }
+    else if (faseMus == 2) { tab = mLB2; tam = (int)(sizeof(mLB2) / sizeof(mLB2[0])); }
+    else { tab = mLB3; tam = (int)(sizeof(mLB3) / sizeof(mLB3[0])); }
+  }
   else if (bossId == 8) { tab = mOnceUpon; tam = 14; }
   else if (bossId == 0) {
     if (faseMus == 1) { tab = mFallenDown; tam = 14; }
@@ -8673,7 +8704,7 @@ void jogarSansLastBreath(int &musPasso, unsigned long &musProx) {
     int menuSel = 0;
     while (true) {
       processarControleP2();
-      utAtualizarMusica(7, 0, musPasso, musProx);
+      utAtualizarMusica(9, fase, musPasso, musProx);
       if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
 
       int d = lerDirecaoJoystick();
@@ -8681,7 +8712,7 @@ void jogarSansLastBreath(int &musPasso, unsigned long &musProx) {
       if (d == 3 || p2Esq) { menuSel = (menuSel + 3) % 4; beep(540, 15); esperarVoltarAoCentro(); }
 
       if (btnA() || btn8()) {
-        while (btnA() || btn8()) { processarControleP2(); utAtualizarMusica(7, 0, musPasso, musProx); delay(10); }
+        while (btnA() || btn8()) { processarControleP2(); utAtualizarMusica(9, fase, musPasso, musProx); delay(10); }
         beep(880, 30);
         break;
       }
@@ -8726,7 +8757,7 @@ void jogarSansLastBreath(int &musPasso, unsigned long &musProx) {
             txtAt(10, 42, "FASE 2: EU CONTINUO!");
             showDelay(85);
           }
-          fase = 2; hitsNaFase = 0;
+          fase = 2; hitsNaFase = 0; musPasso = 0; musProx = 0;
           msgLB = "ainda nao acabou...";
           continue;
         } else if (fase == 2) {
@@ -8741,7 +8772,7 @@ void jogarSansLastBreath(int &musPasso, unsigned long &musProx) {
             if (somLigado) tone(pinoBuzzer, 140 + (f % 4) * 55, 40);
             showDelay(95);
           }
-          fase = 3; hitsNaFase = 0;
+          fase = 3; hitsNaFase = 0; musPasso = 0; musProx = 0;
           hp = min(maxHp, hp + 20);
           msgLB = "O FIM COMECA AGORA.";
           continue;
@@ -8797,7 +8828,7 @@ void jogarSansLastBreath(int &musPasso, unsigned long &musProx) {
 
     while (millis() < fimTurno) {
       processarControleP2();
-      utAtualizarMusica(7, 0, musPasso, musProx);
+      utAtualizarMusica(9, fase, musPasso, musProx);
       unsigned long ag = millis();
       if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
 

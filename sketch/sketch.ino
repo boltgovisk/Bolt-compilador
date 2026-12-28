@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v52"
+#define BOLT_VERSAO "v54"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -184,6 +184,7 @@ int bgmIdx = 0;
 int bgmLoopsNaFaixa = 0;
 unsigned long bgmProxNota = 0;
 unsigned long sfxAte = 0;
+bool emBatalhaUT = false;
 
 void pararMusicaFundo() {
   noTone(pinoBuzzer);
@@ -198,7 +199,7 @@ void escolherNovaMusicaFundo(bool modoLogica) {
 }
 
 void atualizarMusicaFundo(bool modoLogica = false) {
-  if (!somLigado) return;
+  if (!somLigado || emBatalhaUT) return;
   unsigned long agora = millis();
   if (agora < sfxAte) return;
   if (agora >= bgmProxNota) {
@@ -532,6 +533,7 @@ void esperarFrameMillis(unsigned long ms) {
   unsigned long inicio = millis();
   while (millis() - inicio < ms) {
     processarControleP2();
+    verificarInatividade();
     atualizarMusicaFundo(true);
     yield();
   }
@@ -636,6 +638,8 @@ void processarControleP2() {
     p2BotaoA = p2BotaoB = p2Botao8 = p2Botao1 = p2Botao2 = p2Botao3 = p2Botao4 = false;
     irAtivoAcao = false;
   }
+
+  verificarInatividade();
 }
 
 struct DadosSistema {
@@ -879,6 +883,7 @@ void mostrarTutorialComScroll(const char* titulo, const char* texto) {
   int maxScroll = max(0, totalLinhas - 5);
 
   while (true) {
+    verificarInatividade();
     int direcao = lerDirecaoJoystick();
     if (direcao == 2 && scrollLinha < maxScroll) { scrollLinha++; beep(500, 15); esperarVoltarAoCentro(); }
     if (direcao == 0 && scrollLinha > 0) { scrollLinha--; beep(550, 15); esperarVoltarAoCentro(); }
@@ -908,6 +913,7 @@ void mostrarTutorialComScroll(const char* titulo, const char* texto) {
 void jogarEditorDeMusica() {
   int notaAtualIdx = 0;
   while (true) {
+    verificarInatividade();
     if (botaoBPressionado()) { beep(380, 40); delay(200); return; }
     int dir = lerDirecaoJoystick();
     if (dir == 0) { customSong[notaAtualIdx] += 20; beep(customSong[notaAtualIdx], 80); esperarVoltarAoCentro(); }
@@ -934,6 +940,7 @@ void menuJukebox() {
   int primeiroVisivel = 0;
 
   while (true) {
+    verificarInatividade();
     int dir = lerDirecaoJoystick();
     if (dir == 2) { faixaSel = (faixaSel + 1) % totalItens; beep(580, 20); esperarVoltarAoCentro(); }
     if (dir == 0) { faixaSel = (faixaSel - 1 + totalItens) % totalItens; beep(640, 20); esperarVoltarAoCentro(); }
@@ -1164,6 +1171,7 @@ void abrirLojaItens() {
 void confirmarResetEEPROM() {
   int confirmacao = 0;
   while (true) {
+    verificarInatividade();
     int direcao = lerDirecaoJoystick();
     if (direcao == 3 || direcao == 1 || p2Esq || p2Dir || botao8Pressionado()) {
       confirmacao = 1 - confirmacao; beep(550, 25); esperarVoltarAoCentro(); while (botao8Pressionado()) delay(10);
@@ -1194,6 +1202,7 @@ bool digitarTextoOLED(const char* titulo, String &saida) {
   int sel = 0;
 
   while (true) {
+    verificarInatividade();
     int dir = lerDirecaoJoystick();
     if (dir == 1) { sel = (sel + 1) % totalOpts; beep(560, 15); esperarVoltarAoCentro(); }
     if (dir == 3) { sel = (sel - 1 + totalOpts) % totalOpts; beep(500, 15); esperarVoltarAoCentro(); }
@@ -1932,6 +1941,7 @@ void rodarMenuConfiguracoes() {
   int opcaoConfig = 0, primeiroVisivel = 0;
   const int totalOpcoes = 8, visiveis = 4;
   while (true) {
+    verificarInatividade();
     int direcao = lerDirecaoJoystick();
     if (direcao == 2) { opcaoConfig = (opcaoConfig + 1) % totalOpcoes; beep(560, 20); esperarVoltarAoCentro(); }
     if (direcao == 0) { opcaoConfig = (opcaoConfig - 1 + totalOpcoes) % totalOpcoes; beep(620, 20); esperarVoltarAoCentro(); }
@@ -1973,6 +1983,7 @@ void rodarMenuConfiguracoes() {
 }
 
 void rodarMenuNaTela() {
+  emBatalhaUT = false;
   pararMusicaFundo();
   emSubmenu = false;
   categoriaSelecionada = 0;
@@ -7765,6 +7776,21 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
         msgSans = "Sans nao quer conversar.";
       }
     }
+    if (menuSel != 0) {
+      telaLimpa();
+      utDesenharBoss(7, 57, 2, (ataquesFeitos >= 6) ? 2 : 0, 0);
+      drR(2, 16, 124, 28);
+      curAt(6, 24); display.print(msgSans);
+      txtAt(0, 56, "HP "); display.print(hp);
+      dispShow();
+      unsigned long tMsg = millis();
+      while (millis() - tMsg < 1300UL) {
+        processarControleP2();
+        utAtualizarMusica(7, 0, musPasso, musProx);
+        if (btnA() || btn8()) { while (btnA() || btn8()) delay(10); break; }
+        delay(10);
+      }
+    }
 
     // --- TURNO DO SANS (FASE 1 vs FASE 2 com Blackout + Gaster Blasters!) ---
     const int bx = 24, by = 18, bw = 80, bh = 38;
@@ -7832,10 +7858,15 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
         ultSpawn = ag;
         for (int i = 0; i < 10; i++) {
           if (!p[i].ativo) {
-            p[i].ativo = true; p[i].tipo = 0;
+            p[i].ativo = true;
+            p[i].tipo = (!azul && random(0, 2) == 0) ? 1 : 0; // 0=chao, 1=teto (alma vermelha!)
             bool daDir = (random(0, 2) == 0);
             p[i].x = daDir ? (bx + bw - 3) : (bx + 2);
-            p[i].y = by + bh - random(9, 16);
+            if (p[i].tipo == 0) {
+              p[i].y = by + bh - random(9, 16);
+            } else {
+              p[i].y = by + 1 + random(9, 16); // altura do osso vindo do teto
+            }
             p[i].vx = daDir ? (fase2 ? -2.6f : -2.1f) : (fase2 ? 2.6f : 2.1f);
             p[i].vy = 0;
             break;
@@ -7851,7 +7882,8 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
         if (!p[i].ativo) continue;
         p[i].x += p[i].vx;
         if (p[i].x < bx || p[i].x > bx + bw - 2) { p[i].ativo = false; continue; }
-        if (abs(p[i].x - sx) < 4 && sy + 3 > p[i].y && ag >= invulAte) {
+        bool hitOsso = (p[i].tipo == 0) ? (sy + 3 > p[i].y) : (sy - 1 < p[i].y);
+        if (abs(p[i].x - sx) < 4 && hitOsso && ag >= invulAte) {
           hp -= 4; invulAte = ag + 200UL; beep(160, 35);
         }
       }
@@ -7864,7 +7896,6 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
 
       telaLimpa();
       utDesenharBoss(7, 57, 2, 1, 0);
-      txtAt(0, 0, "HP:"); display.print(hp);
       drR(bx, by, bw, bh);
 
       if (blasterAviso) {
@@ -7877,9 +7908,15 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
 
       for (int i = 0; i < 10; i++) {
         if (!p[i].ativo) continue;
-        flR((int)p[i].x, (int)p[i].y, 3, (by + bh - 1) - (int)p[i].y);
+        if (p[i].tipo == 0) {
+          flR((int)p[i].x, (int)p[i].y, 3, (by + bh - 1) - (int)p[i].y);
+        } else {
+          flR((int)p[i].x, by + 1, 3, (int)p[i].y - (by + 1));
+        }
       }
       if (ag >= invulAte || ((ag / 60) & 1)) flR((int)sx - 1, (int)sy - 1, 3, 3);
+      txtAt(0, 56, "HP "); display.print(hp);
+      strAt(52, 56, azul ? "ALMA:AZUL" : "ALMA:VERM.");
       dispShow();
       esperarFrameMillis(26);
     }
@@ -7891,6 +7928,7 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
 // =========================================================================
 void jogarSansBoss() {
   pararMusicaFundo();
+  emBatalhaUT = true;
 
   const char* nomesBoss[8] = {
     "1. Toriel",
@@ -8120,6 +8158,21 @@ void jogarSansBoss() {
         msgTopo = "Ainda nao quer paz!";
       }
     }
+    if (menuSel != 0) {
+      telaLimpa();
+      utDesenharBoss(bossSel, 57, 2, podePoupar ? 3 : 0, 0);
+      drR(2, 16, 124, 28);
+      curAt(6, 24); display.print(msgTopo);
+      txtAt(0, 56, "HP "); display.print(hp);
+      dispShow();
+      unsigned long tMsg = millis();
+      while (millis() - tMsg < 1300UL) {
+        processarControleP2();
+        utAtualizarMusica(bossSel, faseMus, musPasso, musProx);
+        if (btnA() || btn8()) { while (btnA() || btn8()) delay(10); break; }
+        delay(10);
+      }
+    }
 
     // --- TURNO DO BOSS ---
     turno++;
@@ -8251,7 +8304,6 @@ void jogarSansBoss() {
 
       telaLimpa();
       utDesenharBoss(bossSel, 57, 2, 1, 0);
-      txtAt(0, 0, "HP:"); display.print(hp);
       if (asgoreSweep > 0 && !asgoreSweepFeito) {
         strAt(76, 0, asgoreSweep == 1 ? "AZUL:PARE" : "LAR:MOVA!");
       }
@@ -8271,6 +8323,8 @@ void jogarSansBoss() {
         else lnV(isx - 7, isy - 5, 11);
       }
       if (agora >= invulAte || ((agora / 80) & 1)) flR((int)sx - 1, (int)sy - 1, 3, 3);
+      txtAt(0, 56, "HP "); display.print(hp);
+      strAt(52, 56, almaVerde ? "ALMA:VERDE" : (almaAzul ? "ALMA:AZUL" : (almaAmarela ? "ALMA:AMAR." : "ALMA:VERM.")));
       dispShow();
       esperarFrameMillis(28);
     }

@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v84"
+#define BOLT_VERSAO "v87"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -8115,12 +8115,134 @@ void geminiEnviarPrompt(const String& prompt) {
   client.stop();
 }
 
+
+String geminiDigitarPromptOLED() {
+  const char* tecl = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ?.,!-+";
+  int numChars = (int)strlen(tecl);
+  int totalOpts = numChars + 2; // + DL e OK (igual ao teclado do Wi-Fi!)
+  const int cols = 9;
+  int idx = 0;
+  String texto = "";
+
+  while (true) {
+    processarControleP2();
+    int d = lerDirecaoJoystick();
+    if (d == 1 || p2Dir) { idx = (idx + 1) % totalOpts; beep(620, 15); delay(110); }
+    if (d == 3 || p2Esq) { idx = (idx - 1 + totalOpts) % totalOpts; beep(560, 15); delay(110); }
+    if (d == 2 || p2Baixo) { idx = (idx + cols) % totalOpts; beep(520, 15); delay(120); }
+    if (d == 0 || p2Cima) { idx = (idx - cols + totalOpts) % totalOpts; beep(660, 15); delay(120); }
+
+    if (btnA() || btn8()) {
+      unsigned long t0 = millis();
+      while (btnA() || btn8()) { delay(10); }
+      if (millis() - t0 >= 600) {
+        // Segurar A/8 por 0.6s tambem envia o prompt!
+        beep2(880, 40, 1318, 60);
+        return texto;
+      } else if (idx == numChars) {
+        // DL: apaga o ultimo caractere!
+        if (texto.length() > 0) texto.remove(texto.length() - 1);
+        beep(400, 25);
+      } else if (idx == numChars + 1) {
+        // OK: envia o prompt!
+        beep2(880, 40, 1318, 60);
+        return texto;
+      } else if (texto.length() < 90) {
+        texto += tecl[idx];
+        beep(780, 18);
+      }
+    }
+    if (btnB()) {
+      while (btnB()) delay(10);
+      return "";
+    }
+
+    telaLimpa();
+    txtAt(0, 0, "DIGITE SEU PROMPT:");
+    lnH(0, 9, 128);
+    String vis = (texto.length() > 21) ? texto.substring(texto.length() - 21) : texto;
+    curAt(0, 12);
+    display.print(vis);
+    prTxt("_");
+    lnH(0, 22, 128);
+
+    int rowSel = idx / cols;
+    int firstRow = max(0, rowSel - 1);
+    for (int row = 0; row < 2; row++) {
+      int curRow = firstRow + row;
+      for (int col = 0; col < cols; col++) {
+        int ci = curRow * cols + col;
+        if (ci >= totalOpts) break;
+        int x = 2 + col * 14;
+        int y = 26 + row * 12;
+        if (ci == idx) {
+          flR(x - 1, y - 1, (ci >= numChars ? 14 : 10), 10);
+          display.setTextColor(SSD1306_BLACK);
+        } else {
+          display.setTextColor(SSD1306_WHITE);
+        }
+        curAt(x + (ci >= numChars ? 0 : 1), y);
+        if (ci == numChars) prTxt("DL");
+        else if (ci == numChars + 1) prTxt("OK");
+        else display.write(tecl[ci]);
+      }
+    }
+    display.setTextColor(SSD1306_WHITE);
+    txtAt(0, 56, "A:Sel DL:Del OK:Env");
+    dispShow();
+    delay(20);
+  }
+}
+
+
+void geminiDispararWorkflow(const String& pedido) {
+  if (githubToken.length() < 10) {
+    geminiMostrarTexto("SEM GH TOKEN", "Configure seu GitHub Token em > GEMINI -> 4. Config GH Token.");
+    return;
+  }
+  geminiConectarWifi();
+  if (WiFi.status() != WL_CONNECTED) {
+    geminiMostrarTexto("GITHUB", "Sem WiFi conectado! Conecte em Ajustes.");
+    return;
+  }
+  telaLimpa();
+  txtAt(0, 18, "Enviando pedido");
+  txtAt(0, 32, "pro Bolt-compilador..");
+  dispShow();
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  http.setTimeout(15000);
+  String url = "https://api.github.com/repos/boltgovisk/Bolt-compilador/actions/workflows/gemini-update.yml/dispatches";
+  if (http.begin(client, url)) {
+    http.addHeader("User-Agent", "BoltConsole-ESP32");
+    http.addHeader("Accept", "application/vnd.github+json");
+    http.addHeader("Authorization", "Bearer " + githubToken);
+    http.addHeader("Content-Type", "application/json");
+    String safeP = pedido;
+    safeP.replace("\\", "\\\\");
+    safeP.replace("\"", "\\\"");
+    String payload = "{\"ref\":\"main\",\"inputs\":{\"prompt\":\"" + safeP + "\"}}";
+    int code = http.POST(payload);
+    http.end();
+    if (code == 204 || code == 200) {
+      beep2(880, 50, 1318, 70);
+      geminiMostrarTexto("ENVIADO!", "Pedido enviado! Aguarde ~2 min e cheque em 2. Status Compilador.");
+    } else {
+      geminiMostrarTexto("ERRO GITHUB", "HTTP " + String(code) + " - Confira token (Actions R/W) e arquivo gemini-update.yml.");
+    }
+  }
+  client.stop();
+}
+
 void abrirGeminiHub() {
-  const char* itens[4] = {
+  const char* itens[5] = {
     "1. Conversar Gemini",
-    "2. Status Compilador",
-    "3. Config API Key",
-    "4. Config GH Token"
+    "2. Pedir Atualizacao",
+    "3. Status Compilador",
+    "4. Config API Key",
+    "5. Config GH Token"
   };
   int sel = 0;
   while (true) {
@@ -8132,25 +8254,28 @@ void abrirGeminiHub() {
       return;
     }
     int d = lerDirecaoJoystick();
-    if (d == 0 || p2Cima) { sel = (sel + 3) % 4; beep(640, 20); esperarVoltarAoCentro(); }
-    if (d == 2 || p2Baixo) { sel = (sel + 1) % 4; beep(560, 20); esperarVoltarAoCentro(); }
+    if (d == 0 || p2Cima) { sel = (sel + 4) % 5; beep(640, 20); esperarVoltarAoCentro(); }
+    if (d == 2 || p2Baixo) { sel = (sel + 1) % 5; beep(560, 20); esperarVoltarAoCentro(); }
     if (btnA() || btn8()) {
       while (btnA() || btn8()) delay(10);
       beep(880, 40);
       if (sel == 0) {
-        String perg = "Ola Gemini, me de uma dica curta de Undertale!";
-        geminiEnviarPrompt(perg);
+        String perg = geminiDigitarPromptOLED();
+        if (perg.length() > 0) geminiEnviarPrompt(perg);
       } else if (sel == 1) {
+        String pedido = geminiDigitarPromptOLED();
+        if (pedido.length() > 0) geminiDispararWorkflow(pedido);
+      } else if (sel == 2) {
         geminiChecarCompilador();
-      } else if (sel == 2 || sel == 3) {
+      } else if (sel == 3 || sel == 4) {
         geminiAbrirPortalConfig();
       }
     }
     telaLimpa();
     txtAt(18, 0, "GEMINI & GITHUB");
     lnH(0, 9, 128);
-    for (int i = 0; i < 4; i++) {
-      strAt(2, 14 + i * 10, (sel == i) ? ">" : " ");
+    for (int i = 0; i < 5; i++) {
+      strAt(2, 12 + i * 8, (sel == i) ? ">" : " ");
       display.print(itens[i]);
     }
     txtAt(0, 56, "A:Abrir  B:Voltar");

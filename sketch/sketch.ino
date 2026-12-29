@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v69"
+#define BOLT_VERSAO "v73"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -354,7 +354,7 @@ TutorialJogo tutoriaisRaciocinio[] = {
   {"Reflexo Duplo", "REGRA: Aperte Start no AGORA!"},
   {"Blackjack 21", "REGRA: Chegue perto de 21!"},
   {"Xadrez", "REGRA: De xeque-mate no Rei!"},
-  {"Fuga Prisao", "REGRA: Fuja dos guardas!"},
+  {"Fuga Prisao", "3D Escape Room: Ache a saida!"},
   {"Labirinto", "REGRA: Ache a chave e va para a saida!"},
   {"Batalha Naval", "REGRA: Afunde todos os navios inimigos!"},
   {"Torre Hanoi", "REGRA: Mova os 3 discos para o pino 3!"},
@@ -4266,26 +4266,248 @@ void jogarBlackjack() {
   }
 }
 
+// =========================================================================
+// FUGA DA PRISAO 3D (Escape Room Multi-Salas em Primeira Pessoa!)
+// 6 Salas: 1.Cela -> 2.Enfermaria -> 3.Refeitorio -> 4.Sala Guarda -> 5.Subsolo -> 6.Saida!
+// Joy: Andar/Girar | A/8: Interagir | B: Sair
+// =========================================================================
 void jogarFugaPrisao() {
-  int px = 10, py = 32, gx = 100, gy = 32, passos = 0;
-  while (passos < 60) {
+  // Mapa 20x16 com 6 salas bem definidas e interconectadas:
+  // 0=vazio, 1=parede, 2=porta trancada(chave cela), 3=chave cela
+  // 4=alavanca A, 5=alavanca B, 6=porta seguranca(2 alavancas)
+  // 7=pista senha(427), 8=painel senha, 9=SAIDA
+  // 10=cartao acesso(Enfermaria), 11=porta cartao(Guarda)
+  // 12=nota dica(Refeitorio), 13=porta final(Subsolo->Saida)
+  const int W = 20, H = 16;
+  uint8_t mapa[H][W] = {
+    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
+    {1,0,0,0,1,0,0,0,0,1,0,0,0,0,1,0,0,0,9,1},
+    {1,0,3,0,2,0,1,1,0,1,0,1,1,0,1,0,1,1,0,1},
+    {1,0,0,0,1,0,0,10,0,1,0,0,12,0,1,0,0,8,0,1},
+    {1,1,1,1,1,0,1,1,1,1,0,1,1,1,1,0,1,1,1,1},
+    {1,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1},
+    {1,0,4,0,1,0,1,1,1,11,1,1,1,0,1,1,1,13,1,1},
+    {1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,1},
+    {1,1,1,1,1,0,1,0,1,1,1,0,1,0,1,1,1,1,0,1},
+    {1,0,0,0,1,0,1,0,0,0,1,0,1,0,1,0,0,0,0,1},
+    {1,0,7,0,1,0,1,1,1,0,1,0,6,0,1,0,5,0,0,1},
+    {1,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,1},
+    {1,1,1,1,1,1,1,0,1,1,1,0,1,1,1,1,1,1,0,1},
+    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
+  };
+
+  float px = 2.0f, py = 1.5f;   // Comeca na Sala 1: Cela
+  float ang = 0.0f;
+  bool temChave = false;
+  bool temCartao = false;
+  bool alavA = false, alavB = false;
+  bool viuPista = false;
+  bool saidaLiberada = false;
+  int senhaCerta[3] = {4, 2, 7};
+  String msg = "Sala 1: Ache a chave!";
+  unsigned long msgAte = millis() + 3000UL;
+
+  while (true) {
     atualizarMusicaFundo(false);
     processarControleP2();
-    if (botaoBPressionado()) { pararMusicaFundo(); return; }
+    if (btnB()) { pararMusicaFundo(); delay(180); return; }
+
     int dir = lerDirecaoJoystick();
-    if (dir == 0 && py > 14) py -= 3; if (dir == 2 && py < 58) py += 3;
-    if (dir == 3 && px > 4) px -= 3; if (dir == 1 && px < 122) px += 3;
-    if (gx < px) gx += 2; else if (gx > px) gx -= 2;
-    if (gy < py) gy += 2; else if (gy > py) gy -= 2;
-    passos++;
-    if (abs(px - gx) < 5 && abs(py - gy) < 5) { darCoins(max(1, passos / 5), "CAPTURADO!"); return; }
+    float vel = 0.12f;
+    if (dir == 3 || p2Esq) ang -= 0.09f;
+    if (dir == 1 || p2Dir) ang += 0.09f;
+    float nx = px, ny = py;
+    if (dir == 0 || p2Cima) { nx += cosf(ang) * vel; ny += sinf(ang) * vel; }
+    if (dir == 2 || p2Baixo) { nx -= cosf(ang) * vel; ny -= sinf(ang) * vel; }
+
+    int tx = (int)nx, ty = (int)ny;
+    if (tx >= 0 && tx < W && ty >= 0 && ty < H) {
+      uint8_t cel = mapa[ty][tx];
+      if (cel == 0 || cel == 3 || cel == 4 || cel == 5 || cel == 7 || cel == 8 || cel == 9 || cel == 10 || cel == 12) {
+        px = nx; py = ny;
+      }
+    }
+
+    // Identifica a sala atual pela posicao
+    const char* nomeSala = "SUBSOLO";
+    if (px < 5 && py < 5) nomeSala = "S1:CELA";
+    else if (px < 10 && py < 5) nomeSala = "S2:ENFERM.";
+    else if (px < 15 && py < 5) nomeSala = "S3:REFEIT.";
+    else if (px >= 15 && py < 6) nomeSala = "S6:SAIDA";
+    else if (px >= 6 && px <= 13 && py >= 6 && py <= 11) nomeSala = "S4:GUARDA";
+    else if (py >= 9) nomeSala = "S5:SUBSOLO";
+
+    // Celula diretamente a frente (interacao)
+    int fx = (int)(px + cosf(ang) * 0.85f);
+    int fy = (int)(py + sinf(ang) * 0.85f);
+    uint8_t frente = (fx >= 0 && fx < W && fy >= 0 && fy < H) ? mapa[fy][fx] : 1;
+
+    if (btnA() || botao8Pressionado() || p2BotaoA) {
+      while (btnA() || botao8Pressionado() || p2BotaoA) { processarControleP2(); delay(10); }
+      int mx = (int)px, my = (int)py;
+      uint8_t aqui = mapa[my][mx];
+      uint8_t alvo = (frente >= 2 && frente <= 13) ? frente : aqui;
+      int ax = (frente >= 2 && frente <= 13) ? fx : mx;
+      int ay = (frente >= 2 && frente <= 13) ? fy : my;
+
+      if (alvo == 3) {
+        temChave = true; mapa[ay][ax] = 0; beep(1046, 80);
+        msg = "Pegou CHAVE da cela!"; msgAte = millis() + 2500UL;
+      } else if (alvo == 2) {
+        if (temChave) {
+          mapa[ay][ax] = 0; beep(880, 120);
+          msg = "Grade ABERTA! S2:ENF"; msgAte = millis() + 2500UL;
+        } else {
+          beep(180, 80); msg = "Trancada! Ache chave"; msgAte = millis() + 2000UL;
+        }
+      } else if (alvo == 10) {
+        temCartao = true; mapa[ay][ax] = 0; beep(1100, 80);
+        msg = "Pegou CARTAO GUARDA!"; msgAte = millis() + 2500UL;
+      } else if (alvo == 11) {
+        if (temCartao) {
+          mapa[ay][ax] = 0; beep(920, 120);
+          msg = "Sala GUARDA aberta!"; msgAte = millis() + 2500UL;
+        } else {
+          beep(180, 80); msg = "Precisa do CARTAO!"; msgAte = millis() + 2200UL;
+        }
+      } else if (alvo == 12) {
+        viuPista = true; beep(1000, 70);
+        msg = "Refeit.: Senha 4?7"; msgAte = millis() + 3000UL;
+      } else if (alvo == 4) {
+        alavA = true; mapa[ay][ax] = 0; beep(740, 80);
+        msg = alavB ? "2/2 Alav.! Porta S4!" : "Alavanca A ativada!"; msgAte = millis() + 2500UL;
+      } else if (alvo == 5) {
+        alavB = true; mapa[ay][ax] = 0; beep(740, 80);
+        msg = alavA ? "2/2 Alav.! Porta S4!" : "Alavanca B ativada!"; msgAte = millis() + 2500UL;
+      } else if (alvo == 6 || alvo == 13) {
+        if (alavA && alavB) {
+          mapa[ay][ax] = 0; beep(988, 130);
+          msg = "Porta seg. ABERTA!"; msgAte = millis() + 2500UL;
+        } else {
+          beep(180, 80); msg = "Ative Alav. A e B!"; msgAte = millis() + 2200UL;
+        }
+      } else if (alvo == 7) {
+        viuPista = true; beep(1175, 90);
+        msg = "Pista na parede: 427"; msgAte = millis() + 3500UL;
+      } else if (alvo == 8 && !saidaLiberada) {
+        int dig[3] = {0, 0, 0};
+        int pos = 0;
+        while (true) {
+          processarControleP2();
+          if (btnB()) { delay(150); break; }
+          int dd = lerDirecaoJoystick();
+          if (dd == 0 || p2Cima) { dig[pos] = (dig[pos] + 1) % 10; beep(620, 20); delay(140); }
+          if (dd == 2 || p2Baixo) { dig[pos] = (dig[pos] + 9) % 10; beep(520, 20); delay(140); }
+          if (dd == 1 || p2Dir) { pos = (pos + 1) % 3; beep(700, 20); delay(140); }
+          if (dd == 3 || p2Esq) { pos = (pos + 2) % 3; beep(700, 20); delay(140); }
+          if (btnA() || botao8Pressionado() || p2BotaoA) {
+            while (btnA() || botao8Pressionado() || p2BotaoA) delay(10);
+            if (dig[0] == senhaCerta[0] && dig[1] == senhaCerta[1] && dig[2] == senhaCerta[2]) {
+              saidaLiberada = true; mapa[ay][ax] = 0; beep(1318, 160);
+              msg = "SAIDA LIBERADA!"; msgAte = millis() + 3000UL;
+            } else {
+              beep(160, 120);
+              msg = viuPista ? "Errado! Pista: 427" : "Senha incorreta!"; msgAte = millis() + 2500UL;
+            }
+            break;
+          }
+          telaLimpa();
+          txtAt(18, 4, "PAINEL DA SAIDA");
+          lnH(0, 14, 128);
+          for (int k = 0; k < 3; k++) {
+            int bx = 28 + k * 28;
+            if (k == pos) drR(bx - 4, 22, 18, 22);
+            display.setTextSize(2);
+            curAt(bx, 26); display.print(dig[k]);
+            display.setTextSize(1);
+          }
+          txtAt(6, 54, "Joy:Muda A:OK B:Volta");
+          dispShow(); delay(25);
+        }
+      } else if (alvo == 9) {
+        if (saidaLiberada) {
+          pararMusicaFundo();
+          beep(1046, 120); delay(100); beep(1318, 200);
+          darCoins(60, "ESCAPOU DAS 6 SALAS!");
+          return;
+        } else {
+          beep(180, 80); msg = "Use o painel (427)!"; msgAte = millis() + 2200UL;
+        }
+      }
+    }
+
+    // --- RENDERIZACAO 3D (Raycasting) ---
     telaLimpa();
-    txtAt(0, 0, "FUGA "); display.print(passos); prTxt("/60");
-    desenharPlayerEmJogo(px, py);
-    flR(gx - 3, gy - 3, 6, 6);
-    dispShow(); esperarFrameMillis(35);
+    for (int col = 0; col < 128; col += 2) {
+      float rayAng = ang - 0.55f + (col / 128.0f) * 1.10f;
+      float rx = px, ry = py;
+      float rdx = cosf(rayAng) * 0.09f, rdy = sinf(rayAng) * 0.09f;
+      float dist = 0.09f;
+      uint8_t hit = 0;
+      for (int s = 0; s < 120; s++) {
+        rx += rdx; ry += rdy; dist += 0.09f;
+        int ix = (int)rx, iy = (int)ry;
+        if (ix < 0 || ix >= W || iy < 0 || iy >= H) { hit = 1; break; }
+        uint8_t c = mapa[iy][ix];
+        if (c != 0) { hit = c; break; }
+      }
+      if (hit > 0) {
+        float distCorr = dist * cosf(rayAng - ang);
+        if (distCorr < 0.25f) distCorr = 0.25f;
+        int alt = (int)(38.0f / distCorr);
+        if (alt > 44) alt = 44;
+        int y0 = 32 - alt / 2;
+        if (hit == 1) {
+          if (((int)(rx * 4 + ry * 4) % 2 == 0) || col % 4 == 0) lnV(col, y0, alt);
+        } else if (hit == 2 || hit == 6 || hit == 11 || hit == 13) {
+          if (col % 4 == 0) lnV(col, y0, alt);
+          lnH(col, y0, 2); lnH(col, y0 + alt - 1, 2);
+        } else {
+          drR(col, y0 + alt / 4, 2, max(3, alt / 2));
+        }
+      }
+    }
+
+    // Mira central
+    pxW(64, 32); pxW(63, 32); pxW(65, 32); pxW(64, 31); pxW(64, 33);
+
+    // HUD superior: nome da sala + itens
+    txtAt(0, 0, nomeSala);
+    txtAt(58, 0, temChave ? "C" : "-");
+    txtAt(66, 0, temCartao ? "K" : "-");
+    txtAt(74, 0, alavA ? "A" : "-");
+    txtAt(82, 0, alavB ? "B" : "-");
+
+    // Mini-mapa no canto superior direito
+    int mx0 = 104, my0 = 0;
+    for (int r = 0; r < H; r++) {
+      for (int c = 0; c < W; c++) {
+        if (mapa[r][c] == 1) pxW(mx0 + c, my0 + r);
+      }
+    }
+    pxW(mx0 + (int)px, my0 + (int)py);
+
+    // HUD inferior: mensagem ou dica de interacao
+    if (millis() < msgAte) {
+      txtAt(0, 56, msg.c_str());
+    } else if (frente == 3) txtAt(0, 56, "A: Pegar Chave");
+    else if (frente == 2) txtAt(0, 56, temChave ? "A: Abrir Grade" : "Grade trancada");
+    else if (frente == 10) txtAt(0, 56, "A: Pegar Cartao");
+    else if (frente == 11) txtAt(0, 56, temCartao ? "A: Abrir Guarda" : "Precisa Cartao");
+    else if (frente == 12) txtAt(0, 56, "A: Ler Nota");
+    else if (frente == 4) txtAt(0, 56, "A: Alavanca A");
+    else if (frente == 5) txtAt(0, 56, "A: Alavanca B");
+    else if (frente == 6 || frente == 13) txtAt(0, 56, (alavA && alavB) ? "A: Abrir Porta" : "Falta alavanca");
+    else if (frente == 7) txtAt(0, 56, "A: Ler Pista");
+    else if (frente == 8) txtAt(0, 56, "A: Painel Senha");
+    else if (frente == 9) txtAt(0, 56, saidaLiberada ? "A: ESCAPAR!" : "Saida trancada");
+    else txtAt(0, 56, "Joy:Anda/Gira A:Usa");
+
+    dispShow();
+    esperarFrameMillis(28);
   }
-  darCoins(25, "FUGIU!");
 }
 
 void rodarEditorOuJogarMapa(int slotMapa) {
@@ -8697,7 +8919,15 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
         beep(1175, 90);
         msgSans = "Comeu Torta! +45 HP";
       } else {
-        msgSans = "Acabaram os itens!";
+        beep(180, 80);
+        msgSans = "Sem itens!";
+        telaLimpa();
+        utDesenharBoss(7, 57, 2, (ataquesFeitos >= 6) ? 2 : 0, 0);
+        drR(2, 16, 124, 28);
+        txtAt(6, 26, "Sem itens!");
+        dispShow();
+        delay(650);
+        continue; // Nao perde a vez! Volta pro menu
       }
     } else { // MERCY
       if (ofertaSpare) {
@@ -9023,7 +9253,17 @@ void jogarSansLastBreath(int &musPasso, unsigned long &musProx) {
     } else if (menuSel == 2) {
       if (itensRestantes > 0) {
         itensRestantes--; hp = min(maxHp, hp + 45); beep(1175, 90); msgLB = "Item! +45 HP";
-      } else msgLB = "Sem itens!";
+      } else {
+        beep(180, 80);
+        msgLB = "Sem itens!";
+        telaLimpa();
+        utDesenharBoss(7, 57, 2, (fase >= 2) ? 1 : 0, 0);
+        drR(2, 16, 124, 28);
+        txtAt(6, 26, "Sem itens!");
+        dispShow();
+        delay(650);
+        continue; // Nao perde a vez! Volta pro menu
+      }
     } else {
       msgLB = "Sem piedade aqui.";
     }
@@ -9438,7 +9678,15 @@ void jogarSansBoss() {
       if (itensRestantes > 0) {
         itensRestantes--; hp = maxHp; beep(1175, 90); msgTopo = "Curado! HP MAX!";
       } else {
-        beep(180, 80); msgTopo = "Sem itens!";
+        beep(180, 80);
+        msgTopo = "Sem itens!";
+        telaLimpa();
+        utDesenharBoss(bossSel, 57, 2, podePoupar ? 3 : 0, 0);
+        drR(2, 16, 124, 28);
+        txtAt(6, 26, "Sem itens!");
+        dispShow();
+        delay(650);
+        continue; // Nao perde a vez! Volta pro menu
       }
     } else { // MERCY
       if (podePoupar) {

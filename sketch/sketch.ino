@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v73"
+#define BOLT_VERSAO "v74"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -8184,7 +8184,7 @@ void jogarOmegaFlowey(int &musPasso, unsigned long &musProx) {
   };
 
   int hp = 50, maxHp = 50;
-  int bossHp = 1000, bossMaxHp = 1000;
+  int bossHp = 9950, bossMaxHp = 9950;
   int almasAjudaram = 0;
   bool finale = false;
   int faseMus = 0;
@@ -8624,6 +8624,11 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
           beep(320, 40);
           while (millis() - tOsso < 260UL) {
             processarControleP2(); utAtualizarMusica(7, 0, musPasso, musProx);
+            int d = lerDirecaoJoystick();
+            if (d == 3 || p2Esq) sx -= 2.4f; if (d == 1 || p2Dir) sx += 2.4f;
+            if (d == 0 || p2Cima) sy -= 2.4f; if (d == 2 || p2Baixo) sy += 2.4f;
+            sx = constrain(sx, (float)(qx + 4), (float)(qx + qs - 5));
+            sy = constrain(sy, (float)(qy + 4), (float)(qy + qs - 5));
             telaLimpa();
             drR(qx, qy, qs, qs);
             if (grav == 0) flR(qx + 1, qy + qs - 11, qs - 2, 10);
@@ -8655,13 +8660,13 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
           sx = constrain(sx, (float)(rx + 4), (float)(rx + rw - 6));
           sy = constrain(sy, (float)(ry + 4), (float)(ry + rh - 5));
           offX += 2;
-          faseOnda += 0.14f;
+          (void)faseOnda;
           telaLimpa();
           drR(rx, ry, rw, rh);
-          // Ossos da direita em zig-zag suave (onda senoidal continua!)
+          // Ossos da direita em zig-zag suave (altura FIXA por osso enquanto anda!)
           for (int k = 0; k < 7; k++) {
             int ox = rx + rw - ((offX + k * 16) % rw);
-            int centroVao = ry + 17 + (int)(sinf(faseOnda + k * 0.65f) * 8.0f);
+            int centroVao = ry + 17 + (int)(sinf(k * 0.90f) * 8.0f);
             int altCima = max(2, centroVao - 7 - (ry + 1));
             int yBaixo = centroVao + 7;
             int altBaixo = max(2, (ry + rh - 1) - yBaixo);
@@ -8693,17 +8698,24 @@ void jogarSansOriginal(int &musPasso, unsigned long &musProx) {
         float sx = qx + qs / 2.0f, sy = qy + qs / 2.0f;
         for (int k = 0; k < 4; k++) {
           int cantoSeguro = random(0, 4); // 0=TL, 1=TR, 2=BL, 3=BR
-          int gravV = (cantoSeguro >= 2) ? 0 : 1; // 0=baixo, 1=cima
-          int gravH = (cantoSeguro == 1 || cantoSeguro == 3) ? 2 : 3; // 2=dir, 3=esq
+          // Joga o jogador RAPIDO em um canto que VAI SER ATACADO (oposto ao seguro!)
+          int cantoAtaque = 3 - cantoSeguro;
+          int gravV = (cantoAtaque >= 2) ? 0 : 1; // 0=baixo, 1=cima
+          int gravH = (cantoAtaque == 1 || cantoAtaque == 3) ? 2 : 3; // 2=dir, 3=esq
           unsigned long tAvL = millis();
-          while (millis() - tAvL < 500UL) {
+          while (millis() - tAvL < 650UL) {
             processarControleP2(); utAtualizarMusica(7, 0, musPasso, musProx);
-            int d = lerDirecaoJoystick();
-            // Movimento livre + gravidade forte puxando para o lado do ataque!
-            if (d == 3 || p2Esq) sx -= 2.4f; if (d == 1 || p2Dir) sx += 2.4f;
-            if (d == 0 || p2Cima) sy -= 2.4f; if (d == 2 || p2Baixo) sy += 2.4f;
-            if (gravV == 0) sy += 2.8f; else sy -= 2.8f;
-            if (gravH == 2) sx += 2.8f; else sx -= 2.8f;
+            unsigned long el = millis() - tAvL;
+            if (el < 160UL) {
+              // Slam inicial rapido pro canto atacado
+              if (gravV == 0) sy += 5.5f; else sy -= 5.5f;
+              if (gravH == 2) sx += 5.5f; else sx -= 5.5f;
+            } else {
+              // Depois do slam, controle 100% livre para fugir pro canto seguro!
+              int d = lerDirecaoJoystick();
+              if (d == 3 || p2Esq) sx -= 2.8f; if (d == 1 || p2Dir) sx += 2.8f;
+              if (d == 0 || p2Cima) sy -= 2.8f; if (d == 2 || p2Baixo) sy += 2.8f;
+            }
             sx = constrain(sx, (float)(qx + 4), (float)(qx + qs - 5));
             sy = constrain(sy, (float)(qy + 4), (float)(qy + qs - 5));
             telaLimpa(); drR(qx, qy, qs, qs);
@@ -9422,18 +9434,20 @@ void jogarSansBoss() {
   pararMusicaFundo();
   emBatalhaUT = true;
 
-  const char* nomesBoss[9] = {
+  const char* nomesBoss[10] = {
     "1. Toriel",
     "2. Papyrus",
     "3. Undyne",
-    "4. Mettaton EX",
-    "5. Asgore",
-    "6. Omega Flowey",
-    "7. Asriel",
-    "8. Sans",
-    "9. Last Breath"
+    "4. Muffet",
+    "5. Mettaton EX",
+    "6. Asgore",
+    "7. Omega Flowey",
+    "8. Asriel",
+    "9. Sans",
+    "10. Last Breath"
   };
-  const char* frasesAct[8] = {
+  const int bossIdMenu[10] = {0, 1, 2, 9, 3, 4, 5, 6, 7, 8};
+  const char* frasesAct[10] = {
     "Conversou c/ Toriel!",
     "Elogiou o espaguete!",
     "Desafiou a Undyne!",
@@ -9441,15 +9455,17 @@ void jogarSansBoss() {
     "Falou com Asgore...",
     "",
     "SALVOU um amigo!",
-    ""
+    "",
+    "",
+    "Pagou o chazinho!"
   };
-  // HPs bem maiores para nenhum boss morrer em 2 ataques!
-  const int bossMaxHpTab[8] = {260, 340, 440, 460, 620, 1000, 9999, 1};
-  const int actNecesTab[8]  = {5,   4,   5,   4,   99,  6,    6,    99};
+  // HPs oficiais de cada boss (indice = bossSel)
+  const int bossMaxHpTab[10] = {440, 680, 1500, 1600, 3500, 9950, 9999, 1, 1, 1250};
+  const int actNecesTab[10]  = {5,   4,   5,    4,    99,   6,    6,    99, 99, 4};
 
   // 1. Menu de selecao de Boss (com Once Upon a Time de fundo!)
-  int bossSel = 5;
-  int topScroll = 2;
+  int menuIdx = 0;
+  int topScroll = 0;
   int menuMusPasso = 0;
   unsigned long menuMusProx = millis();
   while (true) {
@@ -9457,10 +9473,10 @@ void jogarSansBoss() {
     utAtualizarMusica(8, 0, menuMusPasso, menuMusProx);
     if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
     int d = lerDirecaoJoystick();
-    if (d == 0 || p2Cima) { bossSel = (bossSel + 8) % 9; beep(620, 20); esperarVoltarAoCentro(); delay(120); }
-    if (d == 2 || p2Baixo) { bossSel = (bossSel + 1) % 9; beep(560, 20); esperarVoltarAoCentro(); delay(120); }
-    if (bossSel < topScroll) topScroll = bossSel;
-    if (bossSel >= topScroll + 5) topScroll = bossSel - 4;
+    if (d == 0 || p2Cima) { menuIdx = (menuIdx + 9) % 10; beep(620, 20); esperarVoltarAoCentro(); delay(120); }
+    if (d == 2 || p2Baixo) { menuIdx = (menuIdx + 1) % 10; beep(560, 20); esperarVoltarAoCentro(); delay(120); }
+    if (menuIdx < topScroll) topScroll = menuIdx;
+    if (menuIdx >= topScroll + 5) topScroll = menuIdx - 4;
 
     if (btnA() || btn8()) {
       while (btnA() || btn8()) { processarControleP2(); delay(10); }
@@ -9473,13 +9489,14 @@ void jogarSansBoss() {
     lnH(0, 9, 128);
     for (int i = 0; i < 5; i++) {
       int idx = topScroll + i;
-      if (idx >= 9) break;
-      strAt(2, 12 + i * 9, bossSel == idx ? ">" : " ");
+      if (idx >= 10) break;
+      strAt(2, 12 + i * 9, menuIdx == idx ? ">" : " ");
       display.print(nomesBoss[idx]);
     }
     txtAt(0, 56, "[A] Lutar  [B] Voltar");
     showDelay(20);
   }
+  int bossSel = bossIdMenu[menuIdx];
 
   int musPasso = 0;
   unsigned long musProx = millis();
@@ -9603,7 +9620,7 @@ void jogarSansBoss() {
       curAt(6, 19);
       if (msgTopo.length() > 0) display.print(msgTopo);
       else if (podePoupar) prTxt("* Pode ser POUPADO!");
-      else display.print(nomesBoss[bossSel]);
+      else display.print(nomesBoss[menuIdx]);
 
       curAt(6, 30);
       if (bossSel == 6) prTxt("Use ACT p/ SALVAR!");
@@ -9760,7 +9777,8 @@ void jogarSansBoss() {
         dispShow();
         delay(160);
       }
-      asgSeqHora = millis() + 700UL;
+      asgSeqHora = millis() + 600UL;
+      fimTurno = asgSeqHora + (unsigned long)asgSeqLen * 850UL + 500UL;
     }
 
     while (millis() < fimTurno) {

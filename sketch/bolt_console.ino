@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v75"
+#define BOLT_VERSAO "v81"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -2414,7 +2414,46 @@ void rodarMenuNaTela() {
 
       if (direcao == 1) { categoriaSelecionada = (categoriaSelecionada + 1) % 7; beep(660, 25); esperarVoltarAoCentro(); }
       if (direcao == 3) { categoriaSelecionada = (categoriaSelecionada - 1 + 7) % 7; beep(540, 25); esperarVoltarAoCentro(); }
-      if (direcao == 0 || direcao == 2) { esperarVoltarAoCentro(); }
+      if (direcao == 0) { esperarVoltarAoCentro(); }
+      if (direcao == 2 && (categoriaSelecionada == 0 || categoriaSelecionada == 1)) {
+        esperarVoltarAoCentro();
+        beep(700, 25);
+        int lim = (categoriaSelecionada == 0) ? 33 : (jukeboxDesbloqueada ? 20 : 19);
+        int selR = 0;
+        int scrollR = 0;
+        while (true) {
+          processarControleP2();
+          if (btnB()) { beep(380, 35); delay(160); break; }
+          int dd = lerDirecaoJoystick();
+          if (dd == 0 || p2Cima) { selR = (selR + lim - 1) % lim; beep(620, 18); esperarVoltarAoCentro(); }
+          if (dd == 2 || p2Baixo) { selR = (selR + 1) % lim; beep(560, 18); esperarVoltarAoCentro(); }
+          if (selR < scrollR) scrollR = selR;
+          if (selR >= scrollR + 5) scrollR = selR - 4;
+          if (btnA() || btn8()) {
+            while (btnA() || btn8()) delay(10);
+            submenuSelecionado = selR;
+            emSubmenu = true;
+            beep(880, 45);
+            // Sai do menu e inicia direto o jogo escolhido
+            return;
+          }
+          telaLimpa();
+          txtAt(0, 0, categoriaSelecionada == 0 ? "ACAO - ACESSO RAPIDO" : "LOGICA - ACESSO RAP.");
+          lnH(0, 9, 128);
+          for (int k = 0; k < 5; k++) {
+            int idx = scrollR + k;
+            if (idx >= lim) break;
+            strAt(2, 12 + k * 9, (selR == idx) ? ">" : " ");
+            if (categoriaSelecionada == 0) display.print(tutoriaisAcao[idx].nome);
+            else display.print(tutoriaisRaciocinio[idx].nome);
+          }
+          txtAt(0, 56, "A:Jogar  B:Voltar");
+          dispShow();
+          delay(25);
+        }
+        continue;
+      }
+      if (direcao == 2) { esperarVoltarAoCentro(); }
 
       if (!telaDesligadaPorInatividade) {
         telaLimpa();
@@ -8125,8 +8164,20 @@ void utAtualizarMusica(int bossId, int faseMus, int &passo, unsigned long &proxN
     {110,220},{147,200},{165,200},{175,220},{196,220},{220,260},{0,90}
   };
 
+  static const NotaUT mSpiderDance[] PROGMEM = {
+    // Muffet — "Spider Dance" (rapido, animado e saltitante!)
+    {349,95},{415,95},{523,110},{622,95},{523,95},{415,95},{349,110},{0,30},
+    {349,95},{415,95},{523,110},{622,95},{698,130},{622,95},{523,110},{0,30},
+    {330,95},{392,95},{494,110},{587,95},{494,95},{392,95},{330,110},{0,30},
+    {349,95},{415,95},{523,95},{587,95},{622,120},{523,110},{415,120},{0,40},
+    {698,100},{622,95},{587,95},{523,110},{466,95},{415,95},{392,110},{349,140},{0,40}
+  };
+
   if (bossId == 7) { tab = mSans; tam = 111; }
-  else if (bossId == 9) {
+  else if (bossId == 9) { // Muffet -> Spider Dance!
+    tab = mSpiderDance; tam = (int)(sizeof(mSpiderDance) / sizeof(mSpiderDance[0]));
+  }
+  else if (bossId == 10) { // Last Breath (3 fases distintas!)
     if (faseMus <= 1) { tab = mLB1; tam = (int)(sizeof(mLB1) / sizeof(mLB1[0])); }
     else if (faseMus == 2) { tab = mLB2; tam = (int)(sizeof(mLB2) / sizeof(mLB2[0])); }
     else { tab = mLB3; tam = (int)(sizeof(mLB3) / sizeof(mLB3[0])); }
@@ -8256,6 +8307,24 @@ void utDesenharBoss(int bossId, int x, int y, int expr, int dx) {
     flR(cx - 3, cy - 2, 2, 3);
     flR(cx + 1, cy - 2, 2, 3);
     lnH(cx - 2, cy + 2, 5);
+  } else if (bossId == 9) { // Muffet (Aranha!)
+    // Corpo e cabeca da aranha
+    flC(cx, cy - 1, 4);
+    flC(cx - 5, cy - 3, 2); // coque esquerdo
+    flC(cx + 5, cy - 3, 2); // coque direito
+    // 6 pernas de aranha (3 de cada lado)
+    drL(cx - 4, cy - 1, cx - 8, cy - 4);
+    drL(cx - 4, cy + 1, cx - 9, cy + 1);
+    drL(cx - 3, cy + 3, cx - 7, cy + 6);
+    drL(cx + 4, cy - 1, cx + 8, cy - 4);
+    drL(cx + 4, cy + 1, cx + 9, cy + 1);
+    drL(cx + 3, cy + 3, cx + 7, cy + 6);
+    // Olhinhos em preto no rosto
+    display.drawPixel(cx - 2, cy - 2, SSD1306_BLACK);
+    display.drawPixel(cx + 2, cy - 2, SSD1306_BLACK);
+    display.drawPixel(cx - 1, cy - 4, SSD1306_BLACK);
+    display.drawPixel(cx + 1, cy - 4, SSD1306_BLACK);
+    display.drawFastHLine(cx - 1, cy + 1, 3, SSD1306_BLACK);
   } else { // Sans (7)
     display.drawRoundRect(cx - 6, cy - 5, 12, 9, 3, SSD1306_WHITE);
     flC(cx - 3, cy - 1, 1);
@@ -9272,7 +9341,7 @@ void jogarSansLastBreath(int &musPasso, unsigned long &musProx, int faseInicial)
     int menuSel = 0;
     while (true) {
       processarControleP2();
-      utAtualizarMusica(9, fase, musPasso, musProx);
+      utAtualizarMusica(10, fase, musPasso, musProx);
       if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
 
       int d = lerDirecaoJoystick();
@@ -9280,7 +9349,7 @@ void jogarSansLastBreath(int &musPasso, unsigned long &musProx, int faseInicial)
       if (d == 3 || p2Esq) { menuSel = (menuSel + 3) % 4; beep(540, 15); esperarVoltarAoCentro(); }
 
       if (btnA() || btn8()) {
-        while (btnA() || btn8()) { processarControleP2(); utAtualizarMusica(9, fase, musPasso, musProx); delay(10); }
+        while (btnA() || btn8()) { processarControleP2(); utAtualizarMusica(10, fase, musPasso, musProx); delay(10); }
         beep(880, 30);
         break;
       }
@@ -9407,7 +9476,7 @@ void jogarSansLastBreath(int &musPasso, unsigned long &musProx, int faseInicial)
 
     while (millis() < fimTurno) {
       processarControleP2();
-      utAtualizarMusica(9, fase, musPasso, musProx);
+      utAtualizarMusica(10, fase, musPasso, musProx);
       unsigned long ag = millis();
       if (btnB()) { noTone(pinoBuzzer); delay(180); return; }
 
@@ -9745,6 +9814,7 @@ void jogarSansBoss() {
       else if (bossSel == 2) prTxt("Alma Verde: Escudo!");
       else if (bossSel == 1) prTxt("Alma Azul: Pule ossos");
       else if (bossSel == 3) prTxt("Alma Amarela: Atire!");
+      else if (bossSel == 9) prTxt("Alma Rosa: 3 Teias!");
       else if (bossSel == 4) prTxt("Laranja=Mover Azul=Par");
       else prTxt("Escolha sua acao:");
 
@@ -9869,6 +9939,9 @@ void jogarSansBoss() {
     bool almaAzul = (bossSel == 1);
     bool almaVerde = (bossSel == 2 && turno % 3 != 0);
     bool almaAmarela = (bossSel == 3);
+    bool almaRosa = (bossSel == 9);
+    int linhaRosa = 1; // 0=cima, 1=meio, 2=baixo
+    int teiaY[3] = {by + 8, by + 19, by + 30};
     // Asgore: sequencia de piscada dos olhos (1=ESQUERDO AZUL pare, 2=DIREITO LARANJA mova!)
     uint8_t asgSeq[4] = {0, 0, 0, 0};
     int asgSeqLen = 0;
@@ -9922,18 +9995,42 @@ void jogarSansBoss() {
         svy += 0.34f; sy += svy;
         if (sy > by + bh - 5) { sy = by + bh - 5; svy = 0; }
         if (sy < by + 3) { sy = by + 3; svy = 0; }
+      } else if (almaRosa) {
+        if (d == 3 || p2Esq) sx -= 2.5f;
+        if (d == 1 || p2Dir) sx += 2.5f;
+        if (d == 0 || p2Cima) { linhaRosa = max(0, linhaRosa - 1); beep(680, 15); esperarVoltarAoCentro(); }
+        if (d == 2 || p2Baixo) { linhaRosa = min(2, linhaRosa + 1); beep(560, 15); esperarVoltarAoCentro(); }
+        sy = (float)teiaY[linhaRosa];
       } else {
         if (d == 3 || p2Esq) sx -= 2.3f;
         if (d == 1 || p2Dir) sx += 2.3f;
         if (d == 0 || p2Cima) sy -= 2.3f;
         if (d == 2 || p2Baixo) sy += 2.3f;
-        if (almaAmarela && tiroY < 0 && (btnA() || botao8Pressionado())) {
-          tiroX = sx; tiroY = sy - 3; beep(1200, 15);
+        if (almaAmarela && tiroY < 0 && (btnA() || btn8())) {
+          tiroX = sx; tiroY = sy - 4; beep(1200, 15);
         }
       }
       sx = constrain(sx, (float)(bx + 3), (float)(bx + bw - 5));
       sy = constrain(sy, (float)(by + 3), (float)(by + bh - 5));
-      if (tiroY >= 0) { tiroY -= 4.5f; if (tiroY < by) tiroY = -1; }
+      if (almaAmarela && tiroY < 0 && (btnA() || btn8())) {
+        tiroX = sx; tiroY = sy - 4; beep(1200, 15);
+      }
+      if (tiroY >= 0) {
+        tiroY -= 5.5f;
+        // Acertou o Mettaton EX la em cima!
+        if (almaAmarela && tiroY <= 14 && tiroX >= 52 && tiroX <= 76) {
+          bossHp = max(0, bossHp - 25);
+          tiroY = -1;
+          beep(1500, 35);
+          if (bossHp <= 0) {
+            if (menuIdx + 1 > utBossDesbloqueado && menuIdx + 1 < 10) utBossDesbloqueado = menuIdx + 1;
+            darCoins(70 + bossSel * 15, "VOCE VENCEU O BOSS!");
+            return;
+          }
+        } else if (tiroY < 2) {
+          tiroY = -1;
+        }
+      }
 
       // Asgore: golpes de tridente tela toda seguindo a sequencia dos olhos!
       if (bossSel == 4 && asgSeqIdx < asgSeqLen && agora >= asgSeqHora) {
@@ -9965,6 +10062,32 @@ void jogarSansBoss() {
               p[i].x = daDir ? (bx + bw - 3) : (bx + 2);
               p[i].y = by + bh - random(8, 15);
               p[i].vx = daDir ? -2.1f : 2.1f; p[i].vy = 0;
+            } else if (almaRosa) {
+              int atkM = turno % 3;
+              bool daDir = (random(0, 2) == 0);
+              int ln = random(0, 3);
+              if (atkM == 0) {
+                // Ataque 1: Aranhas correndo nas 3 teias
+                p[i].tipo = 4;
+                p[i].x = daDir ? (bx + bw - 3) : (bx + 2);
+                p[i].y = (float)teiaY[ln];
+                p[i].vx = daDir ? -2.4f : 2.4f;
+                p[i].vy = 0;
+              } else if (atkM == 1) {
+                // Ataque 2: Donuts quicando nas paredes da caixa!
+                p[i].tipo = 5;
+                p[i].x = daDir ? (bx + bw - 4) : (bx + 3);
+                p[i].y = (float)teiaY[ln];
+                p[i].vx = daDir ? -2.1f : 2.1f;
+                p[i].vy = (random(0, 2) == 0) ? -1.4f : 1.4f;
+              } else {
+                // Ataque 3: Croissants bumerangue (vao e voltam!)
+                p[i].tipo = 6;
+                p[i].x = daDir ? (bx + bw - 3) : (bx + 2);
+                p[i].y = (float)teiaY[ln];
+                p[i].vx = daDir ? -2.8f : 2.8f;
+                p[i].vy = 0;
+              }
             } else {
               p[i].x = bx + random(4, bw - 6); p[i].y = by + 2;
               p[i].vx = random(-14, 15) * 0.1f; p[i].vy = 1.9f + (bossSel * 0.18f);
@@ -9981,13 +10104,21 @@ void jogarSansBoss() {
         }
         p[i].x += p[i].vx; p[i].y += p[i].vy;
         if (p[i].x < bx || p[i].x > bx + bw - 2 || p[i].y < by || p[i].y > by + bh - 2) { p[i].ativo = false; continue; }
-        if (tiroY >= 0 && abs(p[i].x - tiroX) < 5 && abs(p[i].y - tiroY) < 5) {
+        if (tiroY >= 0 && abs(p[i].x - tiroX) < 7 && abs(p[i].y - tiroY) < 7) {
           p[i].ativo = false; tiroY = -1; beep(1400, 15); continue;
         }
         if (almaVerde && abs(p[i].x - sx) < 9 && abs(p[i].y - sy) < 9) {
           bool blq = (shieldDir == 0 && p[i].vy > 0) || (shieldDir == 2 && p[i].vy < 0) ||
                      (shieldDir == 1 && p[i].vx < 0) || (shieldDir == 3 && p[i].vx > 0);
           if (blq) { p[i].ativo = false; beep(1300, 20); continue; }
+        }
+        if (almaRosa && p[i].tipo == 5) {
+          // Donut quicando no teto e chao
+          if (p[i].y <= by + 3 || p[i].y >= by + bh - 4) p[i].vy = -p[i].vy;
+        } else if (almaRosa && p[i].tipo == 6) {
+          // Croissant bumerangue: desacelera e volta!
+          if (p[i].x < bx + 18) p[i].vx += 0.18f;
+          else if (p[i].x > bx + bw - 18) p[i].vx -= 0.18f;
         }
         bool bateu = (p[i].tipo == 2) ? (abs(p[i].x - sx) < 4 && sy + 3 > p[i].y) : (abs(p[i].x - sx) < 4 && abs(p[i].y - sy) < 4);
         if (bateu && agora >= invulAte) {
@@ -10024,11 +10155,28 @@ void jogarSansBoss() {
         }
       }
       drR(bx, by, bw, bh);
+      if (almaRosa) { lnH(bx + 1, teiaY[0], bw - 2); lnH(bx + 1, teiaY[1], bw - 2); lnH(bx + 1, teiaY[2], bw - 2); }
 
       for (int i = 0; i < 10; i++) {
         if (!p[i].ativo) continue;
         if (p[i].tipo == 2) flR((int)p[i].x, (int)p[i].y, 3, (by + bh - 1) - (int)p[i].y);
-        else flR((int)p[i].x - 1, (int)p[i].y - 1, 3, 3);
+        else if (p[i].tipo == 4) {
+          // Aranha nas teias
+          int px_ = (int)p[i].x, py_ = (int)p[i].y;
+          flR(px_ - 1, py_ - 1, 3, 3);
+          pxW(px_ - 2, py_ - 2); pxW(px_ + 2, py_ - 2);
+          pxW(px_ - 2, py_ + 2); pxW(px_ + 2, py_ + 2);
+        } else if (p[i].tipo == 5) {
+          // Donut (circulo vazado)
+          drC((int)p[i].x, (int)p[i].y, 3);
+        } else if (p[i].tipo == 6) {
+          // Croissant bumerangue (arco/meia-lua)
+          int px_ = (int)p[i].x, py_ = (int)p[i].y;
+          drL(px_ - 2, py_ - 2, px_, py_);
+          drL(px_, py_, px_ - 2, py_ + 2);
+          drL(px_ - 1, py_ - 2, px_ + 1, py_);
+          drL(px_ + 1, py_, px_ - 1, py_ + 2);
+        } else flR((int)p[i].x - 1, (int)p[i].y - 1, 3, 3);
       }
       if (tiroY >= 0) lnV((int)tiroX, (int)tiroY, 4);
       if (almaVerde) {
@@ -10044,7 +10192,7 @@ void jogarSansBoss() {
       int wHpB = max(0, (hp * 22) / maxHp);
       if (wHpB > 0) flR(15, 58, wHpB, 4);
       curAt(40, 56); display.print(hp);
-      strAt(62, 56, almaVerde ? "ALMA:VERDE" : (almaAzul ? "ALMA:AZUL" : (almaAmarela ? "ALMA:AMAR." : "ALMA:VERM.")));
+      strAt(62, 56, almaRosa ? "ALMA:ROSA" : (almaVerde ? "ALMA:VERDE" : (almaAzul ? "ALMA:AZUL" : (almaAmarela ? "ALMA:AMAR." : "ALMA:VERM."))));
       dispShow();
       esperarFrameMillis(28);
     }
@@ -10071,7 +10219,39 @@ void setup() {
   display.setTextSize(2); display.setTextColor(SSD1306_WHITE);
   txtAt(10, 15, "BOLT");
   txtAt(10, 35, "CONSOLE");
-  showDelay(1000);
+  dispShow();
+
+  // Boot: tenta conectar no Wi-Fi salvo e procurar atualizacao no GitHub
+  {
+    BancoWifiEEPROM banco;
+    carregarBancoWifi(banco);
+    if (banco.qtd > 0) {
+      WiFi.mode(WIFI_STA);
+      for (int i = 0; i < banco.qtd && WiFi.status() != WL_CONNECTED; i++) {
+        display.setTextSize(1);
+        flR(0, 54, 128, 10);
+        display.setTextColor(SSD1306_BLACK);
+        txtAt(4, 55, "WiFi: ");
+        display.print(banco.redes[i].ssid);
+        display.setTextColor(SSD1306_WHITE);
+        dispShow();
+        WiFi.begin(banco.redes[i].ssid, banco.redes[i].senha);
+        unsigned long t0 = millis();
+        while (WiFi.status() != WL_CONNECTED && millis() - t0 < 4000UL) {
+          delay(150);
+        }
+      }
+      if (WiFi.status() == WL_CONNECTED) {
+        // Procura atualizacao; se houver, baixa e atualiza com barra de progresso
+        verificarEAtualizarGitHub();
+        WiFi.disconnect(true);
+      }
+      WiFi.mode(WIFI_OFF);
+    } else {
+      delay(900);
+    }
+  }
+
   ultimaAtividade = millis();
   tempoBoot = millis();
 }

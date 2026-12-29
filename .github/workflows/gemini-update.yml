@@ -1,0 +1,41 @@
+name: Gemini Auto Update
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: "O que voce quer mudar no Bolt Console"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar requests
+        run: pip install requests
+
+      - name: Aplicar mudanca com Gemini
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          USER_PROMPT: ${{ github.event.inputs.prompt }}
+        run: python .github/scripts/gemini_update.py
+
+      - name: Commit do novo .ino
+        run: |
+          git config user.name "BoltConsole-Bot"
+          git config user.email "bot@boltconsole.local"
+          git add sketch/bolt_console.ino
+          git commit -m "Gemini auto-update: ${{ github.event.inputs.prompt }}" || echo "Sem mudancas"
+          git push

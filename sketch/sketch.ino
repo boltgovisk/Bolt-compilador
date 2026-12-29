@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v87"
+#define BOLT_VERSAO "v89"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -1803,6 +1803,32 @@ void carregarBancoWifi(BancoWifiEEPROM &banco) {
     memset(&banco, 0, sizeof(banco));
     banco.magic = EEPROM_WIFI_MAGIC;
     banco.qtd = 0;
+    return;
+  }
+  // Remove entradas corrompidas (lixo de EEPROM ou caracteres invalidos / so numeros longos)
+  int validas = 0;
+  for (int i = 0; i < banco.qtd; i++) {
+    banco.redes[i].ssid[32] = '\0';
+    banco.redes[i].senha[64] = '\0';
+    int len = strlen(banco.redes[i].ssid);
+    bool ok = (len > 0 && len <= 32);
+    int qtdDig = 0;
+    for (int k = 0; k < len && ok; k++) {
+      unsigned char ch = (unsigned char)banco.redes[i].ssid[k];
+      if (ch < 32 || ch > 126) ok = false;
+      if (ch >= '0' && ch <= '9') qtdDig++;
+    }
+    // Se tiver mais de 10 caracteres e for apenas numeros/lixo, ignora
+    if (len >= 10 && qtdDig == len) ok = false;
+    if (ok) {
+      if (validas != i) banco.redes[validas] = banco.redes[i];
+      validas++;
+    }
+  }
+  if (validas != banco.qtd) {
+    banco.qtd = validas;
+    EEPROM.put(EEPROM_ADDR_WIFI, banco);
+    EEPROM.commit();
   }
 }
 
@@ -10609,34 +10635,60 @@ void setup() {
   txtAt(10, 35, "CONSOLE");
   dispShow();
 
-  // Boot: tenta conectar no Wi-Fi salvo e procurar atualizacao no GitHub
+  // Boot: faz scan rapido; se nenhuma rede salva estiver disponivel, pula a atualizacao na hora
   {
     BancoWifiEEPROM banco;
     carregarBancoWifi(banco);
     if (banco.qtd > 0) {
       WiFi.mode(WIFI_STA);
-      for (int i = 0; i < banco.qtd && WiFi.status() != WL_CONNECTED; i++) {
+      WiFi.disconnect();
+      int nRedes = WiFi.scanNetworks(false, false);
+      bool temRedeSalva = false;
+      for (int r = 0; r < nRedes && !temRedeSalva; r++) {
+        String ssidEnc = WiFi.SSID(r);
+        for (int i = 0; i < banco.qtd; i++) {
+          if (strlen(banco.redes[i].ssid) > 0 && ssidEnc == String(banco.redes[i].ssid)) {
+            temRedeSalva = true;
+            break;
+          }
+        }
+      }
+      if (!temRedeSalva) {
+        // Nenhuma rede salva no alcance: pula atualizacao imediatamente
         display.setTextSize(1);
         flR(0, 54, 128, 10);
         display.setTextColor(SSD1306_BLACK);
-        txtAt(4, 55, "WiFi: ");
-        display.print(banco.redes[i].ssid);
+        txtAt(4, 55, "Sem WiFi - Pulando");
         display.setTextColor(SSD1306_WHITE);
         dispShow();
-        WiFi.begin(banco.redes[i].ssid, banco.redes[i].senha);
-        unsigned long t0 = millis();
-        while (WiFi.status() != WL_CONNECTED && millis() - t0 < 4000UL) {
-          delay(150);
+        WiFi.scanDelete();
+        WiFi.mode(WIFI_OFF);
+        delay(350);
+      } else {
+        WiFi.scanDelete();
+        for (int i = 0; i < banco.qtd && WiFi.status() != WL_CONNECTED; i++) {
+          display.setTextSize(1);
+          flR(0, 54, 128, 10);
+          display.setTextColor(SSD1306_BLACK);
+          txtAt(4, 55, "WiFi: ");
+          display.print(banco.redes[i].ssid);
+          display.setTextColor(SSD1306_WHITE);
+          dispShow();
+          WiFi.begin(banco.redes[i].ssid, banco.redes[i].senha);
+          unsigned long t0 = millis();
+          while (WiFi.status() != WL_CONNECTED && millis() - t0 < 4000UL) {
+            delay(150);
+          }
         }
+        if (WiFi.status() == WL_CONNECTED) {
+          // Procura atualizacao; se houver, baixa e atualiza com barra de progresso
+          verificarEAtualizarGitHub();
+          WiFi.disconnect(true);
+        }
+        WiFi.mode(WIFI_OFF);
       }
-      if (WiFi.status() == WL_CONNECTED) {
-        // Procura atualizacao; se houver, baixa e atualiza com barra de progresso
-        verificarEAtualizarGitHub();
-        WiFi.disconnect(true);
-      }
-      WiFi.mode(WIFI_OFF);
     } else {
-      delay(900);
+      delay(400);
     }
   }
 

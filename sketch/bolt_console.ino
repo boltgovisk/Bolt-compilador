@@ -9,7 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-#define BOLT_VERSAO "v81"
+#define BOLT_VERSAO "v84"
 // Repositorio 1 (original) - testado primeiro
 const char* GITHUB_VER_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/version.txt";
 const char* GITHUB_BIN_URL = "https://raw.githubusercontent.com/boltgovisk/bolt-compilador/main/builds/latest.bin";
@@ -27,6 +27,13 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 #define EEPROM_SIZE 4096
 #define EEPROM_ADDR_WIFI 3660
 #define EEPROM_WIFI_MAGIC 0x57
+#define EEPROM_ADDR_KEYS 3850
+#define EEPROM_KEYS_MAGIC 0x4B
+struct ChavesEEPROM {
+  uint8_t magic;
+  char apiKey[80];
+  char ghToken[100];
+};
 #define MAX_WIFI_SALVOS 4
 
 struct RedeWifiSalva {
@@ -466,6 +473,7 @@ void jogarFruitNinja();
 void jogarSubwayBolt();
 void jogarJetpackBolt();
 void abrirMiniYouTube();
+void abrirGeminiHub();
 
 void jogarJogoDaSenha();
 void jogarCortaFios();
@@ -2412,8 +2420,8 @@ void rodarMenuNaTela() {
         continue;
       }
 
-      if (direcao == 1) { categoriaSelecionada = (categoriaSelecionada + 1) % 7; beep(660, 25); esperarVoltarAoCentro(); }
-      if (direcao == 3) { categoriaSelecionada = (categoriaSelecionada - 1 + 7) % 7; beep(540, 25); esperarVoltarAoCentro(); }
+      if (direcao == 1) { categoriaSelecionada = (categoriaSelecionada + 1) % 8; beep(660, 25); esperarVoltarAoCentro(); }
+      if (direcao == 3) { categoriaSelecionada = (categoriaSelecionada - 1 + 8) % 8; beep(540, 25); esperarVoltarAoCentro(); }
       if (direcao == 0) { esperarVoltarAoCentro(); }
       if (direcao == 2 && (categoriaSelecionada == 0 || categoriaSelecionada == 1)) {
         esperarVoltarAoCentro();
@@ -2461,7 +2469,7 @@ void rodarMenuNaTela() {
         prTxt(" | Coins:"); display.print(boltCoins);
         lnH(0, 12, 128);
         display.setTextSize(2); curAt(0, 24);
-        const char* cats[7] = {"> ACAO", "> LOGICA", "> MAPAS", "> ARMAZ.", "> LOJA", "> AJUSTES", "> YOUTUBE"};
+        const char* cats[8] = {"> ACAO", "> LOGICA", "> MAPAS", "> ARMAZ.", "> LOJA", "> AJUSTES", "> YOUTUBE", "> GEMINI"};
         display.print(cats[categoriaSelecionada]);
         display.setTextSize(1);
         if (millis() - tempoBoot <= 5000 && somLigado) {
@@ -2484,6 +2492,7 @@ void rodarMenuNaTela() {
         if (categoriaSelecionada == 4) abrirLojaItens();
         else if (categoriaSelecionada == 5) rodarMenuConfiguracoes();
         else if (categoriaSelecionada == 6) abrirMiniYouTube();
+        else if (categoriaSelecionada == 7) abrirGeminiHub();
         else { emSubmenu = true; submenuSelecionado = 0; }
       }
     } else {
@@ -4614,7 +4623,7 @@ void jogarSuperBolt50() {
       bool podeSair = temChave && (!precisaBotao || botaoAtivado);
       if (podeSair && abs((int)px - portaX) < 7 && py >= portaY - 6) {
         beep(1046, 80); delay(60); beep(1318, 120);
-        saldoMoedas += 30;
+        boltCoins += 30;
         salvarDadosSistemaEEPROM();
         telaLimpa();
         txtAt(18, 18, "FASE "); display.print(fase); prTxt("/50 OK!");
@@ -7897,6 +7906,259 @@ void abrirYouTubeShorts() {
   }
 }
 
+
+// =========================================================================
+// CATEGORIA: GEMINI (Chat + Status do Bolt-compilador no GitHub Actions!)
+// Chaves salvas somente na memoria de sessao (ou configure na EEPROM depois)
+// =========================================================================
+String geminiApiKey = "";
+String githubToken = "";
+
+void carregarChavesEEPROM() {
+  ChavesEEPROM c;
+  EEPROM.get(EEPROM_ADDR_KEYS, c);
+  if (c.magic == EEPROM_KEYS_MAGIC) {
+    c.apiKey[79] = '\0';
+    c.ghToken[99] = '\0';
+    geminiApiKey = String(c.apiKey);
+    githubToken = String(c.ghToken);
+  }
+}
+
+void salvarChavesEEPROM(const String& api, const String& tok) {
+  ChavesEEPROM c;
+  memset(&c, 0, sizeof(c));
+  c.magic = EEPROM_KEYS_MAGIC;
+  strncpy(c.apiKey, api.c_str(), 79);
+  strncpy(c.ghToken, tok.c_str(), 99);
+  EEPROM.put(EEPROM_ADDR_KEYS, c);
+  EEPROM.commit();
+  geminiApiKey = api;
+  githubToken = tok;
+}
+
+void geminiAbrirPortalConfig() {
+  // Abre um Wi-Fi proprio do console para voce colar as chaves pelo celular/PC!
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP("BoltConsole_Keys", "12345678");
+  WebServer srv(80);
+  bool salvo = false;
+
+  srv.on("/", HTTP_GET, [&]() {
+    String html = "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
+      "<title>Bolt Keys</title><style>body{font:16px sans-serif;background:#111;color:#fff;padding:16px}"
+      "input{width:100%;padding:10px;margin:8px 0;box-sizing:border-box}button{padding:12px 20px;font-size:16px}</style></head><body>"
+      "<h3>Configurar Chaves (EEPROM)</h3>"
+      "<form method='POST' action='/save'>"
+      "<label>Gemini API Key:</label><input name='api' value='" + geminiApiKey + "' placeholder='Cole sua chave AIza/AQ...'>"
+      "<label>GitHub Token (opcional):</label><input name='tok' value='" + githubToken + "' placeholder='ghp_... ou github_pat_...'>"
+      "<button type='submit'>Salvar na EEPROM</button></form></body></html>";
+    srv.send(200, "text/html", html);
+  });
+
+  srv.on("/save", HTTP_POST, [&]() {
+    String novaApi = srv.arg("api"); novaApi.trim();
+    String novoTok = srv.arg("tok"); novoTok.trim();
+    if (novaApi.length() == 0) novaApi = geminiApiKey;
+    if (novoTok.length() == 0) novoTok = githubToken;
+    salvarChavesEEPROM(novaApi, novoTok);
+    salvo = true;
+    srv.send(200, "text/html", "<html><body style='background:#111;color:#0f0;font:18px sans-serif;text-align:center;padding:30px'><h3>Salvo na EEPROM!</h3><p>Pode fechar esta pagina.</p></body></html>");
+  });
+
+  srv.begin();
+  while (!salvo) {
+    srv.handleClient();
+    processarControleP2();
+    if (btnB()) { while (btnB()) delay(10); break; }
+    telaLimpa();
+    txtAt(6, 2, "CONFIG CHAVES WIFI");
+    lnH(0, 12, 128);
+    txtAt(0, 18, "Rede:BoltConsole_Keys");
+    txtAt(0, 29, "Senha: 12345678");
+    txtAt(0, 40, "Abra: 192.168.4.1");
+    txtAt(0, 54, "B: Cancelar");
+    dispShow();
+    delay(20);
+  }
+  srv.stop();
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_OFF);
+  if (salvo) {
+    beep2(880, 70, 1318, 90);
+    geminiMostrarTexto("EEPROM OK", "Chaves salvas no ESP32 com sucesso!");
+  }
+}
+
+void geminiMostrarTexto(const String& titulo, const String& texto) {
+  int linIni = 0;
+  const int charsPorLinha = 21;
+  int totalLinhas = max(1, (int)((texto.length() + charsPorLinha - 1) / charsPorLinha));
+  while (true) {
+    processarControleP2();
+    if (btnB() || btnA()) { while (btnB() || btnA()) delay(10); return; }
+    int d = lerDirecaoJoystick();
+    if ((d == 2 || p2Baixo) && linIni + 4 < totalLinhas) { linIni++; delay(130); }
+    if ((d == 0 || p2Cima) && linIni > 0) { linIni--; delay(130); }
+
+    telaLimpa();
+    txtAt(0, 0, titulo.c_str());
+    lnH(0, 9, 128);
+    for (int i = 0; i < 4; i++) {
+      int ln = linIni + i;
+      if (ln >= totalLinhas) break;
+      int p0 = ln * charsPorLinha;
+      curAt(0, 12 + i * 10);
+      display.print(texto.substring(p0, min((int)texto.length(), p0 + charsPorLinha)));
+    }
+    txtAt(0, 56, "Joy:Rolar  A/B:Voltar");
+    dispShow();
+    delay(25);
+  }
+}
+
+void geminiConectarWifi() {
+  if (WiFi.status() == WL_CONNECTED) return;
+  BancoWifiEEPROM banco;
+  carregarBancoWifi(banco);
+  if (banco.qtd <= 0) return;
+  WiFi.mode(WIFI_STA);
+  for (int i = 0; i < banco.qtd && WiFi.status() != WL_CONNECTED; i++) {
+    telaLimpa();
+    txtAt(0, 18, "Conectando WiFi...");
+    curAt(0, 34); display.print(banco.redes[i].ssid);
+    dispShow();
+    WiFi.begin(banco.redes[i].ssid, banco.redes[i].senha);
+    unsigned long t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - t0 < 5000UL) delay(150);
+  }
+}
+
+void geminiChecarCompilador() {
+  geminiConectarWifi();
+  if (WiFi.status() != WL_CONNECTED) {
+    geminiMostrarTexto("COMPILADOR", "Sem WiFi conectado! Conecte em Ajustes.");
+    return;
+  }
+  telaLimpa();
+  txtAt(0, 22, "Checando GitHub...");
+  txtAt(0, 36, "Bolt-compilador");
+  dispShow();
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  http.setTimeout(10000);
+  if (http.begin(client, "https://api.github.com/repos/boltgovisk/Bolt-compilador/actions/runs?per_page=1")) {
+    http.addHeader("User-Agent", "BoltConsole-ESP32");
+    if (githubToken.length() > 0) http.addHeader("Authorization", "Bearer " + githubToken);
+    int code = http.GET();
+    if (code == 200) {
+      String body = http.getString();
+      String status = "OK";
+      if (body.indexOf("\"conclusion\":\"failure\"") >= 0) status = "ERRO na compilacao! Abra GitHub Actions para ver a linha.";
+      else if (body.indexOf("\"conclusion\":\"success\"") >= 0) status = "SUCESSO! Nova versao pronta para atualizar via WiFi.";
+      else if (body.indexOf("\"status\":\"in_progress\"") >= 0) status = "Compilando agora... aguarde ~2 minutos.";
+      else status = "Status: concluido (" + String(BOLT_VERSAO) + ")";
+      geminiMostrarTexto("BOLT-COMPILADOR", status);
+    } else {
+      geminiMostrarTexto("ERRO GITHUB", "HTTP " + String(code) + " - Verifique token/rede.");
+    }
+    http.end();
+  }
+  client.stop();
+}
+
+void geminiEnviarPrompt(const String& prompt) {
+  if (geminiApiKey.length() < 10) {
+    geminiMostrarTexto("SEM API KEY", "Configure sua Gemini API Key no menu (item 3).");
+    return;
+  }
+  geminiConectarWifi();
+  if (WiFi.status() != WL_CONNECTED) {
+    geminiMostrarTexto("GEMINI", "Sem WiFi conectado! Conecte em Ajustes.");
+    return;
+  }
+  telaLimpa();
+  txtAt(0, 20, "GEMINI PENSANDO...");
+  dispShow();
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  http.setTimeout(15000);
+  String url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + geminiApiKey;
+  if (http.begin(client, url)) {
+    http.addHeader("Content-Type", "application/json");
+    String safeP = prompt;
+    safeP.replace("\\", "\\\\");
+    safeP.replace("\"", "\\\"");
+    String payload = "{\"contents\":[{\"parts\":[{\"text\":\"" + safeP + " (responda curto em portugues, max 120 chars)\"}]}]}";
+    int code = http.POST(payload);
+    if (code == 200) {
+      String resp = http.getString();
+      int idx = resp.indexOf("\"text\":");
+      if (idx >= 0) {
+        int q1 = resp.indexOf('\"', idx + 7);
+        int q2 = resp.indexOf('\"', q1 + 1);
+        String ans = (q1 >= 0 && q2 > q1) ? resp.substring(q1 + 1, q2) : "Resposta recebida!";
+        ans.replace("\\n", " ");
+        geminiMostrarTexto("GEMINI", ans);
+      } else {
+        geminiMostrarTexto("GEMINI", "Resposta recebida (sem texto).");
+      }
+    } else {
+      geminiMostrarTexto("ERRO GEMINI", "HTTP " + String(code) + " - Verifique API Key.");
+    }
+    http.end();
+  }
+  client.stop();
+}
+
+void abrirGeminiHub() {
+  const char* itens[4] = {
+    "1. Conversar Gemini",
+    "2. Status Compilador",
+    "3. Config API Key",
+    "4. Config GH Token"
+  };
+  int sel = 0;
+  while (true) {
+    processarControleP2();
+    if (btnB()) {
+      while (btnB()) delay(10);
+      WiFi.disconnect(true);
+      WiFi.mode(WIFI_OFF);
+      return;
+    }
+    int d = lerDirecaoJoystick();
+    if (d == 0 || p2Cima) { sel = (sel + 3) % 4; beep(640, 20); esperarVoltarAoCentro(); }
+    if (d == 2 || p2Baixo) { sel = (sel + 1) % 4; beep(560, 20); esperarVoltarAoCentro(); }
+    if (btnA() || btn8()) {
+      while (btnA() || btn8()) delay(10);
+      beep(880, 40);
+      if (sel == 0) {
+        String perg = "Ola Gemini, me de uma dica curta de Undertale!";
+        geminiEnviarPrompt(perg);
+      } else if (sel == 1) {
+        geminiChecarCompilador();
+      } else if (sel == 2 || sel == 3) {
+        geminiAbrirPortalConfig();
+      }
+    }
+    telaLimpa();
+    txtAt(18, 0, "GEMINI & GITHUB");
+    lnH(0, 9, 128);
+    for (int i = 0; i < 4; i++) {
+      strAt(2, 14 + i * 10, (sel == i) ? ">" : " ");
+      display.print(itens[i]);
+    }
+    txtAt(0, 56, "A:Abrir  B:Voltar");
+    dispShow();
+    delay(25);
+  }
+}
+
 void abrirMiniYouTube() {
   const int TOTAL_VIDEOS = 70;
   const char* videos[70] = {
@@ -10211,6 +10473,7 @@ void setup() {
 
   EEPROM.begin(EEPROM_SIZE);
   carregarDadosSistemaEEPROM();
+  carregarChavesEEPROM();
 
   Wire.begin();
   Wire.setClock(400000);
